@@ -87,6 +87,10 @@ export async function createBuiltinMcpEndpoint(
     case BuiltinMcpServerNames.browser: {
       return application.get('BrowserSessionService').createMcpEndpoint()
     }
+    case BuiltinMcpServerNames.git: {
+      const { createGitServer } = await import('./git')
+      return statelessEndpoint(createGitServer)
+    }
     default:
       throw new Error(`Unknown in-memory MCP server: ${name}`)
   }
@@ -116,6 +120,7 @@ export function hasInMemoryImplementation(name: string): boolean {
     BuiltinMcpServerNames.difyKnowledge,
     BuiltinMcpServerNames.python,
     BuiltinMcpServerNames.didiMcp,
-    BuiltinMcpServerNames.browser
+    BuiltinMcpServerNames.browser,
+    BuiltinMcpServerNames.git
   ].some((builtin) => builtin === name)
 }

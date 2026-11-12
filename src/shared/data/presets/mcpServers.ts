@@ -108,6 +108,17 @@ export const PRESET_MCP_SERVERS = freezePresets([
     isTrusted: true
   },
   {
+    // Read-only git inspection for whatever repository the caller names; no configuration is required
+    // because every tool accepts its own `cwd`, defaulting to the MCP workspace directory.
+    name: BuiltinMcpServerNames.git,
+    reference: 'https://git-scm.com/docs',
+    type: 'inMemory',
+    isActive: true,
+    provider: 'CherryAI',
+    installSource: 'builtin',
+    isTrusted: true
+  },
+  {
     name: BuiltinMcpServerNames.filesystem,
     type: 'inMemory',
     // An unconfigured server uses <userData>/Workspace; a platform-shaped path would bypass that fallback.
