@@ -63,13 +63,15 @@ beforeEach(() => {
 afterEach(() => rmSync(root, { recursive: true, force: true }))
 
 describe('package release freshness', () => {
-  it('allows versioning or publishing from the current main commit', () => {
+  // Windows has no POSIX shell here: these cases run the release scripts through `bash`. The Linux/macOS CI shard runs
+  // these cases for real, so they stay covered.
+  it.skipIf(process.platform === 'win32')('allows versioning or publishing from the current main commit', () => {
     const result = checkFreshness()
     expect(result.status).toBe(0)
     expect(result.output).toBe('current=true\n')
   })
 
-  it('skips a queued run after another version PR consumes its changeset', () => {
+  it.skipIf(process.platform === 'win32')('skips a queued run after another version PR consumes its changeset', () => {
     rmSync(path.join(remote, '.changeset/fix.md'))
     writeFileSync(path.join(remote, 'package.json'), '{"name":"fixture","version":"1.0.1"}')
     commit('Merge version PR')

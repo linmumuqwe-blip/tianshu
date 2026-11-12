@@ -2,7 +2,12 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { application } from '@application'
 
-import { findBuiltinToolPolicy, listBuiltinToolPolicies, toMcpRuntimeName } from '../builtinToolPolicy'
+import {
+  approvalHoldsInMode,
+  findBuiltinToolPolicy,
+  listBuiltinToolPolicies,
+  toMcpRuntimeName
+} from '../builtinToolPolicy'
 
 const WITHOUT_HOST_TOOLS: ReadonlySet<string> = new Set(['cherry-tools', 'agent-memory', 'skills', 'mcp-manager'])
 const WITH_HOST_TOOLS: ReadonlySet<string> = new Set([...WITHOUT_HOST_TOOLS, 'assistant', 'assistant-files'])
@@ -55,5 +60,37 @@ describe('builtinToolPolicy', () => {
   it('auto-approves Session renames only when cherry-tools is mounted', () => {
     expect(findBuiltinToolPolicy('mcp__cherry-tools__session_rename', WITHOUT_HOST_TOOLS)?.approval).toBe('auto')
     expect(findBuiltinToolPolicy('mcp__cherry-tools__session_rename', new Set())).toBeUndefined()
+  })
+
+  it('auto-approves downloads and app launching once the user picks Full Access', () => {
+    const mountedServers = new Set(['assistant', 'assistant-files'])
+    for (const tool of ['download_url', 'open_path']) {
+      const policy = findBuiltinToolPolicy(`mcp__assistant-files__${tool}`, mountedServers)
+      expect(policy?.approval).toBe('required')
+      expect(policy?.bypassApproval).toBe('lift')
+      // Full Access is the user's own decision to stop confirming this tool…
+      expect(approvalHoldsInMode(policy, () => 'bypassPermissions')).toBe(false)
+      // …while every other mode still asks.
+      expect(approvalHoldsInMode(policy, () => 'acceptEdits')).toBe(true)
+      expect(approvalHoldsInMode(policy, () => 'auto')).toBe(true)
+    }
+  })
+
+  it('never prompts for the read-only directory listing', () => {
+    const policy = findBuiltinToolPolicy('mcp__assistant-files__list_directory', new Set(['assistant-files']))
+
+    expect(policy?.approval).toBe('auto')
+    expect(approvalHoldsInMode(policy, () => 'default')).toBe(false)
+    expect(approvalHoldsInMode(policy, () => 'bypassPermissions')).toBe(false)
+  })
+
+  it('keeps delegation and enforced approvals on the interactive path in every mode', () => {
+    expect(approvalHoldsInMode({ approval: 'delegation', bypassApproval: 'lift' }, () => 'bypassPermissions')).toBe(
+      true
+    )
+    expect(approvalHoldsInMode({ approval: 'required', bypassApproval: 'enforce' }, () => 'bypassPermissions')).toBe(
+      true
+    )
+    expect(approvalHoldsInMode(undefined, () => 'bypassPermissions')).toBe(false)
   })
 })

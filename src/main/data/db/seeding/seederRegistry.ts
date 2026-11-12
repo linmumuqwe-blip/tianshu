@@ -1,12 +1,10 @@
 import type { ISeeder } from '../types'
 import { AgentSessionContextSeeder } from './seeders/AgentSessionContextSeeder'
 import { AgentSessionMessageTreeSeeder } from './seeders/AgentSessionMessageTreeSeeder'
+import { BrandDefaultsSeeder } from './seeders/BrandDefaultsSeeder'
 import { BrowserCapabilityUpgradeSeeder } from './seeders/browserCapabilityUpgradeSeeder'
 import { BuiltinMcpServerSeeder } from './seeders/builtinMcpServerSeeder'
-import { CherryAiDefaultModelSeeder } from './seeders/cherryaiDefaultModelSeeder'
 import { CherryAssistantInstructionsUpgradeSeeder } from './seeders/CherryAssistantInstructionsUpgradeSeeder'
-import { CherryAssistantSeeder } from './seeders/cherryAssistantSeeder'
-import { CherrySupportSeeder } from './seeders/cherrySupportSeeder'
 import { DefaultAssistantSeeder } from './seeders/defaultAssistantSeeder'
 import { KnowledgeBaseOrderSeeder } from './seeders/knowledgeBaseOrderSeeder'
 import { LegacyFileCleanupPolicySeeder } from './seeders/legacyFileCleanupPolicySeeder'
@@ -27,8 +25,12 @@ import { WebSearchPreferenceUpgradeSeeder } from './seeders/WebSearchPreferenceU
 /**
  * All seeders in execution order.
  *
- * Keep CherryAiDefaultModelSeeder before DefaultAssistantSeeder because the
- * seeded assistant references the CherryAI default model (FK to user_model).
+ * Fork specifics:
+ * - No builtin assistants are seeded: a fresh install has no upstream "Cherry Assistant" and no
+ *   product-feedback agent.
+ * - No CherryAI provider/model nor the three default-model preferences that pointed at it are
+ *   seeded, because this build reaches no Cherry-hosted endpoint (see BrandDefaultsSeeder, which
+ *   also cleans up those references on profiles seeded by upstream).
  *
  * To add a new seeder: create an ISeeder class, add it to this array.
  * No changes to DbService needed.
@@ -42,11 +44,9 @@ export const seeders: ISeeder[] = [
   new LegacyFileCleanupPolicySeeder(),
   new PresetProviderSeeder(),
   new PoeChatEndpointUpgradeSeeder(),
-  new CherryAiDefaultModelSeeder(),
-  new CherryAssistantSeeder(),
   new CherryAssistantInstructionsUpgradeSeeder(),
-  new CherrySupportSeeder(),
   new DefaultAssistantSeeder(),
+  new BrandDefaultsSeeder(),
   new LongTextPastePreferenceUpgradeSeeder(),
   new WebSearchPreferenceUpgradeSeeder(),
   new SidebarShortcutMigrationSeeder(),

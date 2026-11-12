@@ -296,7 +296,6 @@ export function WebviewNavigation({
               onFocus={handleAddressFocus}
               onBlur={handleAddressBlur}
               onKeyDown={handleAddressKeyDown}
-              disabled={!isWebviewReady}
               aria-label={t('webview.navigation.address')}
               role={historyEnabled ? 'combobox' : undefined}
               aria-autocomplete={historyEnabled ? 'list' : undefined}
@@ -311,6 +310,10 @@ export function WebviewNavigation({
               autoComplete="off"
               autoCorrect="off"
               spellCheck={false}
+              // Navigation must stay inert until the isolated guest is ready, exactly like
+              // back/forward/reload above: typing a URL early would race the isolation
+              // handshake.
+              disabled={!isWebviewReady}
               className={cn(
                 'h-7 truncate rounded-md border-input bg-background px-2.5 text-xs shadow-none',
                 isAddressFocused ? 'text-foreground' : 'text-transparent'

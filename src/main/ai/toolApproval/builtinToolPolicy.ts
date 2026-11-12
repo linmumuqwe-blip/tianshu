@@ -25,6 +25,28 @@ export function resolveDelegationApproval(
   return mode === 'auto' || mode === 'bypassPermissions' ? 'allow' : 'ask'
 }
 
+/**
+ * Does this tool's approval still need the user in the mode `readMode` reports?
+ *
+ * The mode is read lazily: only a `required` tool consults it, so a caller never pays for the
+ * snapshot lookup (and a fake snapshot in a test needs no `getPermissionMode`) unless the answer
+ * can actually change.
+ *
+ * `delegation` always asks: it is an interactive-only hop. `auto` never asks. `required` asks,
+ * except under Full Access (`bypassPermissions`) for entries declared `bypassApproval: 'lift'` —
+ * that declaration is the single mechanism by which the user's own mode choice can auto-approve a
+ * side-effecting tool, and `'enforce'` is how a tool opts out of that.
+ */
+export function approvalHoldsInMode(
+  policy: Pick<BuiltinToolPolicyEntry, 'approval' | 'bypassApproval'> | undefined,
+  readMode: () => AgentPermissionMode | undefined
+): boolean {
+  if (!policy) return false
+  if (policy.approval === 'delegation') return true
+  if (policy.approval !== 'required') return false
+  return !(readMode() === 'bypassPermissions' && policy.bypassApproval === 'lift')
+}
+
 const BUILTIN_TOOL_POLICY_BY_RUNTIME_NAME = new Map(
   BUILTIN_TOOL_POLICY_ENTRIES.map((entry) => [toMcpRuntimeName(entry), entry])
 )

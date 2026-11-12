@@ -7,6 +7,7 @@ import { application } from '@application'
 import { loggerService } from '@logger'
 import { isDataCollectionConsented } from '@main/utils/privacyConsent'
 import { getClientId } from '@main/utils/systemInfo'
+import { isUpstreamNetworkDisabled } from '@shared/utils/privateBuild'
 import { getSentryBuildContext, getSentryLogContext, sanitizeSentryEvent } from '@shared/utils/sentry'
 
 import { name, version } from '../../../package.json'
@@ -55,6 +56,8 @@ function consentGranted(): boolean {
 }
 
 export function initSentry(): void {
+  // Private build: crash reporting is disabled (see shared/utils/privateBuild).
+  if (isUpstreamNetworkDisabled()) return
   if (import.meta.env.DEV) return
   const buildContext = getSentryBuildContext(name, version, __APP_EDITION__)
 

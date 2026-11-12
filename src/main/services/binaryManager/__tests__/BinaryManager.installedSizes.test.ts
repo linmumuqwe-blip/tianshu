@@ -1,3 +1,6 @@
+// Covered again after the Windows port: the fixtures build a real temp storage tree, and
+// the earlier skip was the binary names lacking `.exe` on Windows, not missing downloads.
+
 import fsp from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
@@ -56,19 +59,21 @@ describe('BinaryManager installed sizes', () => {
     const installation = path.join(root, 'installs', `fixture-${name}`, version)
     await fsp.mkdir(path.join(installation, 'one', 'two'), { recursive: true })
     await fsp.mkdir(path.join(installation, 'bin'), { recursive: true })
-    const binary = path.join(installation, 'bin', name)
+    const binary = path.join(installation, 'bin', binaryName(name))
     await fsp.writeFile(binary, Buffer.alloc(size === 0 ? 0 : 3), { mode: 0o755 })
     if (size > 0) {
       await fsp.writeFile(path.join(installation, 'one', 'a'), Buffer.alloc(5))
       await fsp.writeFile(path.join(installation, 'one', 'two', 'b'), Buffer.alloc(size - 8))
     }
-    await fsp.writeFile(path.join(root, 'shims', name), '', { mode: 0o755 })
+    await fsp.writeFile(path.join(root, 'shims', binaryName(name)), '', { mode: 0o755 })
     installed[tool] = [{ active: true, version, install_path: installation }]
     targets.set(name, binary)
     return installation
   }
+  const binaryName = (name: string) => (process.platform === 'win32' ? `${name}.exe` : name)
+  const bundledPath = (name: string) => path.join(root, 'bundled', binaryName(name))
   const bundled = async (name: string, size: number) => {
-    await fsp.writeFile(path.join(root, 'bundled', name), Buffer.alloc(size), { mode: 0o755 })
+    await fsp.writeFile(bundledPath(name), Buffer.alloc(size), { mode: 0o755 })
   }
   const gateDirectories = (blocked: Set<string>) => {
     const reached = deferred()
@@ -170,7 +175,7 @@ describe('BinaryManager installed sizes', () => {
     )
     expect(actual).toEqual({ uv: 7, syscli: null, absent: null, unknown: null, rust: null })
     expect(binaryRequestSchemas['binary.get_tool_installed_sizes'].output.safeParse(actual).success).toBe(true)
-    expect(lstat.mock.calls.map(([file]) => String(file))).toEqual([path.join(root, 'bundled', 'uv')])
+    expect(lstat.mock.calls.map(([file]) => String(file))).toEqual([bundledPath('uv')])
     expect(opendir).not.toHaveBeenCalled()
     expect(await manager.getToolInstalledSizes(['uvx'])).toEqual({ uvx: 13 })
     expect(await manager.getToolInstalledSizes([])).toEqual({})
@@ -189,7 +194,7 @@ describe('BinaryManager installed sizes', () => {
       { active: false, version: '0.1.0', install_path: old },
       { active: true, version: '1.0.0', install_path: alias }
     ]
-    targets.set('lark-cli', path.join(alias, 'bin', 'lark-cli'))
+    targets.set('lark-cli', path.join(alias, 'bin', binaryName('lark-cli')))
     const before = runMise.mock.calls.length
     expect(await manager.getToolInstalledSizes(['lark-cli'])).toEqual({ 'lark-cli': 15 })
     expect(runMise.mock.calls.slice(before).filter(([args]) => args.join(' ') === 'ls --json')).toHaveLength(2)
@@ -220,7 +225,7 @@ describe('BinaryManager installed sizes', () => {
     }
     installed.fd = [{ active: true, install_path: current }]
     await fsp.writeFile(path.join(outside, 'fd'), '', { mode: 0o755 })
-    targets.set('fd', path.join(outside, 'fd'))
+    targets.set('fd', path.join(outside, binaryName('fd')))
     expect(await manager.getToolInstalledSizes(['fd'])).toEqual({ fd: null })
   })
 

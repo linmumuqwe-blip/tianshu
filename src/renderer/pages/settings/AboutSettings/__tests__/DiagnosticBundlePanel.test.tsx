@@ -221,7 +221,8 @@ describe('DiagnosticBundlePanel', () => {
       const mailCall = mocks.request.mock.calls.find(([route]) => route === 'system.shell.open_website')
       expect(mailCall).toBeDefined()
       const mailto = String(mailCall?.[1])
-      expect(mailto).toMatch(/^mailto:support@cherry-ai\.com\?/)
+      // `SUPPORT_EMAIL` is intentionally empty in this build, so the address is blank.
+      expect(mailto).toMatch(/^mailto:\?/)
       expect(mailto).not.toContain('+')
       expect(mailto).toContain('%20')
       expect(decodeURIComponent(mailto)).toContain('Diagnostics bundle-123')
@@ -339,7 +340,8 @@ describe('DiagnosticBundlePanel', () => {
     expect(mocks.toastError).toHaveBeenCalledWith('settings.about.diagnostics.errors.email_client_failed')
 
     await user.click(copyButton)
-    await waitFor(() => expect(clipboardWrite).toHaveBeenCalledWith('support@cherry-ai.com'))
+    // `SUPPORT_EMAIL` is intentionally empty in this build, so the copy fallback copies ''.
+    await waitFor(() => expect(clipboardWrite).toHaveBeenCalledWith(''))
     expect(mocks.toastSuccess).toHaveBeenCalledWith('settings.about.diagnostics.success.email_copied')
   })
 })

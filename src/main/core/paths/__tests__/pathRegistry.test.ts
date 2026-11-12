@@ -151,7 +151,7 @@ describe('buildPathRegistry', () => {
     const registry = buildPathRegistry()
     const dataRoot = path.join('/mock/userData', 'Data')
 
-    expect(registry['app.database.file']).toBe(path.join(dataRoot, 'cherrystudio.sqlite'))
+    expect(registry['app.database.file']).toBe(path.join(dataRoot, 'tianshu.sqlite'))
     expect(registry['feature.backup.restore.file']).toBe(path.join(dataRoot, 'restore-journal.json'))
     expect(registry['feature.cherry_account.credentials_file']).toBe(
       path.join('/mock/userData', 'Credentials', 'cherry-account.json')
@@ -267,7 +267,7 @@ describe('buildPathRegistry', () => {
   it('keeps the root database and Claude config cleanup-only', () => {
     const registry = buildPathRegistry()
 
-    expect(registry['v1.database.file']).toBe(path.join('/mock/userData', 'cherrystudio.sqlite'))
+    expect(registry['v1.database.file']).toBe(path.join('/mock/userData', 'tianshu.sqlite'))
     expect(registry['v1.agents.claude']).toBe(path.join('/mock/userData', '.claude'))
     expect(shouldAutoEnsure('v1.database.file')).toBe(false)
     expect(shouldAutoEnsure('v1.agents.claude')).toBe(false)

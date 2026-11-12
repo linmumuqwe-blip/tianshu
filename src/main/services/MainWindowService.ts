@@ -40,8 +40,9 @@ import { contextMenu } from './ContextMenu'
 
 const logger = loggerService.withContext('MainWindowService')
 
-// Create nativeImage for Linux window icon (required for Wayland)
-const linuxIcon = isLinux ? nativeImage.createFromPath(iconPath) : undefined
+// Window icon: required on Wayland, and the only way an unpackaged (dev) window
+// shows the app icon at all — otherwise Windows reuses `electron.exe`'s icon.
+const windowIcon = isLinux || !app.isPackaged ? nativeImage.createFromPath(iconPath) : undefined
 // Matches the renderer's main tab bar height (AppShellTabBar `h-11`).
 const MAIN_TITLE_BAR_HEIGHT = 44
 
@@ -267,7 +268,7 @@ export class MainWindowService extends BaseService {
       initData,
       options: {
         darkTheme: nativeTheme.shouldUseDarkColors,
-        ...(isLinux && { icon: linuxIcon }),
+        ...((isLinux || !app.isPackaged) && { icon: windowIcon }),
         ...(this.usesTitleBarOverlay() && {
           titleBarStyle: 'hidden',
           titleBarOverlay: getTitleBarOverlay(MAIN_TITLE_BAR_HEIGHT)
@@ -543,7 +544,11 @@ export class MainWindowService extends BaseService {
       // onReady, consumed once); runtime rebuilds must always become visible.
       const suppressShow = this.suppressInitialLaunchShow
       this.suppressInitialLaunchShow = false
-      if (!suppressShow) mainWindow.show()
+      if (!suppressShow) {
+        //[mac]hacky-fix: quickAssistant set visibleOnFullScreen:true will cause dock icon disappeared
+        void app.dock?.show()
+        mainWindow.show()
+      }
     })
 
     // Workaround for electron#10572: zoom factor resets to the cached value when
@@ -558,7 +563,7 @@ export class MainWindowService extends BaseService {
       mainWindow.webContents.setZoomFactor(application.get('PreferenceService').get('app.zoom_factor'))
     })
 
-    // Repair Windows tray appearance on show/restore paths that bypass showMainWindow.
+    // Windows: opacity is zeroed by minimize-to-tray; restore on show/restore for taskbar/Alt-Tab paths bypassing showMainWindow.
     if (isWin) {
       const restoreOpacity = () => {
         if (!mainWindow.isDestroyed()) {
@@ -673,33 +678,22 @@ export class MainWindowService extends BaseService {
 
       const oauthProviderUrls = [
         'https://account.siliconflow.cn/oauth',
-        'https://console.inferera.com/token',
-        'https://dash.302.ai/sso/login',
-        'https://maas.aiionly.com/login'
-      ]
-      const billingUrls = [
         'https://cloud.siliconflow.cn/bills',
         'https://cloud.siliconflow.cn/expensebill',
+        'https://console.inferera.com/token',
         'https://console.inferera.com/topup',
         'https://console.inferera.com/statistics',
-        'https://dash.302.ai/charge'
+        'https://dash.302.ai/sso/login',
+        'https://dash.302.ai/charge',
+        'https://maas.aiionly.com/login'
       ]
-      const matchesEntry = (entry: string) =>
-        url === entry || ['/', '?', '#'].some((separator) => url.startsWith(entry + separator))
-      const isOAuthPopup = oauthProviderUrls.some(matchesEntry)
 
-      if (isOAuthPopup || billingUrls.some(matchesEntry)) {
+      if (oauthProviderUrls.some((link) => url.startsWith(link))) {
         return {
           action: 'allow',
           overrideBrowserWindowOptions: {
             webPreferences: {
-              partition: getWebviewPartition(WebviewSecurityProfile.MiniApp),
-              // Electron 45 needs the opener's sandbox mode to preserve postMessage callbacks.
-              sandbox: !isOAuthPopup,
-              nodeIntegration: false,
-              contextIsolation: true,
-              preload: undefined,
-              webviewTag: false
+              partition: getWebviewPartition(WebviewSecurityProfile.MiniApp)
             }
           }
         }
@@ -771,8 +765,9 @@ export class MainWindowService extends BaseService {
         application.get('WindowManager').behavior.setMacShowInDockByType(WindowType.Main, false)
       }
 
+      // Windows: minimize() refocuses previous window unlike hide(); opacity 0 suppresses animation.
       if (isWin) {
-        this.hideToTrayOnWindows(mainWindow)
+        this.minimizeToTrayOnWindows(mainWindow)
         return
       }
 
@@ -789,16 +784,14 @@ export class MainWindowService extends BaseService {
 
     const mainWindow = this.mainWindow
     if (mainWindow && !mainWindow.isDestroyed()) {
-      // Repair tray appearance before exposing the window; listeners cover out-of-band restores.
-      if (isWin) {
-        mainWindow.setOpacity(1)
-        mainWindow.setSkipTaskbar(false)
-      }
       if (mainWindow.isMinimized()) {
+        // Windows: restore opacity before restore() to avoid flash; listeners cover out-of-band restores.
+        if (isWin) {
+          mainWindow.setOpacity(1)
+          mainWindow.setSkipTaskbar(false)
+        }
         mainWindow.restore()
-        if (isWin) mainWindow.show()
         mainWindow.focus()
-        if (isMac) app.focus({ steal: true })
         this.pushMainWindowInitData(initData)
         return
       }
@@ -845,7 +838,6 @@ export class MainWindowService extends BaseService {
 
       mainWindow.show()
       mainWindow.focus()
-      if (isMac) app.focus({ steal: true })
       if (isWin) {
         mainWindow.setVisibleOnAllWorkspaces(false)
       }
@@ -881,8 +873,9 @@ export class MainWindowService extends BaseService {
           application.get('WindowManager').behavior.setMacShowInDockByType(WindowType.Main, false)
         }
 
+        // Windows: minimize() refocuses previous window; opacity 0 suppresses animation.
         if (isWin) {
-          this.hideToTrayOnWindows(mainWindow)
+          this.minimizeToTrayOnWindows(mainWindow)
         } else {
           mainWindow.hide()
         }
@@ -895,21 +888,21 @@ export class MainWindowService extends BaseService {
     this.showMainWindow()
   }
 
-  private hideToTrayOnWindows(win: BrowserWindow) {
-    // Retain the minimize step used for Windows focus handoff (#14370).
-    // Hide afterward to remove native window visibility in tray mode.
+  private minimizeToTrayOnWindows(win: BrowserWindow) {
     win.setOpacity(0)
     win.setSkipTaskbar(true)
     win.minimize()
-    win.hide()
+    // Close-to-tray leaves no visible trace other than a tray icon; log it so a support read of
+    // app.log can tell "hidden on purpose" apart from "quit".
+    logger.info('Main window minimized to tray')
   }
 
   /**
-   * Quote text into the window that asked for it, or into the main window.
-   * @param text Raw, unformatted text
-   * @param sourceWebContents The IPC caller. When it belongs to a window with its own composer
-   *   (a detached SubWindow or a selection agent window), the quote lands in that composer;
-   *   every other caller (main window, selection toolbar, …) quotes into the main window.
+   * 引用文本到发起窗口（子窗口）或主窗口
+   * @param text 原始文本（未格式化）
+   * @param sourceWebContents 发起引用的 webContents（IPC 调用方）。当它属于一个
+   *   detached SubWindow（独立标签窗口）时，引用插入该子窗口自己的输入框，避免
+   *   内容总是落到主窗口；其余情况（主窗口、selection toolbar 等）保持发往主窗口。
    */
   public quoteToMainWindow(text: string, sourceWebContents?: Electron.WebContents): void {
     // Track the intended landing spot so a failure log names the right window:
@@ -919,9 +912,9 @@ export class MainWindowService extends BaseService {
     try {
       const sourceWindow = this.resolveQuoteSourceWindow(sourceWebContents)
       if (sourceWindow) {
-        quoteTarget = `source window ${sourceWindow.id}`
-        // The source window already has a composer mounted with the same App_QuoteToMain
-        // listener, so sending here inserts the quote into that window.
+        quoteTarget = `sub window ${sourceWindow.id}`
+        // SubWindow already has a composer mounted with the same App_QuoteToMain
+        // listener, so sending here inserts the quote into the detached window.
         // Deliberately no Dock-visibility side effects: quoting into a detached
         // window must not undo the user's close-to-tray choice (macOS keeps the
         // Dock icon hidden while Main stays hidden; the tray still shows the app).
@@ -948,17 +941,16 @@ export class MainWindowService extends BaseService {
   }
 
   /**
-   * Resolve the BrowserWindow that hosts a quote IPC sender, when it is a window with its own
-   * composer. Returns null otherwise — including when that window is already destroyed — so
-   * callers need no further liveness check on the result.
+   * Resolve the BrowserWindow that hosts a quote IPC sender, when it is a detached
+   * SubWindow. Returns null otherwise — including when that window is already
+   * destroyed — so callers need no further liveness check on the result.
    */
   private resolveQuoteSourceWindow(sourceWebContents?: Electron.WebContents): BrowserWindow | null {
     if (!sourceWebContents) return null
     const windowManager = application.get('WindowManager')
     const sourceWindowId = windowManager.getWindowIdByWebContents(sourceWebContents)
     if (!sourceWindowId) return null
-    const sourceWindowType = windowManager.getWindowType(sourceWindowId)
-    if (sourceWindowType !== WindowType.SubWindow && sourceWindowType !== WindowType.SelectionAgent) return null
+    if (windowManager.getWindowType(sourceWindowId) !== WindowType.SubWindow) return null
     const sourceWindow = windowManager.getWindow(sourceWindowId)
     return sourceWindow && !sourceWindow.isDestroyed() ? sourceWindow : null
   }

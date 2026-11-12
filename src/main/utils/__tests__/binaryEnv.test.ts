@@ -20,7 +20,14 @@ vi.mock('path', async () => {
 
 vi.mock('@main/core/platform', () => ({ isWin: false, isLinux: true, isMac: false, isDev: false, isPortable: false }))
 
-describe('getBinarySearchDirs', () => {
+// This file pins POSIX semantics: `:` PATH separator, `/` separators, and a
+// backslash as an ordinary filename character. The Windows half of the contract
+// (case folding, `;`, LOCALAPPDATA/APPDATA) lives in binaryEnv.windows.test.ts, so
+// running these cases on Windows would only restate the host separator — they are
+// skipped there with that reason rather than rewritten to assert Windows output.
+const describePosix = process.platform === 'win32' ? describe.skip : describe
+
+describePosix('getBinarySearchDirs', () => {
   it('exposes the mise shims directory without relying on search order', () => {
     expect(getBinaryShimsDir()).toBe('/mock/feature.binary.data/shims')
   })
@@ -33,7 +40,7 @@ describe('getBinarySearchDirs', () => {
   })
 })
 
-describe('mergeBinaryExecutionEnv', () => {
+describePosix('mergeBinaryExecutionEnv', () => {
   const shims = '/mock/feature.binary.data/shims'
 
   it('does not duplicate the mise shims dir when the input PATH already carries it', () => {
@@ -64,7 +71,7 @@ describe('mergeBinaryExecutionEnv', () => {
   })
 })
 
-describe('mergePathPrefixes', () => {
+describePosix('mergePathPrefixes', () => {
   it('changes only PATH and preserves a caller-owned mise contract', () => {
     const env = mergePathPrefixes(
       {
@@ -87,7 +94,7 @@ describe('mergePathPrefixes', () => {
   })
 })
 
-describe('getBinaryIsolatedHomeEnv', () => {
+describePosix('getBinaryIsolatedHomeEnv', () => {
   it('does not set Windows cache dirs off Windows', () => {
     // LOCALAPPDATA/APPDATA are a Windows-only aqua/TUF fix — on posix they must
     // stay absent so nothing spurious leaks into the isolated env. Windows
@@ -99,7 +106,7 @@ describe('getBinaryIsolatedHomeEnv', () => {
   })
 })
 
-describe('dedupePathSegments', () => {
+describePosix('dedupePathSegments', () => {
   it('keeps a POSIX path ending in a literal backslash distinct from its slash-stripped sibling', () => {
     // A backslash is an ordinary filename character on POSIX, so `/usr/bin\`
     // names a real, distinct directory and must not be collapsed into `/usr/bin`

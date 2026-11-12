@@ -50,6 +50,19 @@ const AUTO_COMPACT_ESTIMATE_MARGIN = 0.02
 const MAX_REQUESTED_OUTPUT_TOKENS = 128_000
 const DEFAULT_REQUESTED_OUTPUT_TOKENS = 32_000
 /**
+ * Below the SDK's 100K floor a model gets no compaction budget at all, so the request itself has to
+ * leave the input room: reserve a fifth of the window for the reply, the same 80/20 split
+ * `AUTO_COMPACT_TRIGGER_PCT` applies above the floor.
+ */
+const SMALL_WINDOW_OUTPUT_SHARE = 0.2
+/**
+ * Measured against CLI 2.1.284: with every tool disallowed, a 16K window still ends in the CLI's own
+ * "Prompt is too long" before any request is sent — the system prompt alone outgrows it. A 26K
+ * window starts a turn; 24K does not. Cherry's sessions add their own instructions and tool schemas
+ * on top of that default prompt, so the smallest window this runtime will claim to support is 32K.
+ */
+export const MIN_VIABLE_CONTEXT_WINDOW = 32_000
+/**
  * Percentage of the auto-compact window at which compaction triggers, passed
  * through `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE` (integer 1-100, not a 0-1 fraction).
  *
@@ -85,6 +98,42 @@ export function resolveAutoCompactWindow(
   return Math.min(Math.max(budget, MIN_AUTO_COMPACT_WINDOW), MAX_AUTO_COMPACT_WINDOW)
 }
 
+/**
+ * The window to declare to Claude Code, which is not the same thing as the window to budget for.
+ *
+ * `autoCompactWindow` is a settings field the SDK validates with `min(100_000).max(1_000_000)` and
+ * `.catch(undefined)` — a smaller value is silently dropped, so it can never describe a local model.
+ * `CLAUDE_CODE_MAX_CONTEXT_TOKENS` carries no such bound, and the CLI names it as the supported way
+ * to describe a third-party model: "set CLAUDE_CODE_MAX_CONTEXT_TOKENS to its real window".
+ *
+ * Declaring it truthfully is what makes a small model fail locally with the CLI's own budget check
+ * instead of sending a 200K-sized request the provider rejects with a 400.
+ *
+ * Returns nothing below {@link MIN_VIABLE_CONTEXT_WINDOW}. Those models cannot start this runtime
+ * either way, and declaring an unusable window would turn a degraded-but-running turn (a provider
+ * that truncates `num_ctx` silently) into an immediate local failure. Nothing declared leaves the
+ * CLI's own 200K assumption — the behaviour such a model already has today.
+ */
+export function resolveDeclaredContextWindow(contextWindow: number | undefined): number | undefined {
+  if (typeof contextWindow !== 'number' || !Number.isInteger(contextWindow) || contextWindow <= 0) {
+    return undefined
+  }
+  if (contextWindow < MIN_VIABLE_CONTEXT_WINDOW) {
+    return undefined
+  }
+  return contextWindow
+}
+
+/** True for a declared window this runtime cannot start a turn with (see `MIN_VIABLE_CONTEXT_WINDOW`). */
+export function isBelowViableContextWindow(contextWindow: number | undefined): contextWindow is number {
+  return (
+    typeof contextWindow === 'number' &&
+    Number.isInteger(contextWindow) &&
+    contextWindow > 0 &&
+    contextWindow < MIN_VIABLE_CONTEXT_WINDOW
+  )
+}
+
 // The CLI has no table for third-party models — it would request a generic 32,000 and cap them at
 // 128,000 — so their real limit has to come from the catalog. Derived from the primary only: the
 // pin is process-wide, but plan and small fall back to the primary unless explicitly changed.
@@ -101,6 +150,17 @@ export function resolveRequestedOutputTokens(
     typeof maxOutputTokens === 'number' && Number.isInteger(maxOutputTokens) && maxOutputTokens > 0
       ? maxOutputTokens
       : DEFAULT_REQUESTED_OUTPUT_TOKENS
+  // Under the floor there is no budget to hold history back, so `input + max_tokens` has to fit by
+  // construction: the catalog's cap is meaningless next to a window smaller than the CLI's own
+  // overhead, and the reply is scaled to the window instead.
+  if (
+    typeof contextWindow === 'number' &&
+    Number.isInteger(contextWindow) &&
+    contextWindow > 0 &&
+    contextWindow < MIN_AUTO_COMPACT_WINDOW
+  ) {
+    return Math.max(Math.min(declared, Math.floor(contextWindow * SMALL_WINDOW_OUTPUT_SHARE)), 1)
+  }
   // A floored budget still has to leave room for the request; the bound never drops below the CLI's
   // own default, which at the inclusive window floor would otherwise pin a single token.
   const inputRoom =

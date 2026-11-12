@@ -1,0 +1,9 @@
+{
+  "$comment": "Known-failing \"scripts\" project tests on this branch. Empty: every platform-bound case is now explicitly skipped on Windows (see tests/baseline/README.md) and a full run is green. `validationPlan.test.ts` is load-sensitive: it passes alone and occasionally fails under full parallelism, which compare mode classifies as flaky (isolated re-run) rather than a regression. Regenerate with `pnpm test:baseline:scripts:update`.",
+  "recordedAt": "2026-11-05",
+  "totals": {
+    "files": 93,
+    "tests": 931
+  },
+  "files": {}
+}

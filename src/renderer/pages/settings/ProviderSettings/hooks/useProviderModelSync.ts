@@ -62,7 +62,9 @@ export function useProviderModelSync(providerId: string, options: UseProviderMod
         logger.info('No remote provider models were resolved for sync', {
           providerId
         })
-        return []
+        // Return what the caller already has: reporting an empty list here would make a
+        // provider that *does* have models look model-less to the settings UI.
+        return latestModels
       }
 
       logger.info('Resolved remote provider models for sync', {

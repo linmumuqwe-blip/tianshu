@@ -28,6 +28,7 @@ import {
   type WorkspaceStorageRecord
 } from '@main/ai/agents/agentWorkspaceStorage'
 import { agentWorkspaceStorageService } from '@main/ai/agents/AgentWorkspaceStorageService'
+import { getSystemWorkspacesRoot } from '@main/ai/agents/workspaceRoot'
 import { runtimeDriverRegistry } from '@main/ai/runtime/registry'
 import type { RelocatedCheckpoint } from '@main/ai/runtime/workspaceRelocation'
 import { atomicWriteFile } from '@main/utils/file'
@@ -328,7 +329,7 @@ async function relocate(root: string, workspace: { id: string; path: string }, n
 /** Runs before any runtime can resume or reuse a system workspace placeholder. */
 export async function relocateSystemWorkspaces(): Promise<Set<string>> {
   const root = application.getPath('feature.agents.data')
-  const systemRoot = application.getPath('feature.agents.system_workspaces')
+  const systemRoot = getSystemWorkspacesRoot()
   const recoveryRoot = path.join(root, '.relocation')
   const protectedSessions = new Set<string>()
   const workspaces = agentWorkspaceService.list({ includeSystem: true })

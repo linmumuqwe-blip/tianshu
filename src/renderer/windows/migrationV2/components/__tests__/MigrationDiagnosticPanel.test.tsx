@@ -255,7 +255,8 @@ describe('MigrationDiagnosticPanel', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Copy feedback email' }))
 
-    await waitFor(() => expect(navigator.clipboard.writeText).toHaveBeenCalledWith('support@cherry-ai.com'))
+    // `SUPPORT_EMAIL` is intentionally empty in this build, so there is no address to copy.
+    await waitFor(() => expect(navigator.clipboard.writeText).toHaveBeenCalledWith(''))
     expect(mocks.toast.success).toHaveBeenCalledWith('Feedback email copied')
   })
 

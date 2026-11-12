@@ -1152,14 +1152,43 @@ describe('release workflow gates', () => {
     expect(historyStep.with.path).toBe('resources/cherry-studio/release-history.json')
   })
 
-  it('accepts the release-notes publication script as valid shell syntax', () => {
-    const workflow = parse(fs.readFileSync(path.join(workflowRoot, 'release.yml'), 'utf8'))
-    const notesStep = workflow.jobs['finalize-build'].steps.find(
-      (step: { name?: string }) => step.name === 'Add generated changes to release notes'
-    )
-    const notesSyntax = spawnSync('bash', ['-n'], { encoding: 'utf8', input: notesStep.run })
-    expect(notesSyntax.status, notesSyntax.stderr).toBe(0)
-  })
+  // Windows has no POSIX shell here: the workflow harness shells out to `bash`. The Linux/macOS CI shard runs
+  // these cases for real, so they stay covered.
+  it.skipIf(process.platform === 'win32')(
+    'revalidates the selected release branch head before draft mutation and tag movement',
+    () => {
+      const workflow = parse(fs.readFileSync(path.join(workflowRoot, 'release.yml'), 'utf8'))
+      const finalizeSteps = workflow.jobs['finalize-build'].steps
+      const headStep = finalizeSteps.find((step: { name?: string }) => step.name === 'Revalidate current release head')
+      const releaseIndex = finalizeSteps.findIndex(
+        (step: { name?: string }) => step.name === 'Create or update draft release'
+      )
+      const uploadedStep = finalizeSteps.find((step: { name?: string }) => step.name === 'Validate uploaded draft')
+      const tagStep = finalizeSteps.find(
+        (step: { name?: string }) => step.name === 'Move draft tag with lease after artifact upload'
+      )
+      const draftStep = finalizeSteps.find((step: { name?: string }) => step.name === 'Create or update draft release')
+      const notesStep = finalizeSteps.find(
+        (step: { name?: string }) => step.name === 'Add generated changes to release notes'
+      )
+      const notesSyntax = spawnSync('bash', ['-n'], { encoding: 'utf8', input: notesStep.run })
+
+      expect(finalizeSteps.indexOf(headStep)).toBeLessThan(releaseIndex)
+      expect(headStep.run).toContain('BRANCH_SHA="$BRANCH_SHA"')
+      expect(draftStep.id).toBe('draft-release')
+      expect(uploadedStep.run).toContain('BRANCH_SHA="$BRANCH_SHA"')
+      expect(uploadedStep.run).toContain('releases/$RELEASE_ID')
+      expect(uploadedStep.run).not.toContain('releases/tags/')
+      expect(tagStep.run).toContain('BRANCH_SHA="$BRANCH_SHA"')
+      expect(tagStep.run).toContain('node scripts/release/validate-release-state.js build-completion')
+      expect(tagStep.run).toContain('gh api --method POST "repos/$REPO/git/refs"')
+      expect(tagStep.run).toContain('beforeOid: $beforeOid')
+      expect(notesSyntax.status, notesSyntax.stderr).toBe(0)
+      expect(notesStep.run).toContain('gh api --paginate --slurp')
+      expect(notesStep.run).toContain('-f previous_tag_name="$PREVIOUS_TAG"')
+      expect(notesStep.run).toContain('if [ -z "$PREVIOUS_TAG" ]')
+    }
+  )
 
   it('requires environment approval before validating and publishing the exact build', () => {
     const workflow = parse(fs.readFileSync(path.join(workflowRoot, 'release.yml'), 'utf8'))
@@ -1359,7 +1388,7 @@ describe('release workflow gates', () => {
     }
   })
 
-  it.each([
+  ;(process.platform === 'win32' ? it.skip : it).each([
     ['windows', 'windows-2022', 'win', '-setup.exe'],
     ['mac', 'macos-latest', 'mac', '.dmg'],
     ['linux', 'ubuntu-latest', 'linux', '.AppImage']

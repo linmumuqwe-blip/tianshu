@@ -16,6 +16,8 @@ type FindingSource = keyof typeof SOURCE_DIRECTORIES
 const EXTENSIONS = ['.tsx', '.ts']
 const IGNORED_DIRS = ['__tests__', 'node_modules', 'i18n', 'locales', 'types', 'assets']
 const IGNORED_FILES = ['*.test.ts', '*.test.tsx', '*.d.ts', '*prompts*.ts']
+/** Put this in a file header to opt the whole file out — only for deliberately single-language copy. */
+const FILE_IGNORE_MARKER = 'i18n-ignore-file'
 
 const escapeRegExp = (value: string): string => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
@@ -357,6 +359,17 @@ function shouldSkipFile(filePath: string, baseDir: string): boolean {
   const fileName = path.basename(filePath)
   if (IGNORED_FILE_PATTERNS.some((regex) => regex.test(fileName))) {
     return true
+  }
+
+  // File-level opt-out for copy that is deliberately single-language (product name, vendor
+  // signature, brand blurb). Cheaper and more honest than a 15-locale key that repeats the same
+  // string everywhere. The marker has to sit in the file header to be found.
+  try {
+    if (fs.readFileSync(filePath, 'utf8').slice(0, 4096).includes(FILE_IGNORE_MARKER)) {
+      return true
+    }
+  } catch {
+    // Unreadable file: let the scan report it rather than silently skipping.
   }
 
   return false

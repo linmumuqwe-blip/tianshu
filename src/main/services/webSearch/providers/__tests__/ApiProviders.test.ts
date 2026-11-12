@@ -372,7 +372,9 @@ describe('main web search API providers', () => {
           },
           "headers": {
             "content-type": "application/json",
+            "http-referer": "https://tianshu.local",
             "x-api-key": "exa-key",
+            "x-title": "Tianshu",
           },
           "method": "POST",
           "url": "https://api.exa.ai/search",
@@ -464,6 +466,8 @@ describe('main web search API providers', () => {
           "headers": {
             "authorization": "Bearer tavily-key",
             "content-type": "application/json",
+            "http-referer": "https://tianshu.local",
+            "x-title": "Tianshu",
           },
           "method": "POST",
           "url": "https://api.tavily.com/search",
@@ -515,8 +519,9 @@ describe('main web search API providers', () => {
       },
       headers: {
         'content-type': 'application/json',
-
-        'x-api-key': 'parallel-key'
+        'http-referer': 'https://tianshu.local',
+        'x-api-key': 'parallel-key',
+        'x-title': 'Tianshu'
       },
       method: 'POST',
       url: 'https://api.parallel.ai/v1/search'
@@ -588,7 +593,9 @@ describe('main web search API providers', () => {
       body: null,
       headers: {
         accept: 'application/json',
-        'x-api-key': 'serply-key'
+        'http-referer': 'https://tianshu.local',
+        'x-api-key': 'serply-key',
+        'x-title': 'Tianshu'
       },
       method: 'GET',
       url: 'https://api.serply.io/v1/search/q=latest%20web%20research&num=4'
@@ -676,7 +683,9 @@ describe('main web search API providers', () => {
       headers: {
         accept: 'application/json',
         authorization: 'Bearer deepseek-key',
-        'content-type': 'application/json'
+        'content-type': 'application/json',
+        'http-referer': 'https://tianshu.local',
+        'x-title': 'Tianshu'
       },
       method: 'POST',
       url: 'https://api.deepseek.com/v1/tools/search'
@@ -726,7 +735,9 @@ describe('main web search API providers', () => {
       headers: {
         accept: 'application/json',
         authorization: 'Bearer deepseek-key',
-        'content-type': 'application/json'
+        'content-type': 'application/json',
+        'http-referer': 'https://tianshu.local',
+        'x-title': 'Tianshu'
       },
       method: 'POST',
       url: 'https://api.deepseek.com/v1/tools/fetch'
@@ -776,7 +787,9 @@ describe('main web search API providers', () => {
       body: null,
       headers: {
         accept: 'application/json',
-        authorization: 'desearch-key'
+        authorization: 'desearch-key',
+        'http-referer': 'https://tianshu.local',
+        'x-title': 'Tianshu'
       },
       method: 'GET',
       url: 'https://api.desearch.ai/web?query=latest%20web%20research'
@@ -872,7 +885,9 @@ describe('main web search API providers', () => {
           "headers": {
             "accept": "application/json",
             "authorization": "Bearer jina-key",
+            "http-referer": "https://tianshu.local",
             "x-retain-images": "none",
+            "x-title": "Tianshu",
           },
           "method": "GET",
           "url": "https://r.jina.ai/https://example.com/article",
@@ -1234,6 +1249,8 @@ describe('main web search API providers', () => {
           "body": null,
           "headers": {
             "authorization": "Basic YWxpY2U6c2VjcmV0",
+            "http-referer": "https://tianshu.local",
+            "x-title": "Tianshu",
           },
           "method": "GET",
           "url": "https://searx.example/search?q=hello&language=auto&format=json&engines=google%2Cbing",
@@ -1267,13 +1284,19 @@ describe('main web search API providers', () => {
       {
         "configRequest": {
           "body": null,
-          "headers": {},
+          "headers": {
+            "http-referer": "https://tianshu.local",
+            "x-title": "Tianshu",
+          },
           "method": "GET",
           "url": "https://searx.example/config",
         },
         "searchRequest": {
           "body": null,
-          "headers": {},
+          "headers": {
+            "http-referer": "https://tianshu.local",
+            "x-title": "Tianshu",
+          },
           "method": "GET",
           "url": "https://searx.example/search?q=hello&language=auto&format=json&engines=duckduckgo",
         },
@@ -1736,6 +1759,8 @@ describe('main web search API providers', () => {
           "headers": {
             "authorization": "Bearer bocha-key",
             "content-type": "application/json",
+            "http-referer": "https://tianshu.local",
+            "x-title": "Tianshu",
           },
           "method": "POST",
           "url": "https://api.bochaai.com/v1/web-search",
@@ -1813,6 +1838,8 @@ describe('main web search API providers', () => {
           "headers": {
             "authorization": "Bearer querit-key",
             "content-type": "application/json",
+            "http-referer": "https://tianshu.local",
+            "x-title": "Tianshu",
           },
           "method": "POST",
           "url": "https://api.querit.ai/v1/search",
@@ -2061,6 +2088,8 @@ describe('main web search API providers', () => {
           "headers": {
             "authorization": "Bearer zhipu-key",
             "content-type": "application/json",
+            "http-referer": "https://tianshu.local",
+            "x-title": "Tianshu",
           },
           "method": "POST",
           "url": "https://open.bigmodel.cn/api/paas/v4/tools",
@@ -2186,7 +2215,9 @@ describe('main web search API providers', () => {
           "headers": {
             "accept": "application/json, text/event-stream",
             "content-type": "application/json",
+            "http-referer": "https://tianshu.local",
             "x-api-key": "test-key",
+            "x-title": "Tianshu",
           },
           "method": "POST",
           "url": "https://mcp.exa.ai/mcp",
@@ -2583,6 +2614,8 @@ describe('main web search API providers', () => {
             "headers": {
               "authorization": "Bearer firecrawl-key",
               "content-type": "application/json",
+              "http-referer": "https://tianshu.local",
+              "x-title": "Tianshu",
             },
             "method": "POST",
             "url": "https://api.firecrawl.example/v2/search",
@@ -2702,6 +2735,8 @@ describe('main web search API providers', () => {
             "headers": {
               "authorization": "Bearer firecrawl-key",
               "content-type": "application/json",
+              "http-referer": "https://tianshu.local",
+              "x-title": "Tianshu",
             },
             "method": "POST",
             "url": "https://api.firecrawl.example/v2/scrape",

@@ -47,6 +47,7 @@ import { isAutomationSkillAvailable } from '@main/ai/skills/automationSkills'
 import { skillService } from '@main/ai/skills/SkillService'
 import {
   findBuiltinToolPolicy,
+  approvalHoldsInMode,
   listBuiltinToolPolicies,
   resolveDelegationApproval,
   toCherryBuiltinRuntimeName,
@@ -74,8 +75,11 @@ import type { ToolPolicySnapshot } from './ClaudeCodeSessionStateService'
 import {
   AUTO_COMPACT_TRIGGER_PCT,
   buildEnvironment,
+  isBelowViableContextWindow,
+  MIN_VIABLE_CONTEXT_WINDOW,
   resolveAutoCompactWindow,
   resolveClaudeExecutablePath,
+  resolveDeclaredContextWindow,
   resolveRequestedOutputTokens
 } from './environment'
 import {
@@ -299,24 +303,34 @@ export async function buildClaudeCodeSessionSettings(
 
   // 10. Build settings
   const declaredContextWindow = options?.contextWindow
+  const declaredWindow = resolveDeclaredContextWindow(declaredContextWindow)
   const requestedOutputTokens = resolveRequestedOutputTokens(
     declaredContextWindow,
     options?.maxOutputTokens,
     env.CLAUDE_CODE_MAX_OUTPUT_TOKENS
   )
   const autoCompactWindow = resolveAutoCompactWindow(declaredContextWindow, requestedOutputTokens)
-  // Only pin the request when we also budget for it; otherwise the CLI's own default applies.
-  if (autoCompactWindow !== undefined && env.CLAUDE_CODE_MAX_OUTPUT_TOKENS === undefined) {
+  // Pin the request whenever the window is known. Above the floor the budget already implies it;
+  // below the floor the pin is the only thing keeping `input + max_tokens` inside the window, since
+  // the SDK silently drops an `autoCompactWindow` under 100K rather than honouring it.
+  if (declaredWindow !== undefined && env.CLAUDE_CODE_MAX_OUTPUT_TOKENS === undefined) {
     env.CLAUDE_CODE_MAX_OUTPUT_TOKENS = String(requestedOutputTokens)
   }
   // Undocumented, and the only way to declare a third-party model's window — without it every
-  // non-`claude-*` model is treated as 200K. The budget belongs in `autoCompactWindow`.
-  if (
-    autoCompactWindow !== undefined &&
-    declaredContextWindow !== undefined &&
-    env.CLAUDE_CODE_MAX_CONTEXT_TOKENS === undefined
-  ) {
-    env.CLAUDE_CODE_MAX_CONTEXT_TOKENS = String(declaredContextWindow)
+  // non-`claude-*` model is treated as 200K. The budget belongs in `autoCompactWindow`, which the
+  // SDK bounds to 100K-1M; this variable is unbounded, so it is also how a small local model gets
+  // its real window instead of a provider 400.
+  if (declaredWindow !== undefined && env.CLAUDE_CODE_MAX_CONTEXT_TOKENS === undefined) {
+    env.CLAUDE_CODE_MAX_CONTEXT_TOKENS = String(declaredWindow)
+  }
+  // Nothing this runtime can do makes a window smaller than its own fixed overhead work, so say so
+  // instead of letting the turn fail somewhere further down.
+  if (isBelowViableContextWindow(declaredContextWindow)) {
+    logger.warn('Model context window is below what the Claude Code runtime can start with', {
+      sessionId: session.id,
+      contextWindow: declaredContextWindow,
+      minimumViableWindow: MIN_VIABLE_CONTEXT_WINDOW
+    })
   }
   // Unconditional: unlike the window, a trigger percentage is meaningful even for models that
   // declare no usable context window. An explicit agent `env_vars` entry still wins.
@@ -551,11 +565,7 @@ async function buildToolPermissions(
     }
     // Ordinary delegation is approved by PreToolUse. Reaching this callback means the SDK still
     // requires a user decision, even when matchedAskRule is absent.
-    const approvalHoldsInThisMode =
-      installApprovalHolds ||
-      policy?.approval === 'delegation' ||
-      (policy?.approval === 'required' &&
-        !(snapshot.getPermissionMode() === 'bypassPermissions' && policy.bypassApproval === 'lift'))
+    const approvalHoldsInThisMode = approvalHoldsInMode(policy, () => snapshot.getPermissionMode())
     const requiresInteractiveResponder = claudeToolRequiresUserInteraction(toolName) || approvalHoldsInThisMode
     if (requiresInteractiveResponder && interactionState.userResponse === 'unavailable') {
       return {

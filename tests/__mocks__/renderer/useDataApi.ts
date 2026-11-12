@@ -55,6 +55,9 @@ type RefreshOption<TPath extends ApiPath, TMethod extends 'POST' | 'PUT' | 'DELE
  */
 function createMockDataForPath(path: string): any {
   if (path === '/skills' || path === '/api-gateway/paired-devices') return []
+  // `GET /providers` is a plain `Provider[]` (see shared/data/api/schemas/providers.ts);
+  // the generic fallback below is an object, which makes `useProviders()` throw on `.filter`.
+  if (path === '/providers') return []
   if (path === '/providers/:providerId/api-keys') {
     return { keys: [] }
   }

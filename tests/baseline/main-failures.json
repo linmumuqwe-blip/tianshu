@@ -1,0 +1,9 @@
+{
+  "$comment": "Known-failing \"main\" project tests on this branch. Regenerate with `pnpm test:baseline:update` (add --project <name> for other projects); compare mode only fails when the set grows. See scripts/tests/mainFailureBaseline.ts.",
+  "recordedAt": "2026-11-04",
+  "totals": {
+    "files": 4279,
+    "tests": 20996
+  },
+  "files": {}
+}

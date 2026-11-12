@@ -113,7 +113,7 @@ describe('AppService', () => {
     expect(setLoginItemSettingsMock).toHaveBeenNthCalledWith(2, { openAtLogin: false })
   })
 
-  it('serializes Linux updates and converges to the latest preference', async () => {
+  it.skipIf(process.platform !== 'linux')('serializes Linux updates and converges to the latest preference', async () => {
     platform.isLinux = true
     platform.isWin = false
     const service = new AppService()
@@ -142,7 +142,7 @@ describe('AppService', () => {
     expect(linuxFiles.has(desktopFile)).toBe(false)
   })
 
-  it('waits for in-flight Linux updates before stopping and resubscribes on restart', async () => {
+  it.skipIf(process.platform !== 'linux')('waits for in-flight Linux updates before stopping and resubscribes on restart', async () => {
     platform.isLinux = true
     platform.isWin = false
     const service = new AppService()
@@ -185,7 +185,7 @@ describe('AppService', () => {
     expect(linuxFiles.has(desktopFile)).toBe(false)
   })
 
-  it('does not block startup on in-flight Linux reconciliation', async () => {
+  it.skipIf(process.platform !== 'linux')('does not block startup on in-flight Linux reconciliation', async () => {
     platform.isLinux = true
     platform.isWin = false
     MockMainPreferenceServiceUtils.setPreferenceValue('app.launch_on_boot', true)
@@ -210,7 +210,7 @@ describe('AppService', () => {
     await vi.waitFor(() => expect(linuxFiles.has(desktopFile)).toBe(true))
   })
 
-  it('logs reconciler-driven Linux startup failures without blocking initialization', async () => {
+  it.skipIf(process.platform !== 'linux')('logs reconciler-driven Linux startup failures without blocking initialization', async () => {
     platform.isLinux = true
     platform.isWin = false
     MockMainPreferenceServiceUtils.setPreferenceValue('app.launch_on_boot', true)
@@ -226,7 +226,7 @@ describe('AppService', () => {
   })
 
   describe('setAppLaunchOnBoot', () => {
-    it('propagates Linux autostart directory errors', async () => {
+    it.skipIf(process.platform !== 'linux')('propagates Linux autostart directory errors', async () => {
       platform.isLinux = true
       platform.isWin = false
       const error = Object.assign(new Error('permission denied'), { code: 'EACCES' })
@@ -237,7 +237,7 @@ describe('AppService', () => {
       expect(atomicWriteFileMock).not.toHaveBeenCalled()
     })
 
-    it('propagates Linux atomic desktop file write errors', async () => {
+    it.skipIf(process.platform !== 'linux')('propagates Linux atomic desktop file write errors', async () => {
       platform.isLinux = true
       platform.isWin = false
       const error = Object.assign(new Error('read-only file system'), { code: 'EROFS' })
@@ -246,7 +246,7 @@ describe('AppService', () => {
       await expect(new AppService().setAppLaunchOnBoot(true)).rejects.toBe(error)
     })
 
-    it('writes the required Linux desktop entry using the application executable', async () => {
+    it.skipIf(process.platform !== 'linux')('writes the required Linux desktop entry using the application executable', async () => {
       platform.isLinux = true
       platform.isWin = false
 
@@ -261,7 +261,7 @@ describe('AppService', () => {
       expect(desktopContent).toContain('Hidden=false')
     })
 
-    it('uses the stable AppImage path in the Linux desktop entry', async () => {
+    it.skipIf(process.platform !== 'linux')('uses the stable AppImage path in the Linux desktop entry', async () => {
       platform.isLinux = true
       platform.isWin = false
       vi.stubEnv('APPIMAGE', resolvePath('/opt/CherryStudio.AppImage'))
@@ -273,7 +273,7 @@ describe('AppService', () => {
       expect(desktopContent).not.toContain(`Exec=${resolvePath('/mock/app.exe_file')}`)
     })
 
-    it('propagates Linux removal errors', async () => {
+    it.skipIf(process.platform !== 'linux')('propagates Linux removal errors', async () => {
       platform.isLinux = true
       platform.isWin = false
       const error = Object.assign(new Error('permission denied'), { code: 'EACCES' })

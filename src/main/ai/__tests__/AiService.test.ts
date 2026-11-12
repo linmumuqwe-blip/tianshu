@@ -38,7 +38,11 @@ const mockMessageApplyApproval = vi.fn()
 const mockProviderGetByProviderId = vi.fn()
 const mockProviderGetRotatedApiKey = vi.fn()
 const mockProviderResolveApiKey = vi.fn()
+const mockProviderList = vi.fn((..._args: unknown[]): unknown[] => [])
 const mockModelGetByKey = vi.fn()
+// `listModels` reconciles stored context windows through `modelService.list`;
+// no stored rows is the neutral default for these catalog cases.
+const mockModelList = vi.fn((..._args: unknown[]): unknown[] => [])
 const mockCreateRetryableWrap = vi.fn((options?: unknown): ((model: unknown) => unknown) | undefined => {
   void options
   return undefined
@@ -117,13 +121,17 @@ vi.mock('@main/data/services/ProviderService', () => ({
   providerService: {
     getByProviderId: (...args: unknown[]) => mockProviderGetByProviderId(...args),
     getRotatedApiKey: (...args: unknown[]) => mockProviderGetRotatedApiKey(...args),
-    resolveApiKey: (...args: unknown[]) => mockProviderResolveApiKey(...args)
+    resolveApiKey: (...args: unknown[]) => mockProviderResolveApiKey(...args),
+    // Boot-time local context-window refresh walks `providerService.list`; no
+    // providers is the neutral default.
+    list: (...args: unknown[]) => mockProviderList(...args)
   }
 }))
 
 vi.mock('@main/data/services/ModelService', () => ({
   modelService: {
-    getByKey: (...args: unknown[]) => mockModelGetByKey(...args)
+    getByKey: (...args: unknown[]) => mockModelGetByKey(...args),
+    list: (...args: unknown[]) => mockModelList(...args)
   }
 }))
 

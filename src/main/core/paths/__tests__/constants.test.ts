@@ -17,6 +17,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 const DEFAULT_LOGS = '/default/Logs/CherryStudio'
 const DEFAULT_USER_DATA = '/default/userData/CherryStudio'
 const DEV_PROFILE_ROOT = '/private/tmp/cherry-profile'
+// Kept in sync with `CHERRY_HOME_DIRNAME` in constants.ts (this private branch
+// renamed the app home to `.tianshu`); referencing the constant would defeat the
+// point of the assertion, so the literal lives here.
+const APP_HOME_DIRNAME = '.tianshu'
 const REAL_PLATFORM = process.platform
 
 function stubPlatform(platform: NodeJS.Platform) {
@@ -79,7 +83,7 @@ describe('LOGS_DIR dev diversion', () => {
     const { setAppLogsPath } = stubElectron({ isPackaged: true })
     const { CHERRY_HOME, LOGS_DIR } = await loadConstants()
     expect(setAppLogsPath).not.toHaveBeenCalled()
-    expect(CHERRY_HOME).toBe(path.join(os.homedir(), '.cherrystudio'))
+    expect(CHERRY_HOME).toBe(path.join(os.homedir(), APP_HOME_DIRNAME))
     expect(LOGS_DIR).toBe(DEFAULT_LOGS)
   })
 
@@ -93,8 +97,8 @@ describe('LOGS_DIR dev diversion', () => {
 
     const isolatedPaths = [CHERRY_HOME, BOOT_CONFIG_PATH, resolveDevUserDataPath(), LOGS_DIR]
     expect(isolatedPaths).toEqual([
-      path.join(DEV_PROFILE_ROOT, '.cherrystudio'),
-      path.join(DEV_PROFILE_ROOT, '.cherrystudio', 'boot-config.json'),
+      path.join(DEV_PROFILE_ROOT, APP_HOME_DIRNAME),
+      path.join(DEV_PROFILE_ROOT, APP_HOME_DIRNAME, 'boot-config.json'),
       path.join(DEV_PROFILE_ROOT, 'userData'),
       path.join(DEV_PROFILE_ROOT, 'logs')
     ])
@@ -215,7 +219,7 @@ describe('CS_DEV_PROFILE_ROOT validation', () => {
     vi.stubEnv('CS_DEV_USER_DATA_SUFFIX', 'DevQuito')
     stubElectron()
     const { CHERRY_HOME, LOGS_DIR, resolveDevUserDataPath } = await loadConstants()
-    expect(CHERRY_HOME).toBe(path.join(os.homedir(), '.cherrystudio'))
+    expect(CHERRY_HOME).toBe(path.join(os.homedir(), APP_HOME_DIRNAME))
     expect(resolveDevUserDataPath()).toBe(`${DEFAULT_USER_DATA}DevQuito`)
     expect(LOGS_DIR).toBe(`${DEFAULT_LOGS}DevQuito`)
   })

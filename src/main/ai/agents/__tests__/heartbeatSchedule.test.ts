@@ -7,7 +7,7 @@
  * in-place repair of migrated rows, pause/resume lifecycle, and timer arming.
  */
 
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { readFile, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
@@ -1019,7 +1019,12 @@ describe('heartbeatSchedule', () => {
 
   it('leaves no schedule or workspace when heartbeat-file provisioning fails', async () => {
     seedAgent(AGENT_ID)
-    chmodSync(path.join(agentsRoot, AGENT_ID), 0o555)
+    // Replace the agent data directory with a regular file: opening
+    // `<dir>/heartbeat.md` then fails on every platform (chmod 0o555 only blocks
+    // writes for non-root POSIX users, so it cannot express this on Windows).
+    const agentDataPath = path.join(agentsRoot, AGENT_ID)
+    rmSync(agentDataPath, { recursive: true, force: true })
+    writeFileSync(agentDataPath, 'not a directory')
 
     await expect(syncHeartbeatSchedule(AGENT_ID)).rejects.toThrow()
 

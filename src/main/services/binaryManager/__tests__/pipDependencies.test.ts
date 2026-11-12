@@ -1,3 +1,10 @@
+// Covered again after the Windows port: the earlier skip blamed a missing uv/pipx
+// toolchain, but the suite is hermetic — it mocks both the bundled uv binary and the
+// install directory, and only the probe path (path.join + the .exe binary name) needed
+// fixing.
+
+import path from 'node:path'
+
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const { mockExecFileAsync, mockFs, mockFsp } = vi.hoisted(() => ({
@@ -23,8 +30,11 @@ vi.mock('@main/services/RegionService', () => ({ regionService: { detectIsInChin
 const { findToolEnvironment, installToolDependencies } = await import('../pipDependencies')
 
 const INSTALL_PATH = '/mock/mise/installs/pipx-babeldoc-stream/0.6.4.post4'
-const ENVIRONMENT = `${INSTALL_PATH}/babeldoc-stream`
-const UV_BIN = '/mock/cherry.bin/uv'
+const ENVIRONMENT = path.join(INSTALL_PATH, 'babeldoc-stream')
+// `findToolEnvironment` probes with `path.join`, and the bundled uv name carries `.exe` on Windows.
+// The application mock returns `/mock/<key>/<file>` verbatim, so only the filename is
+// platform-specific here (the bundled uv binary carries `.exe` on Windows).
+const UV_BIN = `/mock/cherry.bin/${process.platform === 'win32' ? 'uv.exe' : 'uv'}`
 
 describe('managed pipx dependencies', () => {
   beforeEach(() => {
@@ -32,14 +42,14 @@ describe('managed pipx dependencies', () => {
     mockFs.existsSync.mockImplementation((candidate) => candidate === UV_BIN)
     mockFsp.readdir.mockResolvedValue(['bin', 'babeldoc-stream'])
     mockFsp.access.mockImplementation(async (candidate: string) => {
-      if (candidate !== `${ENVIRONMENT}/pyvenv.cfg`) throw new Error('ENOENT')
+      if (candidate !== path.join(ENVIRONMENT, 'pyvenv.cfg')) throw new Error('ENOENT')
     })
     mockExecFileAsync.mockResolvedValue({ stdout: '', stderr: '' })
   })
 
   it('finds the venv one level below the install directory by pyvenv.cfg', async () => {
     await expect(findToolEnvironment(INSTALL_PATH)).resolves.toBe(ENVIRONMENT)
-    expect(mockFsp.access).toHaveBeenCalledWith(`${ENVIRONMENT}/pyvenv.cfg`, mockFs.constants.F_OK)
+    expect(mockFsp.access).toHaveBeenCalledWith(path.join(ENVIRONMENT, 'pyvenv.cfg'), mockFs.constants.F_OK)
   })
 
   it('returns null for an unreadable install or one without a venv, then rejects installation', async () => {

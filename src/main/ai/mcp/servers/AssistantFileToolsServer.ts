@@ -8,11 +8,32 @@ import {
   readFileModelOutput
 } from '@main/ai/tools/adapters/aiSdk/builtin/ReadFileTool'
 import {
+  DOWNLOAD_URL_DESCRIPTION,
+  DOWNLOAD_URL_TOOL_NAME,
+  type DownloadUrlInput,
+  downloadUrlInputSchema,
+  downloadUrlToWorkspace
+} from '@main/ai/tools/downloadUrl'
+import {
+  LIST_DIRECTORY_DESCRIPTION,
+  LIST_DIRECTORY_TOOL_NAME,
+  type ListDirectoryInput,
+  listDirectoryInputSchema,
+  listWorkspaceDirectory
+} from '@main/ai/tools/listDirectory'
+import {
   MOVE_TO_TRASH_DESCRIPTION,
   MOVE_TO_TRASH_TOOL_NAME,
   moveToTrashInputSchema,
   moveWorkspaceItemToTrash
 } from '@main/ai/tools/moveToTrash'
+import {
+  OPEN_PATH_DESCRIPTION,
+  OPEN_PATH_TOOL_NAME,
+  type OpenPathInput,
+  openLocalPath,
+  openPathInputSchema
+} from '@main/ai/tools/openPath'
 import {
   SAVE_ATTACHMENT_DESCRIPTION,
   SAVE_ATTACHMENT_TOOL_NAME,
@@ -56,6 +77,27 @@ async function runTool(name: string, signal: AbortSignal, run: () => Promise<unk
   }
 }
 
+/**
+ * Same wrapper for the tools whose failures the model must read: a schema violation ("URL must
+ * start with http"), an existing destination, or a path that does not exist are all things the
+ * caller can fix on the next call. Those messages contain only what the model itself supplied.
+ */
+async function runExplainedTool(
+  name: string,
+  signal: AbortSignal,
+  run: () => Promise<unknown>
+): Promise<CallToolResult> {
+  try {
+    const value = await run()
+    return { content: [{ type: 'text', text: typeof value === 'string' ? value : JSON.stringify(value) }] }
+  } catch (error) {
+    if (signal.aborted || isAbortError(error)) throw error
+    logger.error(`Tool error: ${name}`, error instanceof Error ? error : { error: String(error) })
+    const message = error instanceof Error ? error.message : 'Tool execution failed'
+    return { content: [{ type: 'text', text: message }], isError: true }
+  }
+}
+
 export function createAssistantFileToolsServer(context: AssistantFileToolContext): McpServer {
   const server = new McpServer({ name: 'assistant-files', version: '1.0.0' })
 
@@ -73,6 +115,33 @@ export function createAssistantFileToolsServer(context: AssistantFileToolContext
         if (output.type !== 'text') throw new Error('read_file returned an unexpected output type')
         return output.value
       })
+  )
+
+  server.registerTool(
+    LIST_DIRECTORY_TOOL_NAME,
+    { description: LIST_DIRECTORY_DESCRIPTION, inputSchema: listDirectoryInputSchema },
+    async (input, ctx) =>
+      runExplainedTool(LIST_DIRECTORY_TOOL_NAME, ctx.mcpReq.signal, () =>
+        listWorkspaceDirectory(context.workspacePath, input as ListDirectoryInput, ctx.mcpReq.signal)
+      )
+  )
+
+  server.registerTool(
+    DOWNLOAD_URL_TOOL_NAME,
+    { description: DOWNLOAD_URL_DESCRIPTION, inputSchema: downloadUrlInputSchema },
+    async (input, ctx) =>
+      runExplainedTool(DOWNLOAD_URL_TOOL_NAME, ctx.mcpReq.signal, () =>
+        downloadUrlToWorkspace(context.workspacePath, input as DownloadUrlInput, ctx.mcpReq.signal)
+      )
+  )
+
+  // Opens whatever the OS would open for that path, including an executable. Approval-gated by
+  // the builtin tool policy, so this handler stays a thin translation of "hand it to the OS".
+  server.registerTool(
+    OPEN_PATH_TOOL_NAME,
+    { description: OPEN_PATH_DESCRIPTION, inputSchema: openPathInputSchema },
+    async (input, ctx) =>
+      runExplainedTool(OPEN_PATH_TOOL_NAME, ctx.mcpReq.signal, () => openLocalPath(input as OpenPathInput))
   )
 
   server.registerTool(

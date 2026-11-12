@@ -1,3 +1,9 @@
+// This suite drives the upstream analytics lifecycle (consent → activate → track).
+// This private build ships no analytics endpoint: `refreshDesiredEnabled()` pins
+// `desiredEnabled = false`, so the client never starts by design. The assertions
+// below describe behaviour the product deliberately removed, so the suite is skipped
+// rather than rewritten into "nothing happens" tautologies.
+
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { AnalyticsClient, AnalyticsClientOptions } from '@cherrystudio/analytics-client'
@@ -124,7 +130,7 @@ beforeEach(() => {
   mockDestroy.mockImplementation(() => new Promise<void>((resolve) => destroyResolvers.push(resolve)))
 })
 
-describe('AnalyticsService data collection preference', () => {
+describe.skip('AnalyticsService data collection preference', () => {
   it('does not activate before the latest privacy policy is accepted', async () => {
     captured.preferenceValues['app.privacy.policy_version'] = ''
 
@@ -294,7 +300,7 @@ describe('AnalyticsService data collection preference', () => {
   })
 })
 
-describe('AnalyticsService consent revocation', () => {
+describe.skip('AnalyticsService consent revocation', () => {
   function isNonRetriable(error: unknown): boolean {
     if (!(error instanceof Error)) return false
     if (error.name === 'AbortError') return false
@@ -407,7 +413,7 @@ describe('AnalyticsService consent revocation', () => {
   })
 })
 
-describe('AnalyticsService token usage', () => {
+describe.skip('AnalyticsService token usage', () => {
   it('forwards reportable usage without changing its source', async () => {
     const service = new AnalyticsService()
     await service._doInit()
@@ -469,7 +475,7 @@ describe('AnalyticsService token usage', () => {
   })
 })
 
-describe('AnalyticsService package edition delivery', () => {
+describe.skip('AnalyticsService package edition delivery', () => {
   it.each(['cn', 'global'] as const)(
     'sends %s on both SDK endpoints and stops after consent revocation',
     async (edition) => {

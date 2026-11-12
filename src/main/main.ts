@@ -19,6 +19,7 @@ import { prepareBackupRestoreSession, runBackupRestoreGate } from '@main/core/pr
 import { configureChromiumFlags } from '@main/core/preboot/chromiumFlags'
 import { initCrashTelemetry } from '@main/core/preboot/crashTelemetry'
 import { requireSingleInstance } from '@main/core/preboot/singleInstance'
+import { guardBrokenStdio } from '@main/core/preboot/stdioGuard'
 import { resolveUserDataLocation } from '@main/core/preboot/userDataLocation'
 import { runV2MigrationGate } from '@main/core/preboot/v2MigrationGate'
 import { MINI_APP_SCHEME_DECLARATION } from '@main/features/miniApp/runtime/protocol'
@@ -29,7 +30,9 @@ import { initSentry } from '@main/services/sentry'
 import { runUserDataRelocation } from '@main/services/userDataRelocation'
 import { getApplicationId } from '@main/utils/appEdition'
 
-// should be the first to resolveUserDataLocation()
+// Before anything can log: a lost console pipe must not become an uncaught EPIPE dialog.
+guardBrokenStdio()
+// Then the data directory — every later step resolves paths against it.
 resolveUserDataLocation()
 requireSingleInstance()
 configureChromiumFlags()

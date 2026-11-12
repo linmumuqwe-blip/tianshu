@@ -60,7 +60,9 @@ describe('native differential downloads', () => {
             ).publish
           : edition === 'development'
             ? parse(await readFile(path.join(projectRoot, 'dev-app-update.yml'), 'utf8'))
-            : config.publish
+            : // This build has no update feed (`publish` was removed with the updater);
+              // the downloader falls back to its own default range mode.
+              (config.publish ?? {})
       const oldFile = path.join(directory, 'old.exe')
       const newFile = path.join(directory, 'new.exe')
       await writeFile(oldFile, oldContents)

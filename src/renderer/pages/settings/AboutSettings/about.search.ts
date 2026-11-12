@@ -2,19 +2,9 @@ import type { SettingsSearchEntry } from '../settingsSearch/types'
 
 export const route = '/settings/about'
 
-// Actionable rows only: version info lines stay out per D8. The update rows
-// sit inside `!isPortable` (portable builds hide them) — acceptable declared
-// exception: normal builds always render them, portable jumps degrade silently.
+// Actionable rows only: version info lines stay out per D8. This build renders neither
+// the update-check row (the updater is disabled) nor the debug-tools action, so the About
+// section is intentionally empty — an indexed row without a JSX anchor would be a dead
+// search hit.
 export const entries: SettingsSearchEntry[] = [
-  {
-    anchorId: 'auto-check-update',
-    titleKey: 'settings.general.auto_check_update.title',
-    groupKey: 'settings.about.label',
-    aliases: ['update', '更新']
-  },
-  {
-    anchorId: 'debug-tools',
-    titleKey: 'settings.about.debug.title',
-    groupKey: 'settings.about.label'
-  }
 ]

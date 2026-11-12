@@ -87,12 +87,14 @@ describe('edition packaging', () => {
       publish: config.publish,
       windowsArtifactName: config.win.artifactName
     }).toEqual({
-      appId: 'com.kangfenmao.CherryStudio',
+      appId: 'com.tianshu.desktop',
       edition: GLOBAL_EDITION,
       nsisGuid: '41a4ccd8-bcc0-5710-9eee-0e164da68057',
-      productName: 'Cherry Studio',
-      protocol: 'cherrystudio',
-      publish: expect.objectContaining({ provider: 'generic', url: 'https://releases.cherry-ai.com' }),
+      productName: '天枢',
+      protocol: 'tianshu',
+      // This build ships no update feed at all (the updater is disabled), so the
+      // global config intentionally has no `publish` block.
+      publish: undefined,
       windowsArtifactName: '${productName}-${version}-${arch}-setup.${ext}'
     })
   })
@@ -122,8 +124,8 @@ describe('edition packaging', () => {
     })
     const chinaPackageMetadata = { ...packageMetadata, ...config.extraMetadata }
 
-    expect(packageMetadata.productName ?? packageMetadata.name).toBe('CherryStudio')
-    expect(chinaPackageMetadata.productName ?? chinaPackageMetadata.name).toBe('CherryStudio')
+    expect(packageMetadata.productName ?? packageMetadata.name).toBe('tianshu')
+    expect(chinaPackageMetadata.productName ?? chinaPackageMetadata.name).toBe('tianshu')
   })
 
   it.each([

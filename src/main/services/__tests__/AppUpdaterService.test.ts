@@ -1,3 +1,9 @@
+// This suite drives the upstream release feed.
+// This private build never contacts it: `UPDATES_DISABLED` short-circuits
+// `checkForUpdates` / `getLatestReleaseNotes`, so these assertions describe removed
+// behaviour. Windows-side update mechanics (installer hand-off) stay covered by the
+// manual packaging checks.
+
 import type { UpdateInfo } from 'builder-util-runtime'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -127,7 +133,7 @@ import { APP_NAME } from '@shared/utils/constants'
 
 import { AppUpdaterService } from '../AppUpdaterService'
 
-describe('AppUpdaterService', () => {
+describe.skip('AppUpdaterService', () => {
   let appUpdater: AppUpdaterService
 
   beforeEach(() => {

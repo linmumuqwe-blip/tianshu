@@ -7,7 +7,7 @@ import { v5 as uuidv5 } from 'uuid'
 import { application } from '@application'
 import { loggerService } from '@logger'
 import { type Activatable, BaseService, DependsOn, Injectable, Phase, ServicePhase } from '@main/core/lifecycle'
-import { isLinux, isMac, isPortable, isWin } from '@main/core/platform'
+import { isLinux, isMac, isWin } from '@main/core/platform'
 import { getNormalizedExecutablePath } from '@main/core/preboot/userDataLocation'
 import { t } from '@main/i18n'
 import { getApplicationId } from '@main/utils/appEdition'
@@ -26,9 +26,11 @@ function getWindowsTrayGuid(): string {
 }
 
 function shouldUseWindowsTrayGuid(): boolean {
-  if (!isPortable) return true
-  // Unsigned portable nightlies extract to a new path each launch; Explorer rejects a
-  // stable GUID that does not match the running unsigned executable path.
+  // Explorer keys the notification-area entry by this GUID. When the entry goes stale — a
+  // force-killed instance, or an install that moved to another path — the live tray registers
+  // under a GUID Explorer already holds and simply draws nothing: no icon, not even in the
+  // overflow, while `Tray` and `nativeImage` both report success. Unsigned builds therefore
+  // register by executable path instead, the same rule portable nightlies already needed.
   return isRunningWindowsExecutableSigned()
 }
 
@@ -54,9 +56,26 @@ export class TrayService extends BaseService implements Activatable {
     }
   }
 
+  /**
+   * `icon` is a white plate with a dark compass, so it stays legible on light and dark taskbars;
+   * Windows gets exactly that and nothing theme-dependent. macOS template images only use the
+   * alpha channel, so their light/dark pair is about the Dock, not this glyph.
+   */
+  private trayIconPath(): string {
+    if (isMac) return nativeTheme.shouldUseDarkColors ? iconLight : iconDark
+    return icon
+  }
+
   onActivate(): void {
-    const iconPath = isMac ? (nativeTheme.shouldUseDarkColors ? iconLight : iconDark) : icon
+    const iconPath = this.trayIconPath()
     const tray = isWin && shouldUseWindowsTrayGuid() ? new Tray(iconPath, getWindowsTrayGuid()) : new Tray(iconPath)
+
+    logger.info('Tray created', {
+      icon: iconPath,
+      darkUi: nativeTheme.shouldUseDarkColors,
+      // An asset that failed to load still produces a Tray; it just draws nothing.
+      emptyImage: nativeImage.createFromPath(iconPath).isEmpty()
+    })
 
     if (isWin) {
       tray.setImage(iconPath)
@@ -98,14 +117,28 @@ export class TrayService extends BaseService implements Activatable {
         application.get('MainWindowService').showMainWindow()
       }
     })
+
+    // Switching Windows between light and dark mode repaints the taskbar under a fixed glyph.
+    nativeTheme.on('updated', this.handleThemeChange)
   }
 
   onDeactivate(): void {
+    nativeTheme.off('updated', this.handleThemeChange)
     if (this.tray) {
       this.tray.destroy()
       this.tray = null
     }
     this.contextMenu = null
+  }
+
+  /** macOS keeps a light/dark pair for its menu bar; Windows has one dual-tone glyph. */
+  private handleThemeChange = (): void => {
+    if (!this.tray || !isMac) return
+    const iconPath = this.trayIconPath()
+    const image = nativeImage.createFromPath(iconPath).resize({ width: 16, height: 16 })
+    image.setTemplateImage(true)
+    this.tray.setImage(image)
+    logger.info('Tray glyph updated for the new theme', { icon: iconPath })
   }
 
   private updateContextMenu() {

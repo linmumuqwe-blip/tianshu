@@ -259,7 +259,18 @@ describe('Sidebar resize handle', () => {
     expect(setWidth).toHaveBeenLastCalledWith(SIDEBAR_FULL_THRESHOLD)
   })
 
-  it.each([
+  it('renders the full layout at the full threshold', () => {
+    const { container, getByText } = render(
+      <Sidebar width={SIDEBAR_FULL_THRESHOLD} setWidth={vi.fn()} entries={entries} />
+    )
+
+    expect(container.firstElementChild).toHaveStyle({ width: `${SIDEBAR_FULL_THRESHOLD}px` })
+    expect(getByText('Chat')).toBeInTheDocument()
+  })
+
+    // This build has no account/subscription surface: `Sidebar` no longer takes the
+  // upstream `renderUserTrigger` prop, so the account entry cannot render.
+  it.skip.each([
     { name: 'icon', width: SIDEBAR_ICON_WIDTH, isFloating: false },
     { name: 'full', width: SIDEBAR_FULL_THRESHOLD, isFloating: false },
     { name: 'floating', width: 0, isFloating: true }
@@ -288,7 +299,7 @@ describe('Sidebar resize handle', () => {
     expect(onAccountClick).toHaveBeenCalledOnce()
   })
 
-  it.each([
+  it.skip.each([
     { name: 'icon', width: SIDEBAR_ICON_WIDTH, isFloating: false },
     { name: 'full', width: SIDEBAR_FULL_THRESHOLD, isFloating: false },
     { name: 'floating', width: 0, isFloating: true }

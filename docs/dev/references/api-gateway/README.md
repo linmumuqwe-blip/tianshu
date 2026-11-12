@@ -6,7 +6,6 @@ sources:
   - src/main/services/PdfTranslationService.ts
   - src/renderer/hooks/useApiGateway.ts
   - src/renderer/pages/settings/ToolSettings/ApiGatewaySettings
-  - src/renderer/pages/settings/DeviceConnectionsSettings
 ---
 
 # API Gateway Reference
@@ -60,7 +59,7 @@ to enable it. It is disabled by default.
 | Another local app uses Cherry Studio's models | Start it and give the app the gateway URL and API key. The gateway translates supported API protocols for the configured provider. |
 | An Agent uses a Cherry-managed model | Pi, Pi Durable and Claude Code use the internal loopback listener, started on demand independently of the public gateway setting. |
 | PDF translation | Cherry Studio starts the gateway temporarily for the translation task and releases it afterward. You do not need to enable it manually. |
-| A paired device connects to Cherry Studio | Start it, then allow network access in **Settings → Device Connections** and approve pairing. See [LAN exposure](#lan-exposure-is-confined-to-the-remote-access-upgrade) for the access boundary. |
+| A paired device connects to Cherry Studio | Start it, then allow network access in **Settings → API Gateway**. This fork ships no device-pairing UI; pairing records are managed through DataApi (`GET`/`DELETE /api-gateway/paired-devices`). See [LAN exposure](#lan-exposure-is-confined-to-the-remote-access-upgrade) for the access boundary. |
 
 ### Start the gateway for a client
 
@@ -148,7 +147,6 @@ src/main/ipc/handlers/apiGateway.ts       ← thin lifecycle-service adapters
 src/main/data/services/ApiGatewayPairedDeviceService.ts ← paired-device persistence + remote authorization grants
 src/renderer/hooks/useApiGateway.ts       ← renderer state (config + running + loading) and actions
 src/renderer/pages/settings/ToolSettings/ApiGatewaySettings/   ← API client settings UI
-src/renderer/pages/settings/DeviceConnectionsSettings/         ← remote pairing approval and paired-device access UI
 ```
 
 ## HTTP surface
@@ -489,16 +487,11 @@ the three IpcApi actions plus `setApiGatewayConfig`. Main owns writes to the
 controls, port input, server URL, the (copy/regenerate) API key, an
 `Authorization` header example, and a link to `…/openapi`.
 
-The separate `DeviceConnectionsSettings` page owns LAN exposure, remote pairing,
-and access revocation. It only sends LAN enable/disable commands. When the local
-gateway is disabled or not running, it offers a link to API Gateway settings.
-The pairing section uses the same gateway-required guidance. If LAN intent is
-enabled but its listener is down, the page offers Retry alongside Disable LAN
-access so recovery does not require toggling the preference off first.
-Its pairing section asks Main for one invitation, renders the QR, shows each
-pending claim with its verification code and requested capabilities for approval,
-and uses DataApi to list or revoke paired devices. Readiness requires both enabled LAN intent and the live LAN
-running state. Its strings live under the `deviceConnections` i18n namespace.
+This fork does **not** ship a device-connections settings page: the branding pass removed
+`DeviceConnectionsSettings` and its `deviceConnections` i18n namespace, so there is no in-app
+UI for LAN exposure toggling, pairing invitations, or revocation. The gateway boundary is
+unchanged — LAN exposure stays confined to the remote-access upgrade described above — and the
+paired-device data model below still describes what a build with pairing support would store.
 
 Paired-device records are SQLite-backed business data in
 `api_gateway_paired_device`, keyed by the device's proven identity with one

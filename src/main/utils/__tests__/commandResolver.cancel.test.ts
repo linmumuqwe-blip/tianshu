@@ -15,7 +15,9 @@ vi.mock('child_process', async (importOriginal) => {
     }
   }
 })
-vi.mock('@main/core/platform', () => ({ isWin: false }))
+// shellEnv reads isWin/isMac to pick a login-shell strategy; the mock must cover
+// every flag the module imports, not just the one this test cares about.
+vi.mock('@main/core/platform', () => ({ isWin: false, isMac: false, isLinux: true }))
 
 import { findCommandInShellEnv } from '../commandResolver'
 import { getRawShellEnv } from '../shellEnv'

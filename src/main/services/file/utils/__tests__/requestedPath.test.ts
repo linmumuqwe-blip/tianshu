@@ -1,3 +1,5 @@
+import path from 'node:path'
+
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { fileErrorCodes } from '@shared/ipc/errors/file'
@@ -11,8 +13,9 @@ vi.mock('@application', async () => {
 const { application } = await import('@application')
 const { resolveRequestedPath } = await import('../requestedPath')
 
-const HOME = '/home/alice'
-const WORKSPACE = '/home/alice/project' as AbsoluteFilePath
+// Host-resolved so `path.resolve` inside the helper and these fixtures agree.
+const HOME = path.resolve('/home/alice')
+const WORKSPACE = path.join(HOME, 'project') as AbsoluteFilePath
 
 function expectRejected(rawPath: string, reason: 'relative' | 'invalid', workspaceRoot?: AbsoluteFilePath): void {
   try {
@@ -35,7 +38,7 @@ describe('resolveRequestedPath', () => {
   })
 
   it('resolves a workspace-relative path against the session workspace', () => {
-    expect(resolveRequestedPath('assets/logo.png', WORKSPACE)).toBe('/home/alice/project/assets/logo.png')
+    expect(resolveRequestedPath('assets/logo.png', WORKSPACE)).toBe(path.join(WORKSPACE, 'assets', 'logo.png'))
   })
 
   it('leaves an already-absolute path alone even when a workspace root is given', () => {
@@ -43,11 +46,11 @@ describe('resolveRequestedPath', () => {
   })
 
   it('expands a home-relative path', () => {
-    expect(resolveRequestedPath('~/notes/draft.md')).toBe('/home/alice/notes/draft.md')
+    expect(resolveRequestedPath('~/notes/draft.md')).toBe(path.join(HOME, 'notes', 'draft.md'))
   })
 
   it('allows an escape above the workspace root, which agents legitimately produce', () => {
-    expect(resolveRequestedPath('../shared/logo.png', WORKSPACE)).toBe('/home/alice/shared/logo.png')
+    expect(resolveRequestedPath('../shared/logo.png', WORKSPACE)).toBe(path.join(HOME, 'shared', 'logo.png'))
   })
 
   it('refuses a relative path when no workspace root is available', () => {

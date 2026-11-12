@@ -26,9 +26,9 @@ const MAX_WIPE_ATTEMPTS = 2
  * The marker is removed separately after a durable completion record is written.
  */
 export const USER_DATA_WIPE = [
-  'cherrystudio.sqlite',
-  'cherrystudio.sqlite-wal',
-  'cherrystudio.sqlite-shm',
+  'tianshu.sqlite',
+  'tianshu.sqlite-wal',
+  'tianshu.sqlite-shm',
   'Data',
   'Data.restore',
   'Credentials',

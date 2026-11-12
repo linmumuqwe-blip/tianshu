@@ -95,7 +95,10 @@ describe('Identity delivered by the native SDKs', () => {
     abortController.abort()
     server.closeAllConnections()
     await new Promise<void>((resolve) => server.close(() => resolve()))
-    await rm(root, { recursive: true, force: true })
+    // A spawned SDK worker can still hold a handle on Windows when teardown runs; a bare
+    // `rm` then fails with EBUSY and turns a green run red. Retrying is the documented
+    // Windows remedy for a transient sharing violation.
+    await rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   })
 
   async function writeIdentity(revision: string) {

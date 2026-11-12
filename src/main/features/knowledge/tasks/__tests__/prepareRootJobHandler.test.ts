@@ -25,6 +25,18 @@ import {
   scheduleItemMock
 } from './jobHandlerTestUtils'
 
+vi.mock('@application', async () => {
+  const pathModule = await import('node:path')
+  const { mockApplicationFactory } = await import('@test-mocks/main/application')
+  const factory = mockApplicationFactory()
+  // A POSIX `/mock/<key>` root joined with a base id is root-relative on Windows,
+  // which the AbsoluteFilePath brand rejects; resolve it once here.
+  const getPath = factory.application.getPath
+  factory.application.getPath = ((key: string, filename?: string) =>
+    pathModule.resolve(getPath(key, filename))) as typeof factory.application.getPath
+  return factory
+})
+
 /** A directory container whose `raw/<prefix>` was pinned by a prior attempt (pin-before-copy). */
 function createPinnedDirectoryItem(relativePath: string) {
   const container = createDirectoryItem()

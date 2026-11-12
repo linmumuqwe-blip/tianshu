@@ -13,11 +13,19 @@ const logger = loggerService.withContext('BuiltinAgentDefinition')
 export const BUILTIN_AGENT_PLUGIN_NAME = 'cherry-assistant-builtin'
 
 const TEMPLATE_NAME_BY_ROLE: Record<string, string> = {
+  // The assistant bundle also backs the skill launcher (`skill_session.create`
+  // reuses the assistant input), so losing this entry breaks both flows — it did,
+  // between the 2.1.12 fork snapshot and 2.1.16: `assistant_session.create`
+  // threw "definition is unavailable" instead of opening a chat.
   [BUILTIN_AGENT_ROLE.ASSISTANT]: 'cherry-assistant',
+  // The feedback dialog's `support_session.create` reads this bundle; it was lost
+  // with the same snapshot and made every feedback chat throw.
   [BUILTIN_AGENT_ROLE.SUPPORT]: 'cherry-support',
   [BUILTIN_AGENT_ROLE.DOCTOR]: 'cherry-doctor'
 }
 
+// Doctor and support ship no Claude plugin of their own; both read the assistant's
+// bundled skills (support uses the four feedback/FAQ skills listed in its bundle).
 const PLUGIN_TEMPLATE_NAME_BY_ROLE: Record<string, string> = {
   [BUILTIN_AGENT_ROLE.ASSISTANT]: 'cherry-assistant',
   [BUILTIN_AGENT_ROLE.SUPPORT]: 'cherry-assistant',

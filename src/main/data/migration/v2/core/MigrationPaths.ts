@@ -26,7 +26,7 @@ import { evaluateCandidateVersion } from './versionPolicy'
 
 const logger = loggerService.withContext('MigrationPaths')
 
-const DB_NAME = 'cherrystudio.sqlite'
+const DB_NAME = 'tianshu.sqlite'
 const MIGRATIONS_BASE_PATH = 'migrations/sqlite-drizzle'
 
 /**
@@ -46,7 +46,7 @@ export interface MigrationPaths {
 
   // ── Derived from userData (pre-computed, consumers use directly) ──
 
-  /** {userData}/Data/cherrystudio.sqlite */
+  /** {userData}/Data/tianshu.sqlite */
   readonly databaseFile: string
   /** {userData}/Data/KnowledgeBase */
   readonly knowledgeBaseDir: string
@@ -283,7 +283,7 @@ export interface SelectionProbe {
   isUsableDir(dir: string): boolean
   /** Directory holds recognizable v1 data (version.log / Chromium storage / config keys). */
   hasV1Data(dir: string): boolean
-  /** Directory already holds a non-empty cherrystudio.sqlite (A0 guard). */
+  /** Directory already holds a non-empty tianshu.sqlite (A0 guard). */
   hasValidSqlite(dir: string): boolean
   /** Directory's version.log clears the v1→v2 upgrade gate. */
   versionOk(dir: string): boolean
@@ -485,7 +485,7 @@ function configHasKeys(configFile: string): boolean {
 }
 
 /**
- * Whether a directory already holds a *non-empty* cherrystudio.sqlite. Mirrors
+ * Whether a directory already holds a *non-empty* tianshu.sqlite. Mirrors
  * the DB layer's integrity gate (MigrationDbService.ensureDatabaseIntegrity,
  * which unlinks 0-byte files): a leftover 0-byte sqlite must NOT count as
  * V2-ized, or A0 would short-circuit fuzzy recovery only for the DB layer to

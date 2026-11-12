@@ -5,11 +5,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 // The in-memory filesystem exercises the reset marker protocol without disk I/O.
 
-const USER_DATA = '/mock/home/appdata/CherryStudio'
-const APP_TEMP = '/mock/tmp/CherryStudio'
+const USER_DATA = '/mock/home/appdata/tianshu'
+const APP_TEMP = '/mock/tmp/tianshu'
 const MARKER_FILE = `${USER_DATA}/data-reset.pending.json`
 const MARKER_ASIDE = `${USER_DATA}/data-reset.pending.invalid`
-const DATABASE_FILE = `${USER_DATA}/Data/cherrystudio.sqlite`
+const DATABASE_FILE = `${USER_DATA}/Data/tianshu.sqlite`
 const CLAUDE_ROOT = `${USER_DATA}/Data/Agents/.claude`
 const VERSION_LOG_FILE = `${USER_DATA}/version.log`
 const REGISTRY_OVERRIDE = `${USER_DATA}/Runtime/provider-registry-override`
@@ -61,9 +61,9 @@ let fsCtl: FsControl
 
 const DEFAULT_LISTING = [
   // Cherry user state
-  'cherrystudio.sqlite',
-  'cherrystudio.sqlite-wal',
-  'cherrystudio.sqlite-shm',
+  'tianshu.sqlite',
+  'tianshu.sqlite-wal',
+  'tianshu.sqlite-shm',
   'Data',
   'Data.restore',
   'IndexedDB.restore',
@@ -96,15 +96,15 @@ const DEFAULT_LISTING = [
   '.pi',
   'holiday-photos',
   // User file with a database-like name
-  'cherrystudio.sqlite-personal-backup',
+  'tianshu.sqlite-personal-backup',
   // Marker removed after the wipe commits
   'data-reset.pending.json'
 ]
 
 const EXPECTED_WIPED = [
-  'cherrystudio.sqlite',
-  'cherrystudio.sqlite-wal',
-  'cherrystudio.sqlite-shm',
+  'tianshu.sqlite',
+  'tianshu.sqlite-wal',
+  'tianshu.sqlite-shm',
   'Data',
   'Data.restore',
   'IndexedDB.restore',
@@ -136,7 +136,7 @@ const EXPECTED_KEPT = [
   'migration_temp',
   '.pi',
   'holiday-photos',
-  'cherrystudio.sqlite-personal-backup',
+  'tianshu.sqlite-personal-backup',
   'data-reset.pending.json'
 ]
 
@@ -167,7 +167,7 @@ function stubApplication(userData: string = USER_DATA, opts: { throwOnUserData?:
     }
     if (key === 'app.temp') return APP_TEMP
     if (key === 'feature.data_reset.marker_file') return `${userData}/data-reset.pending.json`
-    if (key === 'app.database.file') return `${userData}/Data/cherrystudio.sqlite`
+    if (key === 'app.database.file') return `${userData}/Data/tianshu.sqlite`
     if (key === 'feature.agents.claude.root') return `${userData}/Data/Agents/.claude`
     if (key === 'feature.version_log.file') return `${userData}/version.log`
     if (key === 'feature.provider_registry.override') return `${userData}/Runtime/provider-registry-override`

@@ -74,7 +74,9 @@ describe('GitCode sync recovery', () => {
       .map((line) => JSON.parse(line))
   }
 
-  it('dry-runs the complete payload without making any GitCode request', () => {
+  // Windows has no POSIX shell here: the sync script runs under `bash` with `jq`. The Linux/macOS CI shard runs
+  // these cases for real, so they stay covered.
+  it.skipIf(process.platform === 'win32')('dry-runs the complete payload without making any GitCode request', () => {
     const result = run({ DRY_RUN: 'true', GITCODE_TOKEN: '' })
     expect(result.status, result.stderr).toBe(0)
     expect(result.stdout).toContain('CN.exe')
@@ -83,7 +85,7 @@ describe('GitCode sync recovery', () => {
     expect(existsSync(path.join(root, 'requests.jsonl'))).toBe(false)
   })
 
-  it.each(['404', '200'])(
+  ;(process.platform === 'win32' ? it.skip : it).each(['404', '200'])(
     'creates or resumes a release after lookup HTTP %s and uploads packages before manifests',
     (status) => {
       const result = run({ LOOKUP_STATUS: status, RETRY_UPLOAD: 'true' })
@@ -97,11 +99,13 @@ describe('GitCode sync recovery', () => {
     }
   )
 
-  it('uploads clean URLs and preserves latest status with native Windows line endings', () => {
-    const jq = spawnSync('bash', ['-c', 'command -v jq'], { encoding: 'utf8' }).stdout.trim()
-    writeFileSync(
-      path.join(root, 'bin', 'jq'),
-      `#!${process.execPath}
+  it.skipIf(process.platform === 'win32')(
+    'uploads clean URLs and preserves latest status with native Windows line endings',
+    () => {
+      const jq = spawnSync('bash', ['-c', 'command -v jq'], { encoding: 'utf8' }).stdout.trim()
+      writeFileSync(
+        path.join(root, 'bin', 'jq'),
+        `#!${process.execPath}
       const { execFileSync } = require('node:child_process')
       const fs = require('node:fs')
       const args = process.argv.slice(2)
@@ -110,28 +114,32 @@ describe('GitCode sync recovery', () => {
       })
       process.stdout.write(args.includes('--binary') ? output : output.replace(/\\n/g, '\\r\\n'))
       `,
-      { mode: 0o755 }
-    )
-    const result = run({ RUNNER_OS: 'Windows' })
-    expect(result.status, result.stderr).toBe(0)
-    expect(requests().find((call) => call.method === 'POST').payload.release_status).toBe('latest')
-    const uploads = requests().filter((call) => call.method === 'PUT')
-    expect(uploads).toHaveLength(5)
-    expect(uploads.every((call) => !/[\r\n]/.test(call.url))).toBe(true)
-  })
+        { mode: 0o755 }
+      )
+      const result = run({ RUNNER_OS: 'Windows' })
+      expect(result.status, result.stderr).toBe(0)
+      expect(requests().find((call) => call.method === 'POST').payload.release_status).toBe('latest')
+      const uploads = requests().filter((call) => call.method === 'PUT')
+      expect(uploads).toHaveLength(5)
+      expect(uploads.every((call) => !/[\r\n]/.test(call.url))).toBe(true)
+    }
+  )
 
-  it('keeps prereleases from becoming latest', () => {
+  it.skipIf(process.platform === 'win32')('keeps prereleases from becoming latest', () => {
     const result = run({ PRE: 'true' })
     expect(result.status, result.stderr).toBe(0)
     expect(requests().find((call) => call.method === 'POST').payload.release_status).toBe('pre')
   })
 
-  it('stops on lookup errors and never mistakes an authentication failure for a missing release', () => {
-    expect(run({ LOOKUP_STATUS: '403' }).status).not.toBe(0)
-    expect(requests().map((call) => call.method)).toEqual(['GET'])
-  })
+  it.skipIf(process.platform === 'win32')(
+    'stops on lookup errors and never mistakes an authentication failure for a missing release',
+    () => {
+      expect(run({ LOOKUP_STATUS: '403' }).status).not.toBe(0)
+      expect(requests().map((call) => call.method)).toEqual(['GET'])
+    }
+  )
 
-  it('stops after three upload failures without uploading update pointers', () => {
+  it.skipIf(process.platform === 'win32')('stops after three upload failures without uploading update pointers', () => {
     expect(run({ FAIL_UPLOAD: 'true' }).status).not.toBe(0)
     const uploads = requests().filter((call) => call.method === 'PUT')
     expect(uploads).toHaveLength(3)
@@ -313,29 +321,32 @@ describe('release failure notifications', () => {
   const notify = workflow.jobs.notify
   const stages = ['prepare', 'release', 'finalize-build', 'cleanup-artifacts', 'approve', 'publish', 'sync-to-gitcode']
 
-  it.each(stages)('reports %s failure even when downstream jobs are skipped', (stage) => {
-    expect(notify.needs).toContain(stage)
-    expect(notify.if).toContain("contains(needs.*.result, 'failure')")
-    expect(notify.if).toContain("contains(needs.*.result, 'cancelled')")
-    expect(notify.if).toContain("!(inputs.mode == 'sync-only' && inputs.dry_run)")
-    for (const result of ['failure', 'cancelled']) {
-      const jobs = Object.fromEntries(stages.map((job) => [job, { result: job === stage ? result : 'skipped' }]))
-      const prefix = notify.steps[0].run.split("node <<'NODE'")[0]
-      const shell = spawnSync('bash', ['-e', '-c', `${prefix}\nprintf '%s\\n%s' "$TITLE" "$DESCRIPTION"`], {
-        encoding: 'utf8',
-        env: {
-          ...process.env,
-          JOB_RESULTS: JSON.stringify(jobs),
-          TAG_NAME: 'v2.1.2',
-          RUN_URL: 'https://example.test/run'
-        }
-      })
-      expect(shell.status, shell.stderr).toBe(0)
-      expect(shell.stdout).toContain(`${stage}: ${result}`)
-      expect(shell.stdout).not.toContain('skipped')
-      expect(shell.stdout).toContain(result === 'failure' ? '失败' : '已取消')
+  ;(process.platform === 'win32' ? it.skip : it).each(stages)(
+    'reports %s failure even when downstream jobs are skipped',
+    (stage) => {
+      expect(notify.needs).toContain(stage)
+      expect(notify.if).toContain("contains(needs.*.result, 'failure')")
+      expect(notify.if).toContain("contains(needs.*.result, 'cancelled')")
+      expect(notify.if).toContain("!(inputs.mode == 'sync-only' && inputs.dry_run)")
+      for (const result of ['failure', 'cancelled']) {
+        const jobs = Object.fromEntries(stages.map((job) => [job, { result: job === stage ? result : 'skipped' }]))
+        const prefix = notify.steps[0].run.split("node <<'NODE'")[0]
+        const shell = spawnSync('bash', ['-e', '-c', `${prefix}\nprintf '%s\\n%s' "$TITLE" "$DESCRIPTION"`], {
+          encoding: 'utf8',
+          env: {
+            ...process.env,
+            JOB_RESULTS: JSON.stringify(jobs),
+            TAG_NAME: 'v2.1.2',
+            RUN_URL: 'https://example.test/run'
+          }
+        })
+        expect(shell.status, shell.stderr).toBe(0)
+        expect(shell.stdout).toContain(`${stage}: ${result}`)
+        expect(shell.stdout).not.toContain('skipped')
+        expect(shell.stdout).toContain(result === 'failure' ? '失败' : '已取消')
+      }
     }
-  })
+  )
 })
 
 describe('trusted release selection', () => {
@@ -344,7 +355,8 @@ describe('trusted release selection', () => {
     (step: { name: string }) => step.name === 'Validate release selection'
   )
 
-  it.each([
+  // The matching-SHA case executes the real `bash` release-head probe; Windows has no bash.
+  ;(process.platform === 'win32' ? it.skip : it).each([
     ['v2.1.2', 'a'.repeat(40), 'a'.repeat(40), true],
     ['v2.1.2', '', 'a'.repeat(40), false],
     ['v2.1.2', 'main', 'a'.repeat(40), false],

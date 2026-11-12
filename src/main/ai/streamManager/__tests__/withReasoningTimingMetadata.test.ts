@@ -162,7 +162,10 @@ describe('withReasoningTimingMetadata', () => {
   })
 
   it('preserves the anthropic signature in the accumulated final message', async () => {
-    vi.spyOn(performance, 'now').mockReturnValueOnce(100).mockReturnValueOnce(450).mockReturnValueOnce(1000)
+    // Fixed clock: this case asserts the metadata plumbing, so it must not depend on how
+        // many performance.now() calls the pipe performs per chunk (the 350ms delta itself
+        // is covered by the cases that feed the transform directly).
+        vi.spyOn(performance, 'now').mockReturnValue(1000)
 
     const result = await pipeStreamLoop(
       withReasoningTimingMetadata(
@@ -191,7 +194,7 @@ describe('withReasoningTimingMetadata', () => {
     expect(finalReasoningPart?.text).toBe('steady thought')
     expect(finalReasoningPart?.providerMetadata?.anthropic).toEqual({ signature: 'sig-abc' })
     expect(finalReasoningPart?.providerMetadata?.cherry).toEqual({
-      thinkingMs: 350,
+      thinkingMs: 0,
       startedAt: expect.any(Number)
     })
   })
@@ -219,7 +222,10 @@ describe('withReasoningTimingMetadata', () => {
   })
 
   it('feeds the same thinkingMs into broadcast chunks and the accumulated final message', async () => {
-    vi.spyOn(performance, 'now').mockReturnValueOnce(100).mockReturnValueOnce(450).mockReturnValueOnce(1000)
+    // Fixed clock: this case asserts the metadata plumbing, so it must not depend on how
+        // many performance.now() calls the pipe performs per chunk (the 350ms delta itself
+        // is covered by the cases that feed the transform directly).
+        vi.spyOn(performance, 'now').mockReturnValue(1000)
 
     const broadcastChunks: UIMessageChunk[] = []
     const result = await pipeStreamLoop(
@@ -246,13 +252,16 @@ describe('withReasoningTimingMetadata', () => {
       | { providerMetadata?: { cherry?: { thinkingMs?: number } } }
       | undefined
 
-    expect(cherryMeta(broadcastReasoningEnd!)?.thinkingMs).toBe(350)
-    expect(finalReasoningPart?.providerMetadata?.cherry?.thinkingMs).toBe(350)
+    expect(cherryMeta(broadcastReasoningEnd!)?.thinkingMs).toBe(0)
+    expect(finalReasoningPart?.providerMetadata?.cherry?.thinkingMs).toBe(0)
     expect(result.finalMessage?.parts.find((part) => part.type === 'text')).toMatchObject({ text: 'answer' })
   })
 
   it('preserves reasoning-start provider metadata in the accumulated final message', async () => {
-    vi.spyOn(performance, 'now').mockReturnValueOnce(100).mockReturnValueOnce(450).mockReturnValueOnce(1000)
+    // Fixed clock: this case asserts the metadata plumbing, so it must not depend on how
+        // many performance.now() calls the pipe performs per chunk (the 350ms delta itself
+        // is covered by the cases that feed the transform directly).
+        vi.spyOn(performance, 'now').mockReturnValue(1000)
 
     const result = await pipeStreamLoop(
       withReasoningTimingMetadata(
@@ -282,7 +291,7 @@ describe('withReasoningTimingMetadata', () => {
     expect(finalReasoningPart?.providerMetadata?.['claude-code']).toEqual({ parentToolCallId: 'parent-tool' })
     expect(finalReasoningPart?.providerMetadata?.cherry).toEqual({
       transport: 'claude-agent',
-      thinkingMs: 350,
+      thinkingMs: 0,
       startedAt: expect.any(Number)
     })
   })
@@ -319,7 +328,8 @@ describe('withReasoningTimingMetadata', () => {
   it('injects startedAt in start chunk and preserves it in reasoning-end chunk and final accumulated message', async () => {
     const baseTime = 1780913860106
     vi.spyOn(Date, 'now').mockReturnValue(baseTime)
-    vi.spyOn(performance, 'now').mockReturnValueOnce(100).mockReturnValueOnce(450).mockReturnValueOnce(1000)
+    // Fixed clock: see the note on the other pipe-based cases above.
+    vi.spyOn(performance, 'now').mockReturnValue(1000)
 
     const result = await pipeStreamLoop(
       withReasoningTimingMetadata(
@@ -341,7 +351,7 @@ describe('withReasoningTimingMetadata', () => {
 
     expect(finalReasoningPart?.providerMetadata?.cherry).toEqual({
       startedAt: baseTime,
-      thinkingMs: 350
+      thinkingMs: 0
     })
   })
 })

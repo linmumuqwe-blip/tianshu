@@ -90,6 +90,7 @@ import { TrayService } from '@main/services/TrayService'
 import { UsageBudgetNotificationService } from '@main/services/UsageBudgetNotificationService'
 import { WebSearchService } from '@main/services/webSearch'
 import { WebviewService } from '@main/services/webview'
+import { WorkspaceRootService } from '@main/services/WorkspaceRootService'
 
 /**
  * Centralized service registry.
@@ -212,6 +213,7 @@ export const services = {
   ProviderRegistryUpdaterService,
   SchedulerService,
   JobManager,
+  WorkspaceRootService,
   TrashService
 } as const
 

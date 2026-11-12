@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   platform: { isLinux: false, isMac: false, isPortable: false, isWin: true },
   preferenceGet: vi.fn(() => false),
   runningExecutableSigned: vi.fn(() => true),
+  systemUsesDarkColors: { value: false },
   trayConstructor: vi.fn()
 }))
 
@@ -15,10 +16,18 @@ vi.mock('electron', () => ({
   Menu: { buildFromTemplate: vi.fn(() => ({})) },
   nativeImage: {
     createFromPath: vi.fn(() => ({
-      resize: vi.fn(() => ({ setTemplateImage: vi.fn() }))
+      resize: vi.fn(() => ({ setTemplateImage: vi.fn() })),
+      isEmpty: vi.fn(() => false)
     }))
   },
-  nativeTheme: { shouldUseDarkColors: false },
+  nativeTheme: {
+    get shouldUseDarkColors() {
+      return mocks.systemUsesDarkColors.value
+    },
+    on: vi.fn(),
+    off: vi.fn(),
+    removeListener: vi.fn()
+  },
   Tray: class {
     constructor(...args: unknown[]) {
       mocks.trayConstructor(...args)
@@ -95,6 +104,30 @@ describe('TrayService', () => {
 
     expect(firstGuid).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/)
     expect(secondGuid).toBe(firstGuid)
+  })
+
+  it('registers by executable path instead of a stable GUID when the build is unsigned', () => {
+    mocks.runningExecutableSigned.mockReturnValue(false)
+    activateTray()
+
+    // A GUID Explorer already holds a stale entry for draws nothing at all; the unsigned build
+    // must therefore fall back to the executable-path identity.
+    expect(mocks.trayConstructor.mock.calls[0]).toHaveLength(1)
+  })
+
+  it('keeps one dual-tone glyph on Windows, whatever the taskbar theme', () => {
+    mocks.systemUsesDarkColors.value = false
+    activateTray()
+    const lightTaskbarGlyph = mocks.trayConstructor.mock.calls[0][0]
+
+    mocks.trayConstructor.mockClear()
+    mocks.systemUsesDarkColors.value = true
+    activateTray()
+    const darkTaskbarGlyph = mocks.trayConstructor.mock.calls[0][0]
+
+    // The shipped plate is white with a dark compass: it reads on both, so no theme switch.
+    expect(darkTaskbarGlyph).toBe(lightTaskbarGlyph)
+    expect(String(lightTaskbarGlyph)).toContain('tray_icon.png')
   })
 
   it('uses a new identity when the Windows executable path changes', () => {

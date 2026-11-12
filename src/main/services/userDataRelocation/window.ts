@@ -1,3 +1,5 @@
+// i18n-ignore-file: the only user-visible string here is the product name in the window title,
+// which is identical in every locale.
 import { join } from 'node:path'
 
 import { BrowserWindow, ipcMain, type IpcMainInvokeEvent } from 'electron'

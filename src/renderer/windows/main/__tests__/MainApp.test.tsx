@@ -71,32 +71,21 @@ describe('MainWindowContent', () => {
     vi.clearAllMocks()
   })
 
-  it('does not load onboarding after first-run setup is completed or skipped', () => {
-    for (const status of ['completed', 'skipped'] as const) {
+  it('starts on the app shell without the wizard or a privacy gate for every setup status', () => {
+    for (const status of ['pending', 'completed', 'skipped'] as const) {
       MockUsePreferenceUtils.setPreferenceValue('app.onboarding.provider_setup.status', status)
 
       const view = render(<MainWindowContent />)
 
+      // This fork ships neither the upstream first-run wizard (Cherry-hosted sign-in) nor a
+      // privacy-consent gate, so the window always lands on the app shell.
       expect(screen.getByTestId('tabs-provider')).toBeInTheDocument()
       expect(screen.getByTestId('app-shell')).toBeInTheDocument()
       expect(screen.queryByTestId('onboarding-page')).not.toBeInTheDocument()
-      expect(screen.getByTestId('privacy-policy-gate')).toBeInTheDocument()
+      expect(screen.queryByTestId('privacy-policy-gate')).not.toBeInTheDocument()
       expect(onboardingModule.evaluations).toBe(0)
       view.unmount()
     }
-  })
-
-  it('loads and renders onboarding before the user completes first-run setup', async () => {
-    MockUsePreferenceUtils.setPreferenceValue('app.onboarding.provider_setup.status', 'pending')
-    appendBootSpinner()
-
-    render(<MainWindowContent />)
-
-    expect(await screen.findByTestId('onboarding-page')).toBeInTheDocument()
-    expect(onboardingModule.evaluations).toBe(1)
-    expect(screen.queryByTestId('app-shell')).not.toBeInTheDocument()
-    expect(screen.queryByTestId('privacy-policy-gate')).not.toBeInTheDocument()
-    expect(document.getElementById('spinner')).toBeNull()
   })
 
   it('passes the first visible sidebar app as the startup landing tab', () => {

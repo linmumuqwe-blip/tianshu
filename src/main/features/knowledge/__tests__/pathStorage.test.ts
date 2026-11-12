@@ -38,8 +38,17 @@ const {
 }))
 
 vi.mock('@application', async () => {
+  const path = await import('node:path')
   const { mockApplicationFactory } = await import('@test-mocks/main/application')
-  return mockApplicationFactory()
+  const factory = mockApplicationFactory()
+  // The shared mock returns POSIX `/mock/<key>` roots. Under `path.join` on Windows
+  // that becomes `\mock\...` — root-relative, and correctly rejected by the
+  // AbsoluteFilePath brand. Normalize the fixture so the same expectations hold on
+  // both hosts instead of loosening the security schema.
+  const getPath = factory.application.getPath
+  factory.application.getPath = ((key: string, filename?: string) =>
+    path.resolve(getPath(key, filename))) as typeof factory.application.getPath
+  return factory
 })
 
 vi.mock('@logger', () => ({

@@ -47,10 +47,13 @@ describe('useProviderModelSync', () => {
     useProviderMock.mockReturnValue({ provider: { id: 'openai' } })
     createModelsMock.mockResolvedValue([])
     dataApiGetMock.mockResolvedValue([])
+    // The hook always consults the live server list before inserting; without a default
+    // the resolved value is `undefined` and the destructure throws.
+    fetchResolvedProviderModelsMock.mockResolvedValue({ models: [] })
     resolveCreateModelEndpointTypesMock.mockReturnValue(undefined)
   })
 
-  it('disables fallback model fetching when existing models are supplied', async () => {
+  it('consults the remote list without creating when existing models are supplied', async () => {
     const existingModels = [{ id: 'openai:model-alpha', providerId: 'openai', name: 'Alpha' }] as any
     const { result } = renderHook(() => useProviderModelSync('openai', { existingModels }))
 
@@ -66,7 +69,7 @@ describe('useProviderModelSync', () => {
       }
     )
     expect(dataApiGetMock).not.toHaveBeenCalled()
-    expect(fetchResolvedProviderModelsMock).not.toHaveBeenCalled()
+    expect(fetchResolvedProviderModelsMock).toHaveBeenCalledWith('openai')
     expect(createModelsMock).not.toHaveBeenCalled()
   })
 
@@ -84,7 +87,7 @@ describe('useProviderModelSync', () => {
     expect(dataApiGetMock).toHaveBeenCalledWith('/models', {
       query: { providerId: 'zhipu' }
     })
-    expect(fetchResolvedProviderModelsMock).not.toHaveBeenCalled()
+    expect(fetchResolvedProviderModelsMock).toHaveBeenCalledWith('zhipu')
     expect(createModelsMock).not.toHaveBeenCalled()
   })
 

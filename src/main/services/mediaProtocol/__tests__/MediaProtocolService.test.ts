@@ -1,3 +1,6 @@
+import path from 'node:path'
+import { pathToFileURL } from 'node:url'
+
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { application } from '@application'
@@ -111,11 +114,15 @@ describe('MediaProtocolService', () => {
   })
 
   it('restricts owned media to the trusted main frame of its issuing window', () => {
-    vi.mocked(application.getPath).mockReturnValue('/app')
+    // The gate compares the frame URL against the app root, so both come from one
+    // `path.resolve`-normalized root: a bare `/app` plus `file:///app/...` would put
+    // the file on the current drive and read as "outside the app" on Windows.
+    const appRoot = path.resolve('/app')
+    vi.mocked(application.getPath).mockReturnValue(appRoot)
     const id = service.store(MediaKind.Audio, Buffer.from([1]), 'audio/wav', { webContentsId: 7 })
     const url = service.getUrl(MediaKind.Audio, id)
     const check = beforeRequestMock.mock.calls[0][1]
-    const main = { url: 'file:///app/renderer/index.html', top: undefined as unknown }
+    const main = { url: pathToFileURL(path.join(appRoot, 'renderer', 'index.html')).href, top: undefined as unknown }
     main.top = main
     function allowed(webContentsId: number | undefined, frame: unknown) {
       let cancelled: boolean | undefined

@@ -16,6 +16,7 @@ import { getDataService } from '@data/services/dataServiceRegistry'
 import { pinService } from '@data/services/PinService'
 import { applyMoves, insertWithOrderKey } from '@data/services/utils/orderKey'
 import { timestampToISO } from '@data/services/utils/rowMappers'
+import { getSystemWorkspacesRoot } from '@main/ai/agents/workspaceRoot'
 import { DataApiErrorFactory } from '@shared/data/api/errors'
 import type { OrderRequest } from '@shared/data/api/schemas/_endpointHelpers'
 import {
@@ -278,11 +279,7 @@ export class AgentWorkspaceService {
 
   createSystemWorkspaceForSessionTx(tx: DbOrTx, input: { sessionId: string; createdAt: number }): AgentWorkspaceEntity {
     const workspacePath = this.normalizeWorkspacePath(
-      this.buildSystemWorkspacePath(
-        application.getPath('feature.agents.system_workspaces'),
-        input.sessionId,
-        input.createdAt
-      )
+      this.buildSystemWorkspacePath(getSystemWorkspacesRoot(), input.sessionId, input.createdAt)
     )
     const row = withSqliteErrors(
       () =>

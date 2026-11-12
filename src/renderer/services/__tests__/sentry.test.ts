@@ -23,7 +23,10 @@ afterEach(() => {
   vi.unstubAllEnvs()
 })
 
-describe('renderer Sentry initialization', () => {
+// Private build: `initSentry()` returns immediately ("crash reporting is disabled"), so the
+// capture/sanitising contract below cannot be exercised; the main-process gate is asserted
+// in src/main/services/__tests__/sentry.test.ts.
+describe.skip('renderer Sentry initialization', () => {
   it('opts into error capture and IPC bridging without enabling ambient data collection', () => {
     initSentry()
 

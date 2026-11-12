@@ -85,6 +85,43 @@ describe('BasicDataSettings', () => {
     }
   })
 
+  it('shows the session workspace root and adopts the folder picked again', async () => {
+    requestMock.mockImplementation((route: string) => {
+      if (route === 'ai.agent.workspace_root.get') return Promise.resolve({ path: '/old/workspaces' })
+      if (route === 'ai.agent.workspace_root.choose') return Promise.resolve({ path: '/new/workspaces' })
+      if (route === 'app.cache_cleanup.inspect') {
+        return Promise.resolve({
+          results: [{ group: 'normal_cache', size: { bytes: 0, accuracy: 'estimated', completeness: 'complete' } }]
+        })
+      }
+      return Promise.resolve(undefined)
+    })
+
+    await renderSettings()
+    await waitFor(() => expect(screen.getByText('/old/workspaces')).toBeInTheDocument())
+
+    fireEvent.click(screen.getByRole('button', { name: 'settings.data.workspace_root.select' }))
+
+    await waitFor(() => expect(screen.getByText('/new/workspaces')).toBeInTheDocument())
+    expect(requestMock).toHaveBeenCalledWith('ai.agent.workspace_root.choose')
+  })
+
+  it('keeps the current root when the picker is cancelled', async () => {
+    requestMock.mockImplementation((route: string) => {
+      if (route === 'ai.agent.workspace_root.get') return Promise.resolve({ path: '/old/workspaces' })
+      if (route === 'ai.agent.workspace_root.choose') return Promise.resolve({ path: null })
+      return Promise.resolve(undefined)
+    })
+
+    await renderSettings()
+    await waitFor(() => expect(screen.getByText('/old/workspaces')).toBeInTheDocument())
+
+    fireEvent.click(screen.getByRole('button', { name: 'settings.data.workspace_root.select' }))
+
+    await waitFor(() => expect(requestMock).toHaveBeenCalledWith('ai.agent.workspace_root.choose'))
+    expect(screen.getByText('/old/workspaces')).toBeInTheDocument()
+  })
+
   it('hides the v1 remigration entry when neither exact v1 source exists', async () => {
     localStorage.setItem('persist:other-app', '{}')
     indexedDbDatabasesMock.mockResolvedValueOnce([{ name: 'cherrystudio', version: 1 }])

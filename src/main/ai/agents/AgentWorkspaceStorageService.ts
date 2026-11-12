@@ -5,6 +5,7 @@ import path from 'node:path'
 import { application } from '@application'
 import { agentWorkspaceService } from '@data/services/AgentWorkspaceService'
 import { loggerService } from '@logger'
+import { getSystemWorkspacesRoot } from '@main/ai/agents/workspaceRoot'
 import { newestMtimeMs } from '@main/ai/runtime/orphanSessionReclaim'
 import type { OrphanSessionReclaimOptions } from '@main/ai/runtime/types'
 import { createPathOverlapCheck, nearestExistingRealPathSync, type PathNameBehavior } from '@main/utils/file'
@@ -69,7 +70,7 @@ class AgentWorkspaceStorageService {
     paths: readonly string[],
     ownerPaths: string | readonly string[] = []
   ): (() => void) | undefined {
-    const managedRoot = application.getPath('feature.agents.system_workspaces')
+    const managedRoot = getSystemWorkspacesRoot()
     if (!existsSync(managedRoot)) return undefined
     const rootStat = lstatSync(managedRoot)
     if (!rootStat.isDirectory() || rootStat.isSymbolicLink())
@@ -159,10 +160,10 @@ class AgentWorkspaceStorageService {
   }
 
   async archiveWorkspace(workspace: Workspace): Promise<void> {
-    if (!existsSync(application.getPath('feature.agents.system_workspaces'))) await this.quiesce(workspace.id)
+    if (!existsSync(getSystemWorkspacesRoot())) await this.quiesce(workspace.id)
     await this.withSystemWorkspaceStorage(workspace.path, async () => {
       await this.quiesce(workspace.id)
-      const root = application.getPath('feature.agents.system_workspaces')
+      const root = getSystemWorkspacesRoot()
       const state = await this.inspect(root, workspace)
       if (!state) return
       if (state.record?.operation === 'restore') await this.commitRestore(root, workspace.path, state.record)
@@ -173,7 +174,7 @@ class AgentWorkspaceStorageService {
 
   async restoreWorkspaces<T>(workspaces: Workspace[], activate: () => T): Promise<T> {
     if (!workspaces.length) return activate()
-    const root = application.getPath('feature.agents.system_workspaces')
+    const root = getSystemWorkspacesRoot()
     if (!existsSync(root)) {
       for (const workspace of workspaces) await this.quiesce(workspace.id)
       if (!existsSync(root)) return activate()
@@ -208,7 +209,7 @@ class AgentWorkspaceStorageService {
 
   async reconcileWorkspace(workspace: Workspace, lifecycle: 'active' | 'archived'): Promise<void> {
     await this.withSystemWorkspaceStorage(workspace.path, async () => {
-      const root = application.getPath('feature.agents.system_workspaces')
+      const root = getSystemWorkspacesRoot()
       const state = await this.inspect(root, workspace)
       if (!state || (lifecycle === 'active' && !state.record)) return
       if (lifecycle === 'archived') await this.quiesce(workspace.id)
@@ -420,7 +421,7 @@ class AgentWorkspaceStorageService {
   }
 
   private async purge(workspace: Workspace): Promise<void> {
-    const root = application.getPath('feature.agents.system_workspaces')
+    const root = getSystemWorkspacesRoot()
     const state = await this.inspect(root, workspace)
     if (!state || !this.workspaceStoragePaths(workspace.path).some(existsSync)) return
     const record: storage.WorkspaceStorageRecord =

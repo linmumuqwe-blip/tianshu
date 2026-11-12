@@ -116,56 +116,61 @@ describe('CI preparation and preflight', () => {
 })
 
 describe('CI validation planning', () => {
-  it('uses the whole PR and push range even when the last commit only changes docs', () => {
-    const cwd = mkdtempSync(join(tmpdir(), 'cherry-ci-plan-'))
-    directories.push(cwd)
-    const git = (...args: string[]) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim()
-    const commit = (message: string) => {
-      git('add', '.')
-      git('-c', 'commit.gpgsign=false', 'commit', '-qm', message)
-      return git('rev-parse', 'HEAD')
+  // Windows has no POSIX shell here: the workflow harness shells out to `bash`. The Linux/macOS CI shard runs
+  // these cases for real, so they stay covered.
+  it.skipIf(process.platform === 'win32')(
+    'uses the whole PR and push range even when the last commit only changes docs',
+    () => {
+      const cwd = mkdtempSync(join(tmpdir(), 'cherry-ci-plan-'))
+      directories.push(cwd)
+      const git = (...args: string[]) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim()
+      const commit = (message: string) => {
+        git('add', '.')
+        git('-c', 'commit.gpgsign=false', 'commit', '-qm', message)
+        return git('rev-parse', 'HEAD')
+      }
+      git('init', '-q', '-b', 'main')
+      git('config', 'user.email', 'test@example.com')
+      git('config', 'user.name', 'Test')
+      git('remote', 'add', 'origin', cwd)
+      cpSync('scripts/validation', join(cwd, 'scripts/validation'), { recursive: true })
+      const base = commit('base')
+      git('checkout', '-qb', 'feature')
+      mkdirSync(join(cwd, 'src/renderer'), { recursive: true })
+      writeFileSync(join(cwd, 'src/renderer/app.ts'), 'export const value = 1')
+      commit('renderer change')
+      writeFileSync(join(cwd, 'README.md'), 'docs')
+      commit('docs')
+      git('checkout', 'main')
+      git('-c', 'commit.gpgsign=false', 'merge', '--no-ff', 'feature', '-m', 'merge')
+      const script = workflow.jobs.changes.steps.find((step: { id?: string }) => step.id === 'plan').run
+      const run = (event: string, before = base) => {
+        const output = join(cwd, '.git', 'validation-output')
+        writeFileSync(output, '')
+        execFileSync('bash', ['-e', '-o', 'pipefail', '-c', script], {
+          cwd,
+          env: { ...process.env, VALIDATION_PLAN: '', EVENT_NAME: event, BEFORE_SHA: before, GITHUB_OUTPUT: output }
+        })
+        return JSON.parse(
+          readFileSync(output, 'utf8')
+            .split('\n')
+            .find((line) => line.startsWith('plan='))!
+            .slice(5)
+        )
+      }
+      for (const event of ['pull_request', 'push']) {
+        const plan = run(event)
+        expect(plan.projects).toContain('renderer')
+        expect(plan.projects).not.toContain('main')
+      }
+      for (const event of ['schedule', 'workflow_dispatch']) expect(run(event).projects).toContain('main')
+      expect(run('push', '0000000000000000000000000000000000000000').projects).toContain('main')
+      git('checkout', '-qb', 'docs-only', base)
+      writeFileSync(join(cwd, 'README.md'), 'docs only')
+      commit('docs only')
+      expect(run('push').projects).toEqual([])
     }
-    git('init', '-q', '-b', 'main')
-    git('config', 'user.email', 'test@example.com')
-    git('config', 'user.name', 'Test')
-    git('remote', 'add', 'origin', cwd)
-    cpSync('scripts/validation', join(cwd, 'scripts/validation'), { recursive: true })
-    const base = commit('base')
-    git('checkout', '-qb', 'feature')
-    mkdirSync(join(cwd, 'src/renderer'), { recursive: true })
-    writeFileSync(join(cwd, 'src/renderer/app.ts'), 'export const value = 1')
-    commit('renderer change')
-    writeFileSync(join(cwd, 'README.md'), 'docs')
-    commit('docs')
-    git('checkout', 'main')
-    git('-c', 'commit.gpgsign=false', 'merge', '--no-ff', 'feature', '-m', 'merge')
-    const script = workflow.jobs.changes.steps.find((step: { id?: string }) => step.id === 'plan').run
-    const run = (event: string, before = base) => {
-      const output = join(cwd, '.git', 'validation-output')
-      writeFileSync(output, '')
-      execFileSync('bash', ['-e', '-o', 'pipefail', '-c', script], {
-        cwd,
-        env: { ...process.env, VALIDATION_PLAN: '', EVENT_NAME: event, BEFORE_SHA: before, GITHUB_OUTPUT: output }
-      })
-      return JSON.parse(
-        readFileSync(output, 'utf8')
-          .split('\n')
-          .find((line) => line.startsWith('plan='))!
-          .slice(5)
-      )
-    }
-    for (const event of ['pull_request', 'push']) {
-      const plan = run(event)
-      expect(plan.projects).toContain('renderer')
-      expect(plan.projects).not.toContain('main')
-    }
-    for (const event of ['schedule', 'workflow_dispatch']) expect(run(event).projects).toContain('main')
-    expect(run('push', '0000000000000000000000000000000000000000').projects).toContain('main')
-    git('checkout', '-qb', 'docs-only', base)
-    writeFileSync(join(cwd, 'README.md'), 'docs only')
-    commit('docs only')
-    expect(run('push').projects).toEqual([])
-  })
+  )
 
   it('fails test gates on missing classification and failed, cancelled, skipped or missing dependencies', () => {
     for (const [name, gate] of [

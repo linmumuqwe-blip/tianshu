@@ -34,6 +34,13 @@ export const entries: SettingsSearchEntry[] = [
     aliases: ['logs', '日志']
   },
   {
+    anchorId: 'workspace-root',
+    titleKey: 'settings.data.workspace_root.label',
+    panel: 'data',
+    groupKey: 'settings.data.data.title',
+    aliases: ['workspace', '会话', '工作目录', 'session folder']
+  },
+  {
     anchorId: 'data-clear-cache',
     titleKey: 'settings.data.clear_cache.title',
     panel: 'data',

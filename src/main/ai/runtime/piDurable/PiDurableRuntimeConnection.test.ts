@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+﻿import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { realpath } from 'node:fs/promises'
 import { join } from 'node:path'
 
@@ -754,10 +754,14 @@ describe('desktop Pi Durable connection', () => {
       traceId: '11111111111111111111111111111111',
       rootSpanId: '2222222222222222'
     }
+    // Windows has no bash: drive the durable runtime through the shell the host actually provides.
+    const shellTool = process.platform === 'win32' ? 'powershell' : 'bash'
+    const shellCommand =
+      process.platform === 'win32' ? "Write-Output 'native-telemetry'" : 'printf native-telemetry'
     setScript([
       {
         ...assistantReply(''),
-        content: [toolCallPart('native-tool', 'bash', { command: 'printf native-telemetry' })],
+        content: [toolCallPart('native-tool', shellTool, { command: shellCommand })],
         stopReason: 'toolUse'
       },
       assistantReply('finished')
@@ -780,7 +784,7 @@ describe('desktop Pi Durable connection', () => {
       expect(tool).toMatchObject({
         name: 'pi.durable.phase',
         status: 'OK',
-        attributes: { 'tool.name': 'bash', outcome: 'done' }
+        attributes: { 'tool.name': shellTool, outcome: 'done' }
       })
       expect(tool?.events?.some((event) => event.name === 'pi.durable.entry')).toBe(true)
       expect(parents).toHaveLength(2)
@@ -872,7 +876,7 @@ describe('desktop Pi Durable connection', () => {
               name: 'powershell',
               arguments: {
                 command:
-                  "Set-Content -LiteralPath './报告 with spaces.txt' -Value 'PowerShell 正常' -Encoding utf8; Get-Content -LiteralPath './报告 with spaces.txt'; & cherry-path-probe.cmd"
+                  "Set-Content -LiteralPath './鎶ュ憡 with spaces.txt' -Value 'PowerShell 姝ｅ父' -Encoding utf8; Get-Content -LiteralPath './鎶ュ憡 with spaces.txt'; & cherry-path-probe.cmd"
               }
             }
           ],
@@ -884,15 +888,15 @@ describe('desktop Pi Durable connection', () => {
       await connection.send({ message: message('Write and read the PowerShell fixture') })
       await done(events, 10_000)
       expect(
-        readFileSync(join(directory, '报告 with spaces.txt'), 'utf8')
+        readFileSync(join(directory, '鎶ュ憡 with spaces.txt'), 'utf8')
           .replace(/^\uFEFF/, '')
           .trim()
-      ).toBe('PowerShell 正常')
+      ).toBe('PowerShell 姝ｅ父')
       const output = projected(events)
         .flatMap((entry) => entry.parts)
         .find((part) => part.type === 'dynamic-tool' && part.toolCallId === 'powershell-file')
       expect(JSON.stringify(output)).toContain('PATH probe succeeded')
-      expect(JSON.stringify(output)).toContain('PowerShell 正常')
+      expect(JSON.stringify(output)).toContain('PowerShell 姝ｅ父')
       expect(output).toMatchObject({ state: 'output-available' })
     }
   )
@@ -1064,7 +1068,7 @@ describe('desktop Pi Durable connection', () => {
   it.each([
     { from: 'bypassPermissions', to: 'default', asksForWrite: true },
     { from: 'default', to: 'bypassPermissions', asksForWrite: false }
-  ] as const)('applies a $from → $to switch to the running turn', async ({ from, to, asksForWrite }) => {
+  ] as const)('applies a $from 鈫?$to switch to the running turn', async ({ from, to, asksForWrite }) => {
     snapshot.agent.configuration = { ...snapshot.agent.configuration, permission_mode: from }
     setScript([
       assistantReply(
@@ -1603,13 +1607,19 @@ describe('desktop Pi Durable connection', () => {
   it('streams child text and tool progress after the parent finishes', async () => {
     let root = ''
     const releaseTool = join(directory, 'release-tool')
+    // Windows has no bash, so the scripted child drives PowerShell with the same observable behaviour.
+    const childShell = process.platform === 'win32' ? 'powershell' : 'bash'
+    const childCommand =
+      process.platform === 'win32'
+        ? `Write-Output 'TOOL-FIRST'; while (-not (Test-Path -LiteralPath '${releaseTool}')) { Start-Sleep -Milliseconds 50 }; Write-Output 'TOOL-LAST'`
+        : `printf 'TOOL-FIRST'; while [ ! -f '${releaseTool}' ]; do /bin/sleep 0.05; done; printf 'TOOL-LAST'`
     script = respondingModel((call) => {
       root ||= call.sessionId!
       if (call.sessionId !== root)
         return assistantReply(
           [
-            toolCallPart('child-bash', 'bash', {
-              command: `printf 'TOOL-FIRST'; while [ ! -f '${releaseTool}' ]; do /bin/sleep 0.05; done; printf 'TOOL-LAST'`
+            toolCallPart('child-bash', childShell, {
+              command: childCommand
             })
           ],
           'toolUse'
@@ -1666,7 +1676,7 @@ describe('desktop Pi Durable connection', () => {
     expect(view!.snapshot().active).toBe(true)
     expect(tool()).toMatchObject({
       toolCallId: 'child-bash',
-      toolName: 'bash',
+      toolName: childShell,
       state: 'output-available',
       preliminary: true,
       callProviderMetadata: { cherry: { transport: 'pi-agent' } }

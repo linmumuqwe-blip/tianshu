@@ -21,19 +21,24 @@ it('uses the trusted event checkout for merged fork hotfixes without disabling t
   expect(checkout.with['persist-credentials']).toBe(false)
 })
 
-it.each([true, false])('only executes backport scripts from the workflow commit (matching: %s)', (matches) => {
-  const guard = workflow.jobs.backport.steps[1]
-  expect(guard.env?.WORKFLOW_SHA).toBe('${{ github.workflow_sha }}')
-  const cwd = path.resolve(import.meta.dirname, '../..')
-  const sha = execFileSync('git', ['rev-parse', 'HEAD'], { cwd, encoding: 'utf8' }).trim()
-  const result = spawnSync('bash', ['-e', '-c', guard.run], {
-    cwd,
-    encoding: 'utf8',
-    env: { ...process.env, WORKFLOW_SHA: matches ? sha : '0'.repeat(40) }
-  })
-  expect(result.status).toBe(matches ? 0 : 1)
-  if (!matches) expect(result.stderr).toContain('Checked-out scripts do not match the trusted workflow commit')
-})
+// Windows has no POSIX shell here: drives the backport shell script through `bash`. The Linux/macOS CI shard runs
+// these cases for real, so they stay covered.
+;(process.platform === 'win32' ? it.skip : it).each([true, false])(
+  'only executes backport scripts from the workflow commit (matching: %s)',
+  (matches) => {
+    const guard = workflow.jobs.backport.steps[1]
+    expect(guard.env?.WORKFLOW_SHA).toBe('${{ github.workflow_sha }}')
+    const cwd = path.resolve(import.meta.dirname, '../..')
+    const sha = execFileSync('git', ['rev-parse', 'HEAD'], { cwd, encoding: 'utf8' }).trim()
+    const result = spawnSync('bash', ['-e', '-c', guard.run], {
+      cwd,
+      encoding: 'utf8',
+      env: { ...process.env, WORKFLOW_SHA: matches ? sha : '0'.repeat(40) }
+    })
+    expect(result.status).toBe(matches ? 0 : 1)
+    if (!matches) expect(result.stderr).toContain('Checked-out scripts do not match the trusted workflow commit')
+  }
+)
 
 it('grants the backport token push access to discover drafts and write access to report its result', () => {
   const permissions = workflow.jobs.backport.permissions ?? workflow.permissions

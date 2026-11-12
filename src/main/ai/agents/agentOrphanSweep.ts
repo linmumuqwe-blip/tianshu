@@ -13,6 +13,7 @@ import type { OrphanSessionReclaimOptions } from '@main/ai/runtime/types'
 
 import { WORKSPACE_STORAGE_SUFFIXES } from './agentWorkspaceStorage'
 import { agentWorkspaceStorageService } from './AgentWorkspaceStorageService'
+import { getSystemWorkspacesRoot } from './workspaceRoot'
 
 const logger = loggerService.withContext('AgentOrphanSweep')
 
@@ -61,7 +62,7 @@ export async function sweepAgentOrphans(signal?: AbortSignal): Promise<AgentSwee
   const db = application.get('DbService').getDb()
   const options: OrphanSessionReclaimOptions = { freshnessGateMs: FRESHNESS_GATE_MS, now: Date.now() }
   const agentsRoot = application.getPath('feature.agents.data')
-  const workspacesRoot = application.getPath('feature.agents.system_workspaces')
+  const workspacesRoot = getSystemWorkspacesRoot()
 
   const agentIds = new Set(
     db

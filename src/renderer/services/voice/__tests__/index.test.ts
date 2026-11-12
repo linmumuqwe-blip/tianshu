@@ -37,6 +37,6 @@ describe('voice service public boundary', () => {
       .filter((file) => directVoiceRequest.test(readFileSync(file, 'utf8')))
       .map((file) => path.relative(rendererRoot, file))
 
-    expect(callers).toEqual(['services/voice/VoiceService.ts'])
+    expect(callers).toEqual([path.join('services', 'voice', 'VoiceService.ts')])
   })
 })

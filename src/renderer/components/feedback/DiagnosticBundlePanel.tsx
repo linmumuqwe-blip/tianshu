@@ -19,7 +19,9 @@ import {
   useDiagnosticSourceSelection
 } from './DiagnosticSourceSelector'
 
-const SUPPORT_EMAIL = 'support@cherry-ai.com'
+// This fork reaches no Cherry-hosted service, so the support address is intentionally empty:
+// the mail client opens without a recipient and nothing is copied.
+const SUPPORT_EMAIL = ''
 const logger = loggerService.withContext('DiagnosticBundlePanel')
 type SavedResult = Extract<OutputFor<'diagnostics.bundle.export'>, { status: 'saved' }>
 type ExportState =

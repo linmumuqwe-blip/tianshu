@@ -145,6 +145,19 @@ session-scoped server. It writes only new paths inside the session workspace and
 never overwrites an existing file. No attachment state or write tools are added
 to the shared chat runtime or to ordinary Agents.
 
+The same server carries three host capabilities the model otherwise lacks:
+
+| Tool | Approval | Contract |
+|---|---|---|
+| `list_directory` | auto | Read-only listing of one workspace directory: subdirectories first, then files, at most 200 entries, `truncated` when the cap was hit, no symlink traversal. |
+| `download_url` | required | Streams an http(s) response to a workspace-relative path (default `downloads/<name>`), never through memory, 32 GiB ceiling, temp file renamed into place only on success, refuses to overwrite unless asked. |
+| `open_path` | required | Hands one existing absolute path to the operating system (`shell.openPath`): an .exe starts, a folder opens, a document opens in its default app. Not a shell — no arguments, no command line. |
+
+They are workspace-scoped where they touch files and OS-scoped only through
+`open_path`, whose approval prompt names the exact path. A runtime without host
+tools mounts none of them, so the shared chat runtime and ordinary Agents keep
+their previous surface.
+
 ## Extraction & OCR
 
 | Concern | Owner |

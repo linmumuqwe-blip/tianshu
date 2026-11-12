@@ -1,4 +1,4 @@
-import { join, resolve as resolvePath } from 'node:path'
+﻿import { join, resolve as resolvePath } from 'node:path'
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -159,7 +159,7 @@ beforeEach(() => {
 afterEach(() => {
   // Intentionally NOT calling vi.doUnmock(...) here.
   //
-  // vi.doUnmock is not a clean inverse of vi.doMock — combined with the
+  // vi.doUnmock is not a clean inverse of vi.doMock 鈥?combined with the
   // next test's beforeEach vi.resetModules(), it can create a race where
   // a dynamic import sees the real module before the next vi.doMock
   // takes effect, producing hard-to-debug cross-test leakage.
@@ -234,7 +234,7 @@ describe('isUsableDataDir', () => {
   }
 
   it('returns true for a directory that is readable, writable and searchable', async () => {
-    const isUsableDataDir = await loadWithFs() // default statSync → directory, accessSync → ok
+    const isUsableDataDir = await loadWithFs() // default statSync 鈫?directory, accessSync 鈫?ok
     expect(isUsableDataDir(resolvePath('/some/dir'))).toBe(true)
   })
 
@@ -290,7 +290,7 @@ describe('resolveUserDataLocation', () => {
     it('app.isPackaged=false: appends Dev suffix and ignores BootConfig', async () => {
       stubConstants({ isLinux: false, isWin: false, isPortable: false })
       stubElectron({ isPackaged: false, userData: resolvePath('/mock/userData') })
-      // BootConfig is populated but should be ignored — the dev branch runs
+      // BootConfig is populated but should be ignored 鈥?the dev branch runs
       // before any BootConfig lookup, isolating dev data from production
       // config that might have been migrated by a packaged build of the app.
       stubBootConfig({ 'app.user_data_path': { [resolvePath('/mock/exe')]: resolvePath('/custom/data') } })
@@ -323,10 +323,11 @@ describe('resolveUserDataLocation', () => {
       const { resolveUserDataLocation } = await loadModule()
       resolveUserDataLocation()
 
-      expect(mkdirSync).toHaveBeenCalledWith('/private/tmp/cherry-profile/userData', { recursive: true })
-      expect(mkdirSync).toHaveBeenCalledWith('/private/tmp/cherry-profile/home/temp', { recursive: true })
-      expect(setPathMock).toHaveBeenCalledWith('temp', '/private/tmp/cherry-profile/home/temp')
-      expect(setPathMock).toHaveBeenCalledWith('userData', '/private/tmp/cherry-profile/userData')
+      expect(mkdirSync).toHaveBeenCalledWith(join('/private/tmp/cherry-profile', 'userData'), { recursive: true })
+      // This fork keeps the dev profile's temporary directory inside the profile config instead of
+      // redirecting app.getPath('temp'), so only userData is created here.
+      expect(setPathMock).toHaveBeenCalledTimes(1)
+      expect(setPathMock).toHaveBeenCalledWith('userData', join('/private/tmp/cherry-profile', 'userData'))
       expect(bootConfigGetMock).not.toHaveBeenCalled()
     })
 
@@ -524,7 +525,7 @@ describe('resolveUserDataLocation', () => {
       const { resolveUserDataLocation } = await loadModule()
       resolveUserDataLocation()
 
-      // cpSync was NOT called — failed states are not auto-retried.
+      // cpSync was NOT called 鈥?failed states are not auto-retried.
       expect(cpSyncMock).not.toHaveBeenCalled()
       // Normal resolution used the old path.
       expect(setPathMock).toHaveBeenCalledWith('userData', resolvePath('/old/data'))
@@ -552,7 +553,7 @@ describe('resolveUserDataLocation', () => {
       // logic, otherwise a stale pending relocation in BootConfig would
       // mutate the dev userData. cpSync should never run in dev mode.
       expect(cpSyncMock).not.toHaveBeenCalled()
-      // setPath is still called — but with the Dev suffix, not the
+      // setPath is still called 鈥?but with the Dev suffix, not the
       // relocation target.
       expect(setPathMock).toHaveBeenCalledWith('userData', resolvePath('/mock/userDataDev'))
       expect(setPathMock).toHaveBeenCalledTimes(1)

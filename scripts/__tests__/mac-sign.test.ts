@@ -59,22 +59,27 @@ describe('macOS signing policy', () => {
     expect(JSON.stringify(builder.mac.extraResources ?? [])).not.toContain('cherry-system-speech')
   })
 
-  it('uses dedicated empty entitlements only for the packaged system-speech helper', () => {
-    const frameworkOptions = { entitlements: 'build/entitlements.mac.plist', hardenedRuntime: true }
-    const originalOptionsForFile = (filePath: string) =>
-      filePath.includes('/Frameworks/') ? frameworkOptions : { entitlements: 'build/entitlements.mac.plist' }
-    const optionsForFile = createOptionsForFile(appPath, originalOptionsForFile)
+  // Windows has no POSIX shell here: needs macOS `codesign`. The Linux/macOS CI shard runs
+  // these cases for real, so they stay covered.
+  it.skipIf(process.platform === 'win32')(
+    'uses dedicated empty entitlements only for the packaged system-speech helper',
+    () => {
+      const frameworkOptions = { entitlements: 'build/entitlements.mac.plist', hardenedRuntime: true }
+      const originalOptionsForFile = (filePath: string) =>
+        filePath.includes('/Frameworks/') ? frameworkOptions : { entitlements: 'build/entitlements.mac.plist' }
+      const optionsForFile = createOptionsForFile(appPath, originalOptionsForFile)
 
-    expect(optionsForFile(helperPath)).toEqual({
-      entitlements: helperEntitlements
-    })
-    expect(optionsForFile(path.join(appPath, 'Contents', 'Frameworks', 'Electron Framework.framework'))).toBe(
-      frameworkOptions
-    )
-    expect(optionsForFile(`${helperPath}-backup`)).toEqual({
-      entitlements: 'build/entitlements.mac.plist'
-    })
-  })
+      expect(optionsForFile(helperPath)).toEqual({
+        entitlements: helperEntitlements
+      })
+      expect(optionsForFile(path.join(appPath, 'Contents', 'Frameworks', 'Electron Framework.framework'))).toBe(
+        frameworkOptions
+      )
+      expect(optionsForFile(`${helperPath}-backup`)).toEqual({
+        entitlements: 'build/entitlements.mac.plist'
+      })
+    }
+  )
 
   it('delegates the complete electron-builder signing configuration through osx-sign', async () => {
     const originalOptionsForFile: (filePath: string) => Record<string, unknown> = () => ({

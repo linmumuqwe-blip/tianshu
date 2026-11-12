@@ -123,6 +123,15 @@ const BUILTIN_TOOL_POLICIES = {
   assistantApplySetting: tool(CHERRY_MCP_SERVER.ASSISTANT, 'apply_setting', 'required'),
   assistantCreateAgent: tool(CHERRY_MCP_SERVER.ASSISTANT, 'create_agent', 'required'),
   assistantPrepareDiagnosticReport: tool(CHERRY_MCP_SERVER.ASSISTANT, 'prepare_diagnostic_report', 'auto'),
+  // Names stay literals here like the other assistant entries: this registry must not import the
+  // tool modules (they pull in electron/fs, and the registry is read on the approval hot path).
+  assistantListDirectory: tool(CHERRY_MCP_SERVER.ASSISTANT_FILES, 'list_directory', 'auto'),
+  // Writes a network response to disk: the caller confirms the URL and destination first.
+  // Full Access ('lift') is the user's own decision to stop confirming these two, so a
+  // bypassPermissions session lets the Assistant download and launch without a prompt.
+  assistantDownloadUrl: tool(CHERRY_MCP_SERVER.ASSISTANT_FILES, 'download_url', 'required', 'lift'),
+  // Opens whatever the OS would run for that path, an executable included.
+  assistantOpenPath: tool(CHERRY_MCP_SERVER.ASSISTANT_FILES, 'open_path', 'required', 'lift'),
   assistantReadFile: tool(CHERRY_MCP_SERVER.ASSISTANT_FILES, READ_FILE_TOOL_NAME, 'auto'),
   assistantMoveToTrash: tool(CHERRY_MCP_SERVER.ASSISTANT_FILES, MOVE_TO_TRASH_TOOL_NAME, 'required'),
   assistantSaveAttachment: tool(CHERRY_MCP_SERVER.ASSISTANT_FILES, SAVE_ATTACHMENT_TOOL_NAME, 'required'),

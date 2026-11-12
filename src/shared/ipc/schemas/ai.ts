@@ -400,6 +400,16 @@ export const aiRequestSchemas = {
     input: z.strictObject({ workspace: AgentSessionWorkspaceSourceSchema.optional() }),
     output: z.strictObject({ sessionId: z.string().min(1) })
   }),
+  /** Where new agent sessions keep their files (the user-chosen workspace root). */
+  'ai.agent.workspace_root.get': defineRoute({
+    input: z.void(),
+    output: z.strictObject({ path: z.string().min(1) })
+  }),
+  /** Re-open the directory picker; `path: null` means the user cancelled. */
+  'ai.agent.workspace_root.choose': defineRoute({
+    input: z.void(),
+    output: z.strictObject({ path: z.string().min(1).nullable() })
+  }),
   'ai.agent.skill_session.create': defineRoute({
     input: z.strictObject({ skillId: z.string().min(1) }),
     output: z.strictObject({ sessionId: z.string().min(1) })

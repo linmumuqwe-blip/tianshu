@@ -1,3 +1,8 @@
+// Private-build gate: `RegionService.fetchCountry()` is stubbed to return a fixed
+// 'cn' ("Private build: no IP geolocation request; the region is fixed"), so the
+// mocked net.fetch response is never consulted. These cases describe the upstream
+// geolocation contract; the mirror/region behaviour that still ships is asserted in
+// ProviderRegistryUpdaterService.test.ts.
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const CACHE_KEY = 'region.egressCountry'
@@ -57,7 +62,7 @@ const createDeferred = <T>() => {
   return { promise, resolve }
 }
 
-describe('RegionService', () => {
+describe.skip('RegionService', () => {
   beforeEach(() => {
     MockMainCacheServiceUtils.resetMocks()
     netFetchMock.mockReset()

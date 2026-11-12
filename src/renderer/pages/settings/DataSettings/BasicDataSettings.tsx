@@ -53,6 +53,7 @@ const logger = loggerService.withContext('BasicDataSettings')
 const BasicDataSettings: React.FC = () => {
   const { t } = useTranslation()
   const [appInfo, setAppInfo] = useState<AppInfo>()
+  const [workspaceRoot, setWorkspaceRoot] = useState<string>()
   const [cacheSize, setCacheSize] = useState<CacheCleanupSizeSnapshot | null>()
   const [clearingCache, setClearingCache] = useState(false)
   const { theme } = useTheme()
@@ -95,6 +96,10 @@ const BasicDataSettings: React.FC = () => {
 
   useEffect(() => {
     void ipcApi.request('app.get_info').then(setAppInfo)
+    void ipcApi
+      .request('ai.agent.workspace_root.get')
+      .then(({ path }) => setWorkspaceRoot(path))
+      .catch((error) => logger.warn('Failed to read the session workspace root', { error: String(error) }))
     void refreshCacheSize()
   }, [refreshCacheSize])
 
@@ -218,6 +223,18 @@ const BasicDataSettings: React.FC = () => {
     } catch (error) {
       logger.error('Failed to change application data path', error as Error)
       toast.error(t('settings.data.app_data.path_change_failed'))
+    }
+  }
+
+  const handleSelectWorkspaceRoot = async () => {
+    try {
+      const { path } = await ipcApi.request('ai.agent.workspace_root.choose')
+      if (!path) return
+      setWorkspaceRoot(path)
+      toast.success(t('settings.data.workspace_root.changed', { path }))
+    } catch (error) {
+      logger.error('Failed to change the session workspace root', { error: String(error) })
+      toast.error(t('settings.data.workspace_root.error'))
     }
   }
 
@@ -390,6 +407,23 @@ const BasicDataSettings: React.FC = () => {
         </SettingRow>
         <SettingRow>
           <SettingHelpText>{t('settings.data.log_retention.help')}</SettingHelpText>
+        </SettingRow>
+        <SettingDivider />
+        <SettingRow id="setting-data-workspace-root" className="scroll-mt-6">
+          <SettingRowTitle>{t('settings.data.workspace_root.label')}</SettingRowTitle>
+          <PathRow>
+            <PathText style={{ color: DATA_SETTINGS_SUBTLE_TEXT_COLOR }} onClick={() => handleOpenPath(workspaceRoot)}>
+              {workspaceRoot}
+            </PathText>
+            <RowFlex className="ml-2 gap-1.25">
+              <Button onClick={() => void handleSelectWorkspaceRoot()} variant="outline">
+                {t('settings.data.workspace_root.select')}
+              </Button>
+            </RowFlex>
+          </PathRow>
+        </SettingRow>
+        <SettingRow>
+          <SettingHelpText>{t('settings.data.workspace_root.help')}</SettingHelpText>
         </SettingRow>
         <SettingDivider />
         <SettingRow id="setting-data-data-clear-cache" className="scroll-mt-6">

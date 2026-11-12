@@ -120,40 +120,51 @@ describe('single regression artifact bundle', () => {
   })
   afterEach(() => rmSync(directory, { recursive: true, force: true }))
 
-  it('retains both platforms and HTML attachments without overwriting the summary', () => {
-    for (const platform of ['macos', 'windows']) {
-      write(`downloaded-reports/test-evidence-${platform}/report/results.json`, '{}')
-      write(`downloaded-reports/test-evidence-${platform}/evidence/logs/app.log`, platform)
+  // Windows has no POSIX shell here: assembles the bundle through the POSIX e2e runner. The Linux/macOS CI shard runs
+  // these cases for real, so they stay covered.
+  it.skipIf(process.platform === 'win32')(
+    'retains both platforms and HTML attachments without overwriting the summary',
+    () => {
+      for (const platform of ['macos', 'windows']) {
+        write(`downloaded-reports/test-evidence-${platform}/report/results.json`, '{}')
+        write(`downloaded-reports/test-evidence-${platform}/evidence/logs/app.log`, platform)
+      }
+      write('combined-report/combined-report.md', 'Summary')
+      write('combined-report/combined-results.json', '{}')
+      write('merged-html/index.html', '<a href="data/evidence.txt">Evidence</a>')
+      write('merged-html/data/evidence.txt', 'Attachment')
+      expect(runStep('Collect platform evidence').status).toBe(0)
+      expect(runStep('Assemble complete report').status).toBe(0)
+      expect(readFileSync(join(directory, 'combined-report/summary.md'), 'utf8')).toBe('Summary')
+      expect(readFileSync(join(directory, 'combined-report/data/evidence.txt'), 'utf8')).toBe('Attachment')
+      for (const platform of ['macos', 'windows']) {
+        expect(
+          readFileSync(join(directory, `combined-report/evidence/${platform}/evidence/logs/app.log`), 'utf8')
+        ).toBe(platform)
+      }
     }
-    write('combined-report/combined-report.md', 'Summary')
-    write('combined-report/combined-results.json', '{}')
-    write('merged-html/index.html', '<a href="data/evidence.txt">Evidence</a>')
-    write('merged-html/data/evidence.txt', 'Attachment')
-    expect(runStep('Collect platform evidence').status).toBe(0)
-    expect(runStep('Assemble complete report').status).toBe(0)
-    expect(readFileSync(join(directory, 'combined-report/summary.md'), 'utf8')).toBe('Summary')
-    expect(readFileSync(join(directory, 'combined-report/data/evidence.txt'), 'utf8')).toBe('Attachment')
-    for (const platform of ['macos', 'windows']) {
-      expect(readFileSync(join(directory, `combined-report/evidence/${platform}/evidence/logs/app.log`), 'utf8')).toBe(
-        platform
-      )
-    }
-  })
+  )
 
-  it('prefers fresh evidence and recovers successful unchanged platforms on rerun', () => {
-    write('downloaded-reports/test-evidence-macos/report/results.json', 'fresh')
-    for (const platform of ['macos', 'windows']) {
-      write(`downloaded-reports/test-report/evidence/${platform}/report/results.json`, 'previous')
+  it.skipIf(process.platform === 'win32')(
+    'prefers fresh evidence and recovers successful unchanged platforms on rerun',
+    () => {
+      write('downloaded-reports/test-evidence-macos/report/results.json', 'fresh')
+      for (const platform of ['macos', 'windows']) {
+        write(`downloaded-reports/test-report/evidence/${platform}/report/results.json`, 'previous')
+      }
+      expect(runStep('Collect platform evidence').status).toBe(0)
+      expect(readFileSync(join(directory, 'platform-reports/macos/report/results.json'), 'utf8')).toBe('fresh')
+      expect(readFileSync(join(directory, 'platform-reports/windows/report/results.json'), 'utf8')).toBe('previous')
     }
-    expect(runStep('Collect platform evidence').status).toBe(0)
-    expect(readFileSync(join(directory, 'platform-reports/macos/report/results.json'), 'utf8')).toBe('fresh')
-    expect(readFileSync(join(directory, 'platform-reports/windows/report/results.json'), 'utf8')).toBe('previous')
-  })
+  )
 
-  it('does not hide failed jobs behind old evidence or assemble an incomplete bundle', () => {
-    write('downloaded-reports/test-report/evidence/windows/report/results.json', 'previous')
-    expect(runStep('Collect platform evidence', 'failure').status).toBe(0)
-    expect(existsSync(join(directory, 'platform-reports/windows'))).toBe(false)
-    expect(runStep('Assemble complete report').status).not.toBe(0)
-  })
+  it.skipIf(process.platform === 'win32')(
+    'does not hide failed jobs behind old evidence or assemble an incomplete bundle',
+    () => {
+      write('downloaded-reports/test-report/evidence/windows/report/results.json', 'previous')
+      expect(runStep('Collect platform evidence', 'failure').status).toBe(0)
+      expect(existsSync(join(directory, 'platform-reports/windows'))).toBe(false)
+      expect(runStep('Assemble complete report').status).not.toBe(0)
+    }
+  )
 })

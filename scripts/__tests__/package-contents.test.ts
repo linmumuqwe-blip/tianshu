@@ -116,4 +116,14 @@ describe('packaged dependency contents', () => {
       expect(includesFile(file), file).toBe(true)
     }
   })
+
+  it('keeps fork review material and test output out of the bundle', () => {
+    for (const file of [
+      '补丁/0001-rebrand-productName-appId-exe-scheme-window-titles-i.patch',
+      'test-results/results.json',
+      'tsconfig.e2e.json'
+    ]) {
+      expect(includesFile(file), file).toBe(false)
+    }
+  })
 })

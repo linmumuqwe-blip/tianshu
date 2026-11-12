@@ -14,6 +14,7 @@ import {
   diagnosticReportUrl,
   normalizeDiagnosticDescription
 } from '@shared/utils/diagnostics'
+import { isUpstreamNetworkDisabled } from '@shared/utils/privateBuild'
 
 export const DIAGNOSTIC_UPLOAD_URL = DIAGNOSTIC_REPORT_BASE_URL
 
@@ -166,6 +167,11 @@ function rejectedResult(response: Response, fileSha256: string, body?: Buffer): 
 
 export class CherryDiagnosticUploadClient {
   async fetchStatus(reportId: string): Promise<DiagnosticProcessingStatus> {
+    // Private build: status polling is an outbound request in its own right — `upload()`
+    // being gated is not enough, since a previously stored report id reaches this path.
+    if (isUpstreamNetworkDisabled()) {
+      throw new Error('Diagnostic status is unavailable in this build')
+    }
     const controller = new AbortController()
     const timeout = setTimeout(() => controller.abort(), STATUS_TIMEOUT_MS)
     try {
@@ -195,6 +201,8 @@ export class CherryDiagnosticUploadClient {
   }
 
   async upload(input: CherryDiagnosticUploadInput): Promise<CherryDiagnosticUploadResult> {
+    // Private build: never contact the upload service.
+    if (isUpstreamNetworkDisabled()) return rejected('service_unavailable')
     if (!isZipPath(input.fileName)) return rejected('invalid_archive')
 
     let snapshot: ReadableFileSnapshot | undefined

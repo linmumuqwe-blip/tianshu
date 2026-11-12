@@ -2061,7 +2061,9 @@ describe('AgentService', () => {
 
       expect(agentService.search({ q: 'collect FAQs', limit: 5 })).toEqual([
         expect.objectContaining({
-          id: 'agent_builtin_global_search'
+          id: 'agent_builtin_global_search',
+          subtitle:
+            'Built-in Tianshu advisor. Diagnose issues, guide operations, collect FAQs, submit bugs/feature requests, and search/create Skills'
         })
       ])
     })
@@ -2077,7 +2079,8 @@ describe('AgentService', () => {
 
       expect(agentService.search({ q: 'troubleshooting', limit: 5 })).toEqual([
         expect.objectContaining({
-          id: CHERRY_SUPPORT_AGENT_ID
+          id: CHERRY_SUPPORT_AGENT_ID,
+          subtitle: 'Official Tianshu support Agent for setup guidance, troubleshooting, FAQs, and feedback'
         })
       ])
     })

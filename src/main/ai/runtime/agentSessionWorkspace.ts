@@ -1,9 +1,9 @@
 import path from 'node:path'
 
-import { application } from '@application'
 import { loggerService } from '@logger'
 import { ensureAgentStorageDirectory } from '@main/ai/agents/agentDataDirectory'
 import { agentWorkspaceStorageService } from '@main/ai/agents/AgentWorkspaceStorageService'
+import { getSystemWorkspacesRoot } from '@main/ai/agents/workspaceRoot'
 import { t } from '@main/i18n'
 import { getPathStatus, type PathStatus } from '@main/utils/file'
 import type { AgentSessionEntity } from '@shared/data/api/schemas/agentSessions'
@@ -53,7 +53,7 @@ export async function prepareAgentSessionWorkspaceDirectory(session: AgentSessio
 }
 
 async function ensureSystemWorkspaceDirectory(cwd: string): Promise<void> {
-  const root = path.resolve(application.getPath('feature.agents.system_workspaces'))
+  const root = path.resolve(getSystemWorkspacesRoot())
   const target = path.resolve(cwd)
   const relative = path.relative(root, target)
   if (!relative || relative.startsWith('..') || path.isAbsolute(relative)) {

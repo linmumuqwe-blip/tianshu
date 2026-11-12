@@ -219,6 +219,12 @@ export const aiHandlers: IpcHandlersFor<typeof aiRequestSchemas> = {
     application.get('AttachmentPresenceService').list(sessionId),
   'ai.agent.sessions.delete': ({ agentId }) =>
     exposeAgentSessionArchiveError(() => application.get('AgentLifecycleService').archiveAgentSessions(agentId)),
+  'ai.agent.workspace_root.get': async () => ({
+    path: application.get('WorkspaceRootService').currentRoot()
+  }),
+  'ai.agent.workspace_root.choose': async () => ({
+    path: await application.get('WorkspaceRootService').chooseWorkspaceRoot()
+  }),
   'ai.agent.support_session.create': async () => ({ sessionId: createBuiltinSupportSession().id }),
   'ai.agent.assistant_session.create': async ({ workspace }) => {
     try {

@@ -95,7 +95,7 @@ export function buildPathRegistry() {
     'app.temp': appTemp, // Cherry-specific temp under sys.temp
     'app.userdata': appUserData, // Electron per-app data dir (Cherry-owned)
     'app.userdata.data': appUserDataData,
-    'app.database.file': path.join(appUserDataData, 'cherrystudio.sqlite'),
+    'app.database.file': path.join(appUserDataData, 'tianshu.sqlite'),
     // Dev: relative to __dirname; packaged: shipped via extraResources
     'app.database.migrations': app.isPackaged
       ? path.join(appExtraResources, 'migrations/sqlite-drizzle')
@@ -350,7 +350,7 @@ export function buildPathRegistry() {
     // -- E. v1.* — old-version data, cleanup-only and never auto-created --
     'v1.trace': path.join(CHERRY_HOME, 'trace'),
     'v1.cli.install': path.join(CHERRY_HOME, 'install'),
-    'v1.database.file': path.join(appUserData, 'cherrystudio.sqlite'),
+    'v1.database.file': path.join(appUserData, 'tianshu.sqlite'),
     'v1.agents.claude': path.join(appUserData, '.claude'),
 
     // -- F. external.* — third-party tool paths (Cherry reads/writes, does NOT own) --

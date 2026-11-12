@@ -1,19 +1,19 @@
+import { readFile } from 'node:fs/promises'
+import { join } from 'node:path'
+
 import type { ProgressInfo, UpdateInfo } from 'builder-util-runtime'
 import { CancellationToken } from 'builder-util-runtime'
-import { eq } from 'drizzle-orm'
-import { app, net } from 'electron'
+import { app } from 'electron'
 import type { Logger, NsisUpdater, UpdateCheckResult } from 'electron-updater'
 import { AppUpdater, autoUpdater } from 'electron-updater'
 import semver from 'semver'
 
 import { application } from '@application'
-import { appStateTable } from '@data/db/schemas/appState'
 import { loggerService } from '@logger'
 import { computeBackoff } from '@main/core/job/runtime/backoff'
 import { BaseService, DependsOn, Injectable, Phase, ServicePhase } from '@main/core/lifecycle'
 import { isWin } from '@main/core/platform'
 import { WindowType } from '@main/core/window/types'
-import { t } from '@main/i18n'
 import { regionService } from '@main/services/RegionService'
 import { getAppEdition } from '@main/utils/appEdition'
 import { generateUserAgent, getClientId } from '@main/utils/systemInfo'
@@ -24,6 +24,7 @@ import type { AppUpdaterNotAvailablePayload } from '@shared/ipc/schemas/app'
 import type { OutputFor } from '@shared/ipc/types'
 import type { AppEdition } from '@shared/types/appEdition'
 import { APP_NAME } from '@shared/utils/constants'
+import { isUpstreamNetworkDisabled } from '@shared/utils/privateBuild'
 import {
   hasMultiLanguageReleaseNotes,
   isStableReleaseVersion,
@@ -37,9 +38,10 @@ const logger = loggerService.withContext('AppUpdaterService')
 
 type ReleaseRegion = 'cn' | 'global'
 
-export const RELEASE_HISTORY_URL = 'https://releases.cherry-ai.com/release-history.json'
-const RELEASE_HISTORY_TIMEOUT_MS = 10_000
-const RELEASE_HISTORY_MAX_BYTES = 1024 * 1024
+export const RELEASE_HISTORY_FILE = 'release-history.json'
+
+/** Private build: never contact the upstream release feed. */
+const UPDATES_DISABLED = isUpstreamNetworkDisabled()
 
 function getEditionUpdateChannel(channel: UpgradeChannel, edition: AppEdition): string {
   return edition === 'cn' ? `${channel}-cn` : channel
@@ -96,9 +98,8 @@ const CHECK_RETRY_POLICY: RetryPolicy = {
 
 @Injectable('AppUpdaterService')
 @ServicePhase(Phase.WhenReady)
-@DependsOn(['WindowManager', 'SchedulerService', 'NotificationService'])
+@DependsOn(['WindowManager', 'SchedulerService'])
 export class AppUpdaterService extends BaseService {
-  private readonly pendingReleaseNotifications = new Set<string>()
   private cancellationToken: CancellationToken = new CancellationToken()
   private updateCheckResult: UpdateCheckResult | null = null
   // Consecutive scheduled-check failures, drives backoff; reset on success.
@@ -151,48 +152,6 @@ export class AppUpdaterService extends BaseService {
     this.scheduleNextUpdateCheck(INITIAL_CHECK_DELAY_MS)
   }
 
-  private async publishReleaseNotification(releaseInfo: UpdateInfo): Promise<void> {
-    if (this.pendingReleaseNotifications.has(releaseInfo.version)) return
-    this.pendingReleaseNotifications.add(releaseInfo.version)
-    try {
-      const db = application.get('DbService').getDb()
-      const key = `appUpdater:notification:${releaseInfo.version}`
-      if (db.select().from(appStateTable).where(eq(appStateTable.key, key)).get()) return
-
-      const releaseNotes =
-        typeof releaseInfo.releaseNotes === 'string'
-          ? releaseInfo.releaseNotes
-          : (releaseInfo.releaseNotes
-              ?.map(({ note }) => note)
-              .filter(Boolean)
-              .join('\n\n') ?? '')
-      const title = t('notification.center.version_available', { version: releaseInfo.version })
-      const summary = releaseNotes
-        .split('\n')
-        .find((line) => line.trim() && !/^\s*#/.test(line))
-        ?.replace(/^\s*[-*>]\s*/, '')
-        .trim()
-        .slice(0, 240)
-      const recorded = await application.get('NotificationService').publish(
-        {
-          eventKey: `release:${releaseInfo.version}`,
-          category: 'official',
-          kind: 'release',
-          title,
-          message: summary || title,
-          createdAt: Date.now(),
-          target: { kind: 'release', version: releaseInfo.version, releaseNotes }
-        },
-        { source: 'update' }
-      )
-      if (recorded) db.insert(appStateTable).values({ key, value: true }).onConflictDoNothing().run()
-    } catch (error) {
-      logger.warn('Failed to publish release notification', error as Error)
-    } finally {
-      this.pendingReleaseNotifications.delete(releaseInfo.version)
-    }
-  }
-
   private registerAutoUpdaterListeners(): void {
     const onError = (error: Error) => {
       logger.error('update error', error)
@@ -204,7 +163,6 @@ export class AppUpdaterService extends BaseService {
     const onUpdateAvailable = (releaseInfo: UpdateInfo) => {
       logger.info('update available', releaseInfo)
       const processedReleaseInfo = this.processReleaseInfo(releaseInfo)
-      void this.publishReleaseNotification(processedReleaseInfo)
       application.get('IpcApiService').broadcastToType(WindowType.Main, 'app.updater.available', processedReleaseInfo)
     }
     autoUpdater.on('update-available', onUpdateAvailable)
@@ -277,30 +235,13 @@ export class AppUpdaterService extends BaseService {
 
   private async fetchReleaseHistory(): Promise<ReleaseNotesEntry[] | null> {
     try {
-      const { updateHeaders } = await this.getUpdateRequest()
-      const response = await net.fetch(RELEASE_HISTORY_URL, {
-        headers: updateHeaders,
-        redirect: 'follow',
-        signal: AbortSignal.timeout(RELEASE_HISTORY_TIMEOUT_MS)
-      })
-
-      if (!response.ok) {
-        throw new Error(`Release history request failed with HTTP ${response.status}`)
-      }
-
-      const contentLength = Number(response.headers.get('content-length'))
-      if (Number.isFinite(contentLength) && contentLength > RELEASE_HISTORY_MAX_BYTES) {
-        throw new Error('Release history response exceeds the size limit')
-      }
-
-      const source = await response.text()
-      if (Buffer.byteLength(source, 'utf8') > RELEASE_HISTORY_MAX_BYTES) {
-        throw new Error('Release history response exceeds the size limit')
-      }
-
+      const filePath = app.isPackaged
+        ? join(process.resourcesPath, RELEASE_HISTORY_FILE)
+        : join(app.getAppPath(), 'resources', RELEASE_HISTORY_FILE)
+      const source = await readFile(filePath, 'utf8')
       return parseReleaseHistory(source)
     } catch (error) {
-      logger.warn('Failed to fetch release history', error as Error)
+      logger.warn('Failed to read bundled release history', error as Error)
       return null
     }
   }
@@ -310,6 +251,8 @@ export class AppUpdaterService extends BaseService {
     | { status: 'current'; currentVersion: string }
     | { status: 'available'; currentVersion: string; version: string }
   > {
+    // Private build: the update feed is never contacted, not even for an availability probe.
+    if (UPDATES_DISABLED) return { status: 'unsupported' }
     if (this.isPortable()) return { status: 'unsupported' }
     const { currentVersion, updateChannel, updateHeaders } = await this.getUpdateRequest()
     const updater = new ReleaseNotesUpdater()
@@ -328,6 +271,7 @@ export class AppUpdaterService extends BaseService {
   }
 
   public async getLatestReleaseNotes(): Promise<ReleaseNotesEntry | null> {
+    if (UPDATES_DISABLED) return null
     try {
       const { updateChannel, updateHeaders } = await this.getUpdateRequest()
       const updater = new ReleaseNotesUpdater()
@@ -409,7 +353,7 @@ export class AppUpdaterService extends BaseService {
   private async performUpdateCheck() {
     void application.get('AnalyticsService').trackAppUpdate()
 
-    if (this.isPortable()) {
+    if (UPDATES_DISABLED || this.isPortable()) {
       return {
         currentVersion: app.getVersion(),
         updateInfo: null

@@ -739,26 +739,89 @@ describe('buildClaudeCodeSessionSettings', () => {
     expect(settings.env).toMatchObject({ CLAUDE_CODE_MAX_CONTEXT_TOKENS: '2000000' })
   })
 
-  it.each([undefined, 64_000, 99_999])(
-    'omits a model context window below Claude Code limits (%s)',
-    async (contextWindow) => {
-      const settings = await buildClaudeCodeSessionSettings(
-        {
-          id: 'session-1',
-          agentId: 'agent-1',
-          workspace: { type: 'user', path: '/workspace/project' }
-        } as never,
-        {} as never,
-        { contextWindow }
-      )
+  // The SDK's schema drops an `autoCompactWindow` under 100K (`.catch(undefined)`), so the budget
+  // cannot describe a local model — but `CLAUDE_CODE_MAX_CONTEXT_TOKENS` is unbounded, and the CLI
+  // itself names it as the way to declare a real window. Sending nothing (the old behaviour) left
+  // the CLI assuming 200K until the provider answered with a 400.
+  it.each([
+    ['32K window', 32_768, 6_553],
+    ['64K window', 64_000, 12_800],
+    ['just under the floor', 99_999, 19_999]
+  ])('declares a sub-floor window instead of dropping it (%s)', async (_label, contextWindow, expectedOutput) => {
+    const settings = await buildClaudeCodeSessionSettings(
+      {
+        id: 'session-1',
+        agentId: 'agent-1',
+        workspace: { type: 'user', path: '/workspace/project' }
+      } as never,
+      {} as never,
+      { contextWindow }
+    )
 
-      expect(settings.settings).toMatchObject({ autoCompactEnabled: true })
-      expect(settings.settings).not.toHaveProperty('autoCompactWindow')
-      expect(settings.env).not.toHaveProperty('CLAUDE_CODE_MAX_CONTEXT_TOKENS')
-      // Without a budget there is nothing to reserve against, so the CLI keeps its own output default.
-      expect(settings.env).not.toHaveProperty('CLAUDE_CODE_MAX_OUTPUT_TOKENS')
-    }
-  )
+    // The budget stays out of the settings: the SDK would discard it.
+    expect(settings.settings).toMatchObject({ autoCompactEnabled: true })
+    expect(settings.settings).not.toHaveProperty('autoCompactWindow')
+    expect(settings.env).toMatchObject({
+      CLAUDE_CODE_MAX_CONTEXT_TOKENS: String(contextWindow),
+      CLAUDE_CODE_MAX_OUTPUT_TOKENS: String(expectedOutput)
+    })
+  })
+
+  // Below the runtime's own fixed overhead a declared window only converts a degraded-but-running
+  // turn into an immediate local failure, so it is left undeclared: the CLI keeps assuming 200K,
+  // exactly as it did before this path existed.
+  it('leaves a window below the runtime overhead undeclared', async () => {
+    const settings = await buildClaudeCodeSessionSettings(
+      {
+        id: 'session-1',
+        agentId: 'agent-1',
+        workspace: { type: 'user', path: '/workspace/project' }
+      } as never,
+      {} as never,
+      { contextWindow: 16_384 }
+    )
+
+    expect(settings.settings).not.toHaveProperty('autoCompactWindow')
+    expect(settings.env).not.toHaveProperty('CLAUDE_CODE_MAX_CONTEXT_TOKENS')
+    expect(settings.env).not.toHaveProperty('CLAUDE_CODE_MAX_OUTPUT_TOKENS')
+  })
+
+  // `input + max_tokens` is billed against the window, and a catalog cap restating a large window
+  // would otherwise be pinned whole onto a model that cannot hold it.
+  it('scales the pinned reply to a sub-floor window rather than trusting the catalog cap', async () => {
+    const settings = await buildClaudeCodeSessionSettings(
+      {
+        id: 'session-1',
+        agentId: 'agent-1',
+        workspace: { type: 'user', path: '/workspace/project' }
+      } as never,
+      {} as never,
+      { contextWindow: 32_768, maxOutputTokens: 32_768 }
+    )
+
+    const pinned = Number(settings.env?.CLAUDE_CODE_MAX_OUTPUT_TOKENS)
+    expect(pinned).toBe(6_553)
+    expect(pinned).toBeLessThanOrEqual(32_768)
+  })
+
+  it('omits a window the catalog does not declare', async () => {
+    const settings = await buildClaudeCodeSessionSettings(
+      {
+        id: 'session-1',
+        agentId: 'agent-1',
+        workspace: { type: 'user', path: '/workspace/project' }
+      } as never,
+      {} as never,
+      {}
+    )
+
+    expect(settings.settings).toMatchObject({ autoCompactEnabled: true })
+    expect(settings.settings).not.toHaveProperty('autoCompactWindow')
+    // With no window there is nothing to declare and nothing to reserve against, so the CLI keeps
+    // both of its own defaults.
+    expect(settings.env).not.toHaveProperty('CLAUDE_CODE_MAX_CONTEXT_TOKENS')
+    expect(settings.env).not.toHaveProperty('CLAUDE_CODE_MAX_OUTPUT_TOKENS')
+  })
 
   // The SDK rejects a window outside 100K-1M, so both boundaries must land inside it.
   it.each([100_000, 1_000_000])('accepts the inclusive Claude Code boundary %i', async (contextWindow) => {

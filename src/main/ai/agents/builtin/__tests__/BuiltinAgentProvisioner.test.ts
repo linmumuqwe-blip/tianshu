@@ -31,9 +31,9 @@ const TEMPLATE_AGENT_JSON = JSON.stringify({
   skills: ['cherry-assistant-guide']
 })
 const SUPPORT_AGENT_JSON = JSON.stringify({
-  name: { 'en-US': 'Cherry Support', 'zh-CN': 'Cherry Support CN' },
-  instructions: { 'en-US': 'Support instructions', 'zh-CN': 'Chinese support instructions' },
-  configuration: { permission_mode: 'acceptEdits' },
+  name: { 'en-US': 'Cherry Support', 'zh-CN': '产品反馈' },
+  instructions: { 'en-US': 'Support instructions', 'zh-CN': '支持指令' },
+  configuration: { permission_mode: 'acceptEdits', builtin_role: 'support' },
   skills: ['cherry-assistant-guide', 'faq-collector', 'cherry-studio-feedback', 'issue-reporter']
 })
 const RC5_STOCK_SOUL_PATH = fileURLToPath(new URL('./fixtures/cherry-assistant-rc5-soul.md', import.meta.url))
@@ -67,10 +67,13 @@ describe('BuiltinAgentProvisioner', () => {
     writeFile(path.join(templateDir, 'USER.md'), 'TEMPLATE_USER')
     writeFile(path.join(templateDir, 'memory', 'FACT.md'), 'TEMPLATE_FACT')
     writeFile(path.join(templateDir, 'agent.json'), TEMPLATE_AGENT_JSON)
-    writeFile(path.join(templateRoot, 'cherry-support', 'SOUL.md'), 'SUPPORT_SOUL')
-    writeFile(path.join(templateRoot, 'cherry-support', 'USER.md'), 'SUPPORT_USER')
-    writeFile(path.join(templateRoot, 'cherry-support', 'memory', 'FACT.md'), 'SUPPORT_FACT')
-    writeFile(path.join(templateRoot, 'cherry-support', 'agent.json'), SUPPORT_AGENT_JSON)
+    // Support ships its own identity but reuses the assistant's Claude plugin, so
+    // its fixture has no `.claude` directory of its own.
+    const supportDir = path.join(templateRoot, 'cherry-support')
+    writeFile(path.join(supportDir, 'agent.json'), SUPPORT_AGENT_JSON)
+    writeFile(path.join(supportDir, 'SOUL.md'), 'SUPPORT_SOUL')
+    writeFile(path.join(supportDir, 'USER.md'), 'SUPPORT_USER')
+    writeFile(path.join(supportDir, 'memory', 'FACT.md'), 'SUPPORT_FACT')
   })
 
   afterEach(() => {
@@ -118,6 +121,24 @@ describe('BuiltinAgentProvisioner', () => {
       skills: ['cherry-assistant-guide', 'faq-collector', 'cherry-studio-feedback', 'issue-reporter']
     })
     expect(getBuiltinAgentPluginDirectory('support')).toBe(path.join(templateDir, '.claude'))
+    expect(loadBuiltinAgentDefaults('support')).toMatchObject({
+      name: 'Cherry Support',
+      configuration: { permission_mode: 'acceptEdits', builtin_role: 'support' }
+    })
+  })
+
+  it('provisions support persona and memory from its own package', async () => {
+    const supportDataPath = fs.mkdtempSync(path.join(os.tmpdir(), 'builtin-agent-support-'))
+    try {
+      const result = await provisionBuiltinAgent(supportDataPath, 'support')
+
+      expect(result?.name).toBe('Cherry Support')
+      expect(fs.readFileSync(path.join(supportDataPath, 'SOUL.md'), 'utf-8')).toBe('SUPPORT_SOUL')
+      expect(fs.readFileSync(path.join(supportDataPath, 'USER.md'), 'utf-8')).toBe('SUPPORT_USER')
+      expect(fs.readFileSync(path.join(supportDataPath, 'memory', 'FACT.md'), 'utf-8')).toBe('SUPPORT_FACT')
+    } finally {
+      fs.rmSync(supportDataPath, { recursive: true, force: true })
+    }
   })
 
   it('builds creation defaults from the bundled Agent definition', () => {
