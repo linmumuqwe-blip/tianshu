@@ -1229,7 +1229,9 @@ describe('desktop Pi Durable connection', () => {
   })
 
   // Catches a child's incidental bypass mode overriding the root's installation policy.
-  it.each([
+  // Windows exposes `powershell` instead of `bash`, so the POSIX shell function in this fixture
+  // cannot run there; the Linux/macOS shard exercises it for real.
+  it.skipIf(process.platform === 'win32').each([
     { mode: 'default', approved: true },
     { mode: 'default', approved: false },
     { mode: 'auto', approved: true },

@@ -565,7 +565,11 @@ async function buildToolPermissions(
     }
     // Ordinary delegation is approved by PreToolUse. Reaching this callback means the SDK still
     // requires a user decision, even when matchedAskRule is absent.
-    const approvalHoldsInThisMode = approvalHoldsInMode(policy, () => snapshot.getPermissionMode())
+    // A global install always needs the user, whatever the mode says: upstream routes that through
+    // `installApprovalHolds`, and the fork's mode helper covers the rest (delegation always asks,
+    // `required` asks unless Full Access lifts it, `auto` never asks).
+    const approvalHoldsInThisMode =
+      installApprovalHolds || approvalHoldsInMode(policy, () => snapshot.getPermissionMode())
     const requiresInteractiveResponder = claudeToolRequiresUserInteraction(toolName) || approvalHoldsInThisMode
     if (requiresInteractiveResponder && interactionState.userResponse === 'unavailable') {
       return {
