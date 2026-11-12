@@ -40,12 +40,15 @@ export function prepareDurableBranch(sessionId: string, messageId?: string) {
   agentSessionService.assertIndependentSession(sessionId)
   return application.get('DbService').withWriteTx((tx) => {
     const root = ensureAgentSessionRootTx(tx, sessionId)
-    const existing = contexts.branchTx(tx, sessionId, messageId ?? root)
-    if (existing) {
-      if (contexts.backendTx(tx, existing.backendId).locator.kind !== 'pi-durable')
+    let existing = contexts.branchTx(tx, sessionId, messageId ?? root)
+    if (existing && contexts.backendTx(tx, existing.backendId).locator.kind !== 'pi-durable') {
+      // Nothing native exists for a Session that never ran a turn, so a branch reserved by another
+      // runtime can be released and the Session bound to Pi Durable instead of failing the turn.
+      if (!contexts.discardPristineSessionBranchTx(tx, sessionId))
         throw new Error('The selected branch belongs to another runtime')
-      return existing
+      existing = undefined
     }
+    if (existing) return existing
     const backend = allocateDurableBackendTx(tx)
     return contexts.reserveBranchTx(tx, { sessionId, backendId: backend.id, anchorMessageId: root })
   })

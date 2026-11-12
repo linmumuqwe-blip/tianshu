@@ -15,10 +15,16 @@ export function preparePiBranch(sessionId: string, messageId?: string, nativeId?
   agentSessionService.assertIndependentSession(sessionId)
   return application.get('DbService').withWriteTx((tx) => {
     const root = ensureAgentSessionRootTx(tx, sessionId)
-    const existing = contexts.branchTx(tx, sessionId, messageId ?? root)
-    if (existing) {
-      if (contexts.backendTx(tx, existing.backendId).locator.kind !== 'pi')
+    let existing = contexts.branchTx(tx, sessionId, messageId ?? root)
+    if (existing && contexts.backendTx(tx, existing.backendId).locator.kind !== 'pi') {
+      // A Session that never ran a turn may have reserved a branch for another runtime (a
+      // `pi-durable` default, for example) before an Agent was bound to it. Nothing native exists
+      // yet, so release that branch and bind this Session to Pi instead of failing the turn.
+      if (!contexts.discardPristineSessionBranchTx(tx, sessionId))
         throw new Error('The selected branch belongs to another runtime')
+      existing = undefined
+    }
+    if (existing) {
       if (nativeId && existing.nativeThreadId !== nativeId)
         throw new Error('Requested Pi identity does not match the captured branch')
       return existing

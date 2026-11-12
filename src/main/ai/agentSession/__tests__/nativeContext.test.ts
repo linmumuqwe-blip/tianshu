@@ -39,7 +39,6 @@ import {
   type PiDurableRuntimeOptions
 } from '@cherrystudio/agent-runtime-pi-durable'
 import { agentTable } from '@data/db/schemas/agent'
-import { agentRuntimeBackendTable } from '@data/db/schemas/agentRuntimeBackend'
 import { agentSessionTable } from '@data/db/schemas/agentSession'
 import { agentSessionContextTable } from '@data/db/schemas/agentSessionContext'
 import { agentSessionMessageTable } from '@data/db/schemas/agentSessionMessage'
@@ -233,22 +232,24 @@ describe('native context storage and reconciliation', () => {
     return { backend: contexts.backend(intent.backendId), runtime, options, faux, create }
   }
 
-  it('reserves one Durable branch without opening storage or permitting another harness to reuse it', () => {
+  it('releases a pristine Durable reservation so the Session can bind to Pi', () => {
     const intent = prepareDurableBranch(sessionId)
     const backend = contexts.backend(intent.backendId)
     if (backend.locator.kind !== 'pi-durable') throw new Error('Expected Durable backend')
     expect(backend.state).toBe('creating')
     expect(existsSync(application.getPath('feature.agents.durable.stores', backend.locator.fileName))).toBe(false)
     expect(prepareDurableBranch(sessionId).id).toBe(intent.id)
+
+    // No turn ever ran, so the pristine Durable branch is released and the Session binds to Pi.
+    const pi = preparePiBranch(sessionId)
+    expect(contexts.backend(pi.backendId).locator.kind).toBe('pi')
+    expect(sessionContexts().map((context) => context.id)).toEqual([pi.id])
+  })
+
+  it('keeps refusing another runtime once the Session holds a real message', () => {
+    prepareDurableBranch(sessionId)
+    message()
     expect(() => preparePiBranch(sessionId)).toThrow('another runtime')
-    expect(sessionContexts().map((context) => context.id)).toEqual([intent.id])
-    expect(
-      dbh.db
-        .select()
-        .from(agentRuntimeBackendTable)
-        .all()
-        .map((row) => row.id)
-    ).toEqual([backend.id])
   })
 
   it.each([false, true])(

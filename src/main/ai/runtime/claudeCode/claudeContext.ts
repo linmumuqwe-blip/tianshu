@@ -14,8 +14,19 @@ export function prepareClaudeBranch(sessionId: string, configDir: string, native
     const existing = contexts.branchTx(tx, sessionId, anchor)
     if (existing && (!nativeId || existing.nativeThreadId === nativeId)) {
       const backend = contexts.backendTx(tx, existing.backendId)
-      if (backend.locator.kind !== 'claude-code' || backend.locator.configDir !== configDir)
-        throw new Error('The selected branch belongs to another runtime backend')
+      if (backend.locator.kind !== 'claude-code' || backend.locator.configDir !== configDir) {
+        // A Session that never ran a turn holds no native state, so a branch reserved by another
+        // runtime (or another Claude config dir) can be released and re-bound here.
+        if (!contexts.discardPristineSessionBranchTx(tx, sessionId))
+          throw new Error('The selected branch belongs to another runtime backend')
+        const fresh = contexts.ensureBackendTx(tx, { version: 1, kind: 'claude-code', configDir }, 'bound')
+        return contexts.reserveBranchTx(tx, {
+          sessionId,
+          backendId: fresh.id,
+          nativeThreadId: nativeId ?? uuid(),
+          anchorMessageId: root
+        })
+      }
       return existing
     }
     const backend = contexts.ensureBackendTx(tx, { version: 1, kind: 'claude-code', configDir }, 'bound')

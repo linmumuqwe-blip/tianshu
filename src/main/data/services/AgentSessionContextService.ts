@@ -1,4 +1,4 @@
-import { and, eq, isNull } from 'drizzle-orm'
+import { and, eq, isNull, ne } from 'drizzle-orm'
 import * as z from 'zod'
 
 import { application } from '@application'
@@ -16,6 +16,7 @@ import {
 import type { DbOrTx } from '@data/db/types'
 
 import { ensureAgentSessionRootTx, getAgentSessionHead, readAgentSessionAncestry } from './agentSessionMessageTree'
+import { agentSessionMessageTable as messageTable } from '@data/db/schemas/agentSessionMessage'
 import { agentSessionService } from './AgentSessionService'
 
 const locatorSchema = z.discriminatedUnion('kind', [
@@ -182,6 +183,25 @@ class AgentSessionContextService {
       return tx.update(contexts).set(binding).where(eq(contexts.id, existing.id)).returning().get()
     }
     return tx.insert(contexts).values(binding).returning().get()
+  }
+
+  /**
+   * A Session that has only its virtual root message holds no native state worth protecting: no turn
+   * ever ran, so a branch reserved by another runtime can be released and the Session re-bound to the
+   * runtime its Agent actually uses. Without this, a Session that reserved a `pi-durable` branch while
+   * it had no Agent stays unusable for a `pi` Agent ("The selected branch belongs to another runtime").
+   * As soon as any real message exists the old contract holds and the caller must keep throwing.
+   */
+  discardPristineSessionBranchTx(tx: DbOrTx, sessionId: string): boolean {
+    const [message] = tx
+      .select({ id: messageTable.id })
+      .from(messageTable)
+      .where(and(eq(messageTable.sessionId, sessionId), ne(messageTable.role, 'root')))
+      .limit(1)
+      .all()
+    if (message) return false
+    tx.delete(contexts).where(eq(contexts.sessionId, sessionId)).run()
+    return true
   }
 
   branchTx(tx: DbOrTx, sessionId: string, messageId: string) {
