@@ -26,6 +26,8 @@ async function createRepo() {
       }
     })
   git('init', '--quiet')
+  git('config', 'user.email', 'test@tianshu.local')
+  git('config', 'user.name', 'Tianshu Test')
   await fs.writeFile(path.join(repo, 'README.md'), '# tianshu\n')
   git('add', '.')
   git('commit', '--quiet', '-m', 'initial commit')
@@ -76,5 +78,28 @@ describe('git MCP server', () => {
     tempDirs.push(plain)
 
     await expect(callTool('git_status', { cwd: plain })).rejects.toThrow(/Not a git repository/)
+  })
+
+  it('stages paths and commits them', async () => {
+    const repo = await createRepo()
+    await fs.writeFile(path.join(repo, 'notes.txt'), 'from the test\n')
+
+    const committed = await callTool('git_commit', { cwd: repo, message: 'add notes', paths: ['notes.txt'] })
+    expect(committed).toContain('add notes')
+
+    const log = await callTool('git_log', { cwd: repo, limit: 5 })
+    expect(log).toContain('add notes')
+    const status = await callTool('git_status', { cwd: repo })
+    expect(status).not.toContain('notes.txt')
+  })
+
+  it('creates and switches to a branch', async () => {
+    const repo = await createRepo()
+
+    const created = await callTool('git_branch_create', { cwd: repo, name: 'feature/inline' })
+    expect(created).toContain('feature/inline')
+
+    const status = await callTool('git_status', { cwd: repo })
+    expect(status).toContain('feature/inline')
   })
 })

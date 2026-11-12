@@ -70,6 +70,22 @@ const gitShowSchema = z.object({
 
 const gitBranchesSchema = z.object({ cwd: cwdSchema })
 
+const gitCommitSchema = z.object({
+  cwd: cwdSchema,
+  message: z.string().min(1).describe('Commit message'),
+  paths: z
+    .array(z.string().min(1))
+    .optional()
+    .describe('Paths to stage before committing. Omit to commit already-tracked changes with -a.')
+})
+
+const gitBranchCreateSchema = z.object({
+  cwd: cwdSchema,
+  name: z.string().min(1).describe('New branch name'),
+  from: z.string().min(1).optional().describe('Start point (branch, tag or commit). Defaults to HEAD.'),
+  checkout: z.boolean().optional().describe('Switch to the new branch after creating it (default true)')
+})
+
 const textResult = (text: string): CallToolResult => ({
   content: [{ type: 'text', text: text.trim().length > 0 ? text : '(no output)' }]
 })
@@ -134,6 +150,40 @@ export function createGitServer(): McpServer {
       inputSchema: gitBranchesSchema
     },
     async ({ cwd }) => textResult(await runGit(await resolveRepoDir(cwd), ['branch', '--list', '-vv', '--no-color']))
+  )
+
+  server.registerTool(
+    'git_commit',
+    {
+      description:
+        'Stage the given paths (or all tracked changes with -a) and commit them. This writes to the repository and requires approval.',
+      inputSchema: gitCommitSchema
+    },
+    async ({ cwd, message, paths }) => {
+      const repo = await resolveRepoDir(cwd)
+      if (paths && paths.length > 0) await runGit(repo, ['add', '--', ...paths])
+      const output = await runGit(repo, ['commit', '-m', message, ...(paths && paths.length > 0 ? [] : ['-a'])])
+      const head = await runGit(repo, ['log', '-1', '--oneline'])
+      return textResult(`${output}${head}`.trim())
+    }
+  )
+
+  server.registerTool(
+    'git_branch_create',
+    {
+      description:
+        'Create a new branch, optionally starting from another ref and switching to it. This writes to the repository and requires approval.',
+      inputSchema: gitBranchCreateSchema
+    },
+    async ({ cwd, name, from, checkout }) => {
+      const repo = await resolveRepoDir(cwd)
+      const switchTo = checkout ?? true
+      const args = switchTo
+        ? ['switch', '--create', name, ...(from ? [from] : [])]
+        : ['branch', name, ...(from ? [from] : [])]
+      await runGit(repo, args)
+      return textResult(await runGit(repo, ['branch', '--list', '--no-color', name]))
+    }
   )
 
   return server

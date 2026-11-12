@@ -1,6 +1,7 @@
-import { eq } from 'drizzle-orm'
+import { and, eq, isNull } from 'drizzle-orm'
 import { v4 as uuidv4 } from 'uuid'
 
+import { application } from '@application'
 import { type InsertMcpServerRow, mcpServerTable } from '@data/db/schemas/mcpServer'
 import { PRESET_MCP_SERVERS, type McpServerPreset } from '@shared/data/presets/mcpServers'
 import { BuiltinMcpServerNames } from '@shared/utils/mcp'
@@ -8,28 +9,34 @@ import { BuiltinMcpServerNames } from '@shared/utils/mcp'
 import type { DbType, ISeeder } from '../../types'
 import { hashObject } from '../hashObject'
 
+/** git tools that write to the repository; approval is required before any of them runs. */
+const GIT_WRITE_TOOLS = ['git_commit', 'git_branch_create'] as const
+
 /**
  * Builtin MCP servers this fork ships pre-installed.
  *
  * A fresh profile otherwise starts with an empty MCP list, so the builtin servers that need no
- * configuration would stay invisible until the user found the builtin catalog. All four are
+ * configuration would stay invisible until the user found the builtin catalog. All five are
  * in-process (no npx/uv child process):
  *
  * - `@cherry/fetch` fetches a URL and converts it to text.
  * - `@cherry/sequentialthinking` provides an explicit step-by-step reasoning tool.
  * - `@cherry/filesystem` is seeded WITHOUT args, so the factory falls back to `<userData>/Workspace`
  *   instead of granting access to the user's home or a whole drive.
- * - `@cherry/git` is read-only (status/log/diff/show/branches) and takes its repository per call.
+ * - `@cherry/git` is read-only by default; its two write tools always ask for approval.
+ * - `@cherry/memory` gets an absolute MEMORY_FILE_PATH under the app config directory, so it works
+ *   without the placeholder the preset declares for manual installs.
  *
  * Servers that need credentials (`brave-search`, `dify-knowledge`, `qveris`), a language runtime
- * (`python`), the browser session or a child process are deliberately NOT seeded: they stay
- * available in the builtin catalog for the user to switch on.
+ * (`python`) or the browser session are deliberately NOT seeded: they stay available in the builtin
+ * catalog for the user to switch on.
  */
 const SEEDED_BUILTIN_SERVERS = [
   { name: BuiltinMcpServerNames.fetch, isActive: true },
   { name: BuiltinMcpServerNames.sequentialThinking, isActive: true },
   { name: BuiltinMcpServerNames.filesystem, isActive: true },
-  { name: BuiltinMcpServerNames.git, isActive: true }
+  { name: BuiltinMcpServerNames.git, isActive: true },
+  { name: BuiltinMcpServerNames.memory, isActive: true }
 ] as const
 
 type SeededPreset = { preset: McpServerPreset; isActive: boolean }
@@ -39,19 +46,63 @@ const SEEDED_PRESETS: readonly SeededPreset[] = SEEDED_BUILTIN_SERVERS.flatMap((
   return preset ? [{ preset, isActive }] : []
 })
 
+function resolveSeededEnv(preset: McpServerPreset): Record<string, string> | undefined {
+  if (preset.name !== BuiltinMcpServerNames.memory) return preset.env
+  // The preset ships `MEMORY_FILE_PATH: 'YOUR_MEMORY_FILE_PATH'` for manual installs; a seeded row
+  // must point at the app-owned knowledge graph file instead of a relative placeholder.
+  return { ...preset.env, MEMORY_FILE_PATH: application.getPath('feature.mcp.memory_file') }
+}
+
 /**
- * Insert the fork's default builtin MCP servers when the profile does not have them yet.
+ * Insert the fork's default builtin MCP servers when the profile does not have them yet, and make
+ * sure rows seeded by an earlier build still require approval for the tools that write.
  *
- * Idempotent: an existing row with the same name is left untouched, so a user who removed or
- * reconfigured a server keeps their choice across upgrades.
+ * Idempotent: an existing row keeps its user-edited fields; only a missing approval guard is filled
+ * in, and a server the user removed is not re-created (the name is simply absent).
  */
 export class DefaultBuiltinMcpServerSeeder implements ISeeder {
   readonly name = 'defaultBuiltinMcpServer'
   readonly description = 'Pre-install the builtin MCP servers that need no configuration'
-  readonly version: string = hashObject(SEEDED_BUILTIN_SERVERS)
+  readonly version: string = hashObject({
+    servers: SEEDED_BUILTIN_SERVERS,
+    gitWriteTools: GIT_WRITE_TOOLS,
+    // The memory path is resolved in `run()`: paths are not registered yet when seeders are constructed.
+    memoryFileVersion: 'app-owned-memory-file',
+    // Bumped when the placeholder cleanup for already-installed memory rows must run again.
+    memoryPlaceholderFix: 'v2'
+  })
 
   run(db: DbType): void {
     db.transaction((tx) => {
+      // Rows created before the write tools existed have no approval guard yet; install it once.
+      tx.update(mcpServerTable)
+        .set({ disabledAutoApproveTools: [...GIT_WRITE_TOOLS] })
+        .where(
+          and(
+            eq(mcpServerTable.name, BuiltinMcpServerNames.git),
+            eq(mcpServerTable.installSource, 'builtin'),
+            isNull(mcpServerTable.disabledAutoApproveTools)
+          )
+        )
+        .run()
+
+      // Memory rows installed from the builtin catalog still carry the preset's placeholder path,
+      // which the server would resolve relative to the process CWD. Point them at the app file.
+      const memoryRows = tx
+        .select({ id: mcpServerTable.id, env: mcpServerTable.env, shouldConfig: mcpServerTable.shouldConfig })
+        .from(mcpServerTable)
+        .where(and(eq(mcpServerTable.name, BuiltinMcpServerNames.memory), eq(mcpServerTable.installSource, 'builtin')))
+        .all()
+      const memoryFile = application.getPath('feature.mcp.memory_file')
+      for (const row of memoryRows) {
+        const configured = row.env?.MEMORY_FILE_PATH?.trim()
+        if (configured && configured !== 'YOUR_MEMORY_FILE_PATH') continue
+        tx.update(mcpServerTable)
+          .set({ env: { ...row.env, MEMORY_FILE_PATH: memoryFile }, shouldConfig: false })
+          .where(eq(mcpServerTable.id, row.id))
+          .run()
+      }
+
       for (const { preset, isActive } of SEEDED_PRESETS) {
         const existing = tx
           .select({ id: mcpServerTable.id })
@@ -69,7 +120,7 @@ export class DefaultBuiltinMcpServerSeeder implements ISeeder {
           command: preset.command,
           registryUrl: preset.registryUrl,
           args: preset.args,
-          env: preset.env,
+          env: resolveSeededEnv(preset),
           headers: preset.headers,
           provider: preset.provider,
           providerUrl: preset.providerUrl,
@@ -81,7 +132,8 @@ export class DefaultBuiltinMcpServerSeeder implements ISeeder {
           configSample: preset.configSample,
           disabledTools: preset.disabledTools,
           disabledAutoApproveTools: preset.disabledAutoApproveTools,
-          shouldConfig: preset.shouldConfig,
+          // A seeded memory server already carries a usable path, so it does not need configuration.
+          shouldConfig: preset.name === BuiltinMcpServerNames.memory ? false : preset.shouldConfig,
           sortOrder: 0,
           isActive,
           installSource: 'builtin',

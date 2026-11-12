@@ -28,6 +28,9 @@ const freezePresets = (presets: McpServerPreset[]): readonly Readonly<McpServerP
 
 const filesystemManualApprovalTools = ['write', 'edit', 'delete'] as const
 
+/** git tools that modify the repository; they always require an explicit approval. */
+const gitWriteTools = ['git_commit', 'git_branch_create'] as const
+
 export const PRESET_MCP_SERVERS = freezePresets([
   {
     name: BuiltinMcpServerNames.flomo,
@@ -116,6 +119,7 @@ export const PRESET_MCP_SERVERS = freezePresets([
     isActive: true,
     provider: 'CherryAI',
     installSource: 'builtin',
+    disabledAutoApproveTools: [...gitWriteTools],
     isTrusted: true
   },
   {

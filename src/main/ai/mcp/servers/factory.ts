@@ -56,8 +56,13 @@ export async function createBuiltinMcpEndpoint(
 ): Promise<BuiltinMcpEndpoint> {
   logger.debug(`[MCP] Creating builtin MCP endpoint: ${name}`, { args, envNames: Object.keys(envs) })
   switch (name) {
-    case BuiltinMcpServerNames.memory:
-      return (await import('./memory')).createMemoryEndpoint(envs.MEMORY_FILE_PATH)
+    case BuiltinMcpServerNames.memory: {
+      // The builtin preset ships a placeholder so manual installs are asked for a path; treat it as
+      // "unset" and let the server fall back to the app-owned knowledge-graph file.
+      const configured = envs.MEMORY_FILE_PATH?.trim()
+      const memoryFile = configured && configured !== 'YOUR_MEMORY_FILE_PATH' ? configured : undefined
+      return (await import('./memory')).createMemoryEndpoint(memoryFile)
+    }
     case BuiltinMcpServerNames.sequentialThinking:
       return (await import('./sequentialthinking')).createSequentialThinkingEndpoint()
     case BuiltinMcpServerNames.braveSearch: {
