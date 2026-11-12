@@ -1,14 +1,6 @@
 import { renderHook } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 
-const mocks = vi.hoisted(() => ({
-  openSettingsTab: vi.fn()
-}))
-
-vi.mock('@renderer/services/mainWindowNavigation', () => ({
-  openSettingsTab: mocks.openSettingsTab
-}))
-
 vi.mock('@renderer/hooks/useAvatar', () => ({
   default: () => 'file:///tmp/avatar.png'
 }))
@@ -16,11 +8,10 @@ vi.mock('@renderer/hooks/useAvatar', () => ({
 import { useMessageHeaderCapabilities } from '../useMessageHeaderCapabilities'
 
 describe('useMessageHeaderCapabilities', () => {
-  it('opens personal information from a conversation avatar', () => {
+  it('exposes the avatar only and no identity-editor action', () => {
     const { result } = renderHook(() => useMessageHeaderCapabilities())
 
-    void result.current.openUserProfile?.()
-
-    expect(mocks.openSettingsTab).toHaveBeenCalledWith('/settings/profile')
+    expect(result.current.userProfile).toEqual({ avatar: 'file:///tmp/avatar.png' })
+    expect(result.current).not.toHaveProperty('openUserProfile')
   })
 })

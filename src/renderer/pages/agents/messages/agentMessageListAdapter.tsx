@@ -6,7 +6,6 @@ import { isHiddenPart } from '@renderer/components/chat/messages/blocks/messageP
 import { useMessageAuthorAvatarSources } from '@renderer/components/chat/messages/hooks/useMessageAuthorAvatarSources'
 import { useMessageListAdapterCapabilities } from '@renderer/components/chat/messages/hooks/useMessageListAdapterCapabilities'
 import {
-  pickMessageHeaderActions,
   pickMessageLeafActions,
   pickMessageLeafState
 } from '@renderer/components/chat/messages/messageListProviderBuilder'
@@ -529,8 +528,7 @@ export function useAgentMessageListProviderValue({
       openBrowserUrl,
       openExternalUrl: openExternalUrl ?? leafCapabilities.openExternalUrl,
       navigateToRoute,
-      ...pickMessageHeaderActions(headerCapabilities),
-      respondToolApproval,
+          respondToolApproval,
       resolvePath,
       isDirectory,
       openPath,

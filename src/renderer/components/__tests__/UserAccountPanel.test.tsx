@@ -1,4 +1,3 @@
-import { MockUsePreferenceUtils } from '@test-mocks/renderer/usePreference'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -13,8 +12,6 @@ const mocks = vi.hoisted(() => ({
 vi.mock('@renderer/services/mainWindowNavigation', () => ({
   openSettingsTab: mocks.openSettingsTab
 }))
-
-vi.mock('@renderer/hooks/useAvatar', () => ({ default: () => '🧭' }))
 
 vi.mock('../NotificationCenter', () => ({
   NotificationCenterButton: () => <div data-testid="notification-center" />
@@ -33,19 +30,16 @@ import { UserAccountPanel } from '../UserAccountPanel'
 describe('UserAccountPanel', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    MockUsePreferenceUtils.setPreferenceValue('app.user.name', '阿甲')
   })
 
-  it('shows the local nickname and opens the profile settings entry', async () => {
+  it('opens settings from the settings row and closes the panel', async () => {
     const user = userEvent.setup()
     render(<UserAccountPanel onRequestClose={mocks.onRequestClose} />)
 
-    expect(screen.getByText('阿甲')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: new RegExp(i18n.t('common.settings')) }))
 
-    const buttons = screen.getAllByRole('button')
-    await user.click(buttons[0])
     expect(mocks.onRequestClose).toHaveBeenCalled()
-    expect(mocks.openSettingsTab).toHaveBeenCalledWith('/settings/profile')
+    expect(mocks.openSettingsTab).toHaveBeenCalledWith()
   })
 
   it('renders only local entries plus the passed children', () => {
@@ -61,10 +55,12 @@ describe('UserAccountPanel', () => {
     expect(screen.getByText(i18n.t('common.settings'))).toBeInTheDocument()
   })
 
-  it('renders no Cherry account, subscription or quota entry', () => {
+  it('renders no identity, subscription or quota entry', () => {
     render(<UserAccountPanel />)
 
-    // This fork ships no Cherry-hosted account, subscription or quota surfaces.
+    // This fork ships no identity editor row and no Cherry-hosted account surfaces.
+    expect(screen.queryByText(i18n.t('settings.profile.title'))).not.toBeInTheDocument()
+    expect(screen.queryByText(i18n.t('settings.general.user_name.label'))).not.toBeInTheDocument()
     expect(screen.queryByText(i18n.t('settings.subscription.card_label'))).not.toBeInTheDocument()
     expect(screen.queryByText(i18n.t('settings.subscription.go_to_subscribe'))).not.toBeInTheDocument()
     expect(screen.queryByText(i18n.t('settings.provider.cherry_cloud.login'))).not.toBeInTheDocument()

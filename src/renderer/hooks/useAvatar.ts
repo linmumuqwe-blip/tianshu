@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 
 import { usePreference } from '@data/hooks/usePreference'
-import UserAvatar from '@renderer/assets/images/avatar.svg'
+import AppLogo from '@renderer/assets/images/logo.png'
 import { ipcApi } from '@renderer/ipc'
 import type { FileEntryId } from '@shared/data/types/file'
 import { STORED_FILE_REF_PREFIX } from '@shared/data/types/file'
@@ -49,6 +49,6 @@ export default function useAvatar(): string {
     }
   }, [storedId])
 
-  if (storedId) return resolvedSrc ?? UserAvatar
-  return avatar || UserAvatar
+  if (storedId) return resolvedSrc ?? AppLogo
+  return avatar || AppLogo
 }

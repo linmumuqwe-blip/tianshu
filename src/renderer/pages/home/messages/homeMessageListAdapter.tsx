@@ -10,7 +10,6 @@ import { resolvePartFromParts } from '@renderer/components/chat/messages/blocks/
 import { useMessageAuthorAvatarSources } from '@renderer/components/chat/messages/hooks/useMessageAuthorAvatarSources'
 import { useMessageListAdapterCapabilities } from '@renderer/components/chat/messages/hooks/useMessageListAdapterCapabilities'
 import {
-  pickMessageHeaderActions,
   pickMessageLeafActions,
   pickMessageLeafState
 } from '@renderer/components/chat/messages/messageListProviderBuilder'
@@ -861,8 +860,7 @@ export function useHomeMessageListProviderValue({
       ...errorActions,
       ...pickMessageLeafActions(leafCapabilities),
       navigateToRoute,
-      ...pickMessageHeaderActions(headerCapabilities),
-      removeMessageErrorPart,
+          removeMessageErrorPart,
       openPath,
       openCitationsPanel,
       abortTool,
