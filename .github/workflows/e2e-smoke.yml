@@ -1,0 +1,75 @@
+name: Fork E2E smoke
+
+# The upstream CI never runs tests/e2e/smoke; this workflow keeps the fork-specific smoke specs
+# (install approval, Pi session runtime, branch-flow panning) on a real Windows runner.
+on:
+  pull_request:
+    paths:
+      - "tests/e2e/smoke/**"
+      - "tests/helpers/http/**"
+      - "src/**"
+      - "scripts/e2e/**"
+      - "package.json"
+      - "pnpm-lock.yaml"
+      - "electron.vite.config.*"
+      - "playwright.config.ts"
+      - ".github/workflows/e2e-smoke.yml"
+  push:
+    branches: [master]
+    paths:
+      - "tests/e2e/smoke/**"
+      - "tests/helpers/http/**"
+      - "src/**"
+      - "scripts/e2e/**"
+      - "package.json"
+      - "pnpm-lock.yaml"
+      - "electron.vite.config.*"
+      - "playwright.config.ts"
+      - ".github/workflows/e2e-smoke.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fork-e2e-smoke-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  smoke:
+    name: Fork smoke (Windows)
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-validation
+        id: dependencies
+      - name: "Dependency cache: ${{ steps.dependencies.outputs.cache-state }}"
+        shell: bash
+        run: ":"
+      - name: Build the application bundle
+        shell: bash
+        run: pnpm build
+      - name: Typecheck the Playwright project
+        shell: bash
+        run: pnpm typecheck:e2e
+      - name: Run the fork smoke specs
+        shell: bash
+        env:
+          ELECTRON_RUN_AS_NODE: ""
+        run: |
+          unset ELECTRON_RUN_AS_NODE
+          pnpm exec playwright test \
+            tests/e2e/smoke/forkInstallApproval.test.ts \
+            tests/e2e/smoke/forkRuntimeRebind.test.ts \
+            tests/e2e/smoke/topicBranchFlowLocate.test.ts \
+            --reporter=list
+      - name: Upload failure evidence
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: fork-smoke-artifacts
+          path: |
+            test-results
+            playwright-report
+          if-no-files-found: ignore
