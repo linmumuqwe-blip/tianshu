@@ -29,11 +29,11 @@ describe('WorkspaceRootService', () => {
     userData = await mkdtemp(path.join(os.tmpdir(), 'workspace-root-service-'))
     documents = path.join(userData, 'Documents')
     writable = path.join(userData, 'picked')
-    vi.spyOn(app, 'getPath').mockImplementation(((key: string) => {
+    vi.spyOn(app, 'getPath').mockImplementation((key: string) => {
       if (key === 'userData') return userData
       if (key === 'documents') return documents
       return `/mock/${key}`
-    }) as never)
+    })
     vi.spyOn(application, 'getPath').mockReturnValue(path.join(userData, 'app-default'))
     delete process.env.CS_DEV_PROFILE_ROOT
     openDialog.mockReset()
@@ -58,7 +58,7 @@ describe('WorkspaceRootService', () => {
     expect(openDialog).toHaveBeenCalledTimes(1)
     // The suggestion is the app folder under a candidate drive when the host has
     // one, else under Documents — the exact base is covered in workspaceRoot.test.
-    const options = openDialog.mock.calls[0][0] as Electron.OpenDialogOptions
+    const options = openDialog.mock.calls[0][0]
     expect(options.properties).toEqual(['openDirectory', 'createDirectory'])
     expect(options.defaultPath?.endsWith(`天枢工作目录`)).toBe(true)
   })
@@ -109,7 +109,7 @@ describe('WorkspaceRootService', () => {
 
       expect(await storedRoot()).toBe(next)
       // The dialog opens at the current root, not at the first-launch suggestion.
-      expect((openDialog.mock.calls[0][0] as Electron.OpenDialogOptions).defaultPath).toBe(writable)
+      expect(openDialog.mock.calls[0][0].defaultPath).toBe(writable)
     })
 
     it('writes nothing when the picker is dismissed', async () => {

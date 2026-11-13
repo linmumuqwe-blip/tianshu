@@ -124,7 +124,7 @@
     "no-fallthrough": "error",
     "no-unassigned-vars": "error",
     "no-unused-expressions": "off",
-    "no-unused-vars": ["error", { "caughtErrors": "none" }],
+    "no-unused-vars": ["error", { "caughtErrors": "none", "argsIgnorePattern": "^_", "varsIgnorePattern": "^_" }],
     "no-useless-rename": "error",
     "oxc/bad-array-method-on-arguments": "error",
     "oxc/bad-char-at-comparison": "error",

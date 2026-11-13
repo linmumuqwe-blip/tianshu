@@ -27,7 +27,7 @@ describe('BrandDefaultsSeeder', () => {
   const seedCherryAiModel = () => new CherryAiDefaultModelSeeder().run(dbh.db)
 
   it('rebrands the stock Chinese assistant and unbinds the CherryAI model', async () => {
-    await seedCherryAiModel()
+    seedCherryAiModel()
     await insertAssistant(dbh, 'Cherry 助手', CHERRYAI_DEFAULT_UNIQUE_MODEL_ID)
 
     new BrandDefaultsSeeder().run(dbh.db)
@@ -46,7 +46,7 @@ describe('BrandDefaultsSeeder', () => {
   })
 
   it('leaves a user-renamed assistant name untouched but still detaches the CherryAI model', async () => {
-    await seedCherryAiModel()
+    seedCherryAiModel()
     await insertAssistant(dbh, '我的助手', CHERRYAI_DEFAULT_UNIQUE_MODEL_ID)
 
     new BrandDefaultsSeeder().run(dbh.db)

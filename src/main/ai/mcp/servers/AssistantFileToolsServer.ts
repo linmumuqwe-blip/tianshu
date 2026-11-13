@@ -10,14 +10,12 @@ import {
 import {
   DOWNLOAD_URL_DESCRIPTION,
   DOWNLOAD_URL_TOOL_NAME,
-  type DownloadUrlInput,
   downloadUrlInputSchema,
   downloadUrlToWorkspace
 } from '@main/ai/tools/downloadUrl'
 import {
   LIST_DIRECTORY_DESCRIPTION,
   LIST_DIRECTORY_TOOL_NAME,
-  type ListDirectoryInput,
   listDirectoryInputSchema,
   listWorkspaceDirectory
 } from '@main/ai/tools/listDirectory'
@@ -27,13 +25,7 @@ import {
   moveToTrashInputSchema,
   moveWorkspaceItemToTrash
 } from '@main/ai/tools/moveToTrash'
-import {
-  OPEN_PATH_DESCRIPTION,
-  OPEN_PATH_TOOL_NAME,
-  type OpenPathInput,
-  openLocalPath,
-  openPathInputSchema
-} from '@main/ai/tools/openPath'
+import { OPEN_PATH_DESCRIPTION, OPEN_PATH_TOOL_NAME, openLocalPath, openPathInputSchema } from '@main/ai/tools/openPath'
 import {
   SAVE_ATTACHMENT_DESCRIPTION,
   SAVE_ATTACHMENT_TOOL_NAME,
@@ -122,7 +114,7 @@ export function createAssistantFileToolsServer(context: AssistantFileToolContext
     { description: LIST_DIRECTORY_DESCRIPTION, inputSchema: listDirectoryInputSchema },
     async (input, ctx) =>
       runExplainedTool(LIST_DIRECTORY_TOOL_NAME, ctx.mcpReq.signal, () =>
-        listWorkspaceDirectory(context.workspacePath, input as ListDirectoryInput, ctx.mcpReq.signal)
+        listWorkspaceDirectory(context.workspacePath, input, ctx.mcpReq.signal)
       )
   )
 
@@ -131,7 +123,7 @@ export function createAssistantFileToolsServer(context: AssistantFileToolContext
     { description: DOWNLOAD_URL_DESCRIPTION, inputSchema: downloadUrlInputSchema },
     async (input, ctx) =>
       runExplainedTool(DOWNLOAD_URL_TOOL_NAME, ctx.mcpReq.signal, () =>
-        downloadUrlToWorkspace(context.workspacePath, input as DownloadUrlInput, ctx.mcpReq.signal)
+        downloadUrlToWorkspace(context.workspacePath, input, ctx.mcpReq.signal)
       )
   )
 
@@ -140,8 +132,7 @@ export function createAssistantFileToolsServer(context: AssistantFileToolContext
   server.registerTool(
     OPEN_PATH_TOOL_NAME,
     { description: OPEN_PATH_DESCRIPTION, inputSchema: openPathInputSchema },
-    async (input, ctx) =>
-      runExplainedTool(OPEN_PATH_TOOL_NAME, ctx.mcpReq.signal, () => openLocalPath(input as OpenPathInput))
+    async (input, ctx) => runExplainedTool(OPEN_PATH_TOOL_NAME, ctx.mcpReq.signal, () => openLocalPath(input))
   )
 
   server.registerTool(

@@ -65,6 +65,7 @@ export interface DownloadUrlResult {
 function sanitizeFileName(candidate: string): string {
   const base = path.basename(candidate.split('?')[0].split('#')[0])
   const cleaned = base
+    // oxlint-disable-next-line no-control-regex -- control characters are exactly what a filename must not carry
     .replace(/[\u0000-\u001f<>:"/\\|?*]/g, '-')
     .replace(/[. ]+$/, '')
     .trim()

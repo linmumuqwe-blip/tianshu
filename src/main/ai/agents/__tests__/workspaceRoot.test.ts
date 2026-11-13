@@ -1,5 +1,5 @@
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { statSync } from 'node:fs'
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 
@@ -32,10 +32,10 @@ describe('workspace root override', () => {
   beforeEach(async () => {
     userData = await mkdtemp(path.join(os.tmpdir(), 'workspace-root-'))
     root = path.join(userData, 'tianshu-workspaces')
-    vi.spyOn(app, 'getPath').mockImplementation(((key: string) => {
+    vi.spyOn(app, 'getPath').mockImplementation((key: string) => {
       if (key === 'userData') return userData
       return `/mock/${key}`
-    }) as never)
+    })
     vi.spyOn(application, 'getPath').mockReturnValue('/mock/default-system-workspaces')
   })
 
