@@ -261,6 +261,8 @@ export class CdpBrowserController extends BrowserPageController {
       }
     })
 
+    // The tab bar has no preload bridge: it postMessages out, this listener logs the JSON, and
+    // setupTabBarMessageHandler scrapes that console-message back out. The log is the transport.
     windowInfo.tabBarView.webContents
       .executeJavaScript(`
       (function() {
