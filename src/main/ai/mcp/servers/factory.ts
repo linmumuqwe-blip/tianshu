@@ -93,7 +93,7 @@ export async function createBuiltinMcpEndpoint(
       return application.get('BrowserSessionService').createMcpEndpoint()
     }
     case BuiltinMcpServerNames.git: {
-      const { createGitServer } = await import('./git')
+      const { createGitServer } = await import('./git/gitServer')
       return statelessEndpoint(createGitServer)
     }
     default:

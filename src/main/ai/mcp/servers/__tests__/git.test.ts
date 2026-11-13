@@ -4,8 +4,8 @@ import path from 'node:path'
 
 import { afterEach, describe, expect, it } from 'vitest'
 
+import { createGitServer } from '../git/gitServer'
 import { callBuiltinTool, toolText } from './builtinMcpClient'
-import { createGitServer } from '../git'
 
 const tempDirs: string[] = []
 
