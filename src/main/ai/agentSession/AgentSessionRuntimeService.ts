@@ -17,7 +17,6 @@ import { loggerService } from '@logger'
 import { AgentSessionForkOperations, getEditFailure, resolveForkBoundary } from '@main/ai/agentSession/fork'
 import { ProjectionSubscriptions } from '@main/ai/messages/ProjectionSubscriptions'
 import type { NotifyChannel } from '@main/ai/runtime/agentMcpServers'
-import type { RuntimeForkAnchor } from '@main/ai/runtime/fork'
 import { resolveKnowledgeBaseScope } from '@main/ai/utils/knowledgeScope'
 import { serializeError } from '@main/ai/utils/serializeError'
 import { createAiUsageCaptureContext } from '@main/ai/utils/usageCapture'
@@ -56,7 +55,7 @@ import {
   AGENT_SESSION_SLASH_COMMANDS_CACHE_KEY,
   type AgentSessionSlashCommand
 } from '@shared/ai/agentSessionSlashCommands'
-import { AGENT_SESSION_TURN_ORIGIN_CACHE_KEY, type AutonomousTurnOrigin } from '@shared/ai/agentSessionTurnOrigin'
+import { AGENT_SESSION_TURN_ORIGIN_CACHE_KEY } from '@shared/ai/agentSessionTurnOrigin'
 import type { MessageProjectionUpdate, MessageProjectionView } from '@shared/ai/messageProjection'
 import type { AiToolApprovalRespondResponse } from '@shared/ai/transport'
 import type { AgentEntity, UpdateAgentDto } from '@shared/data/api/schemas/agents'
@@ -81,8 +80,7 @@ import type {
   AgentRuntimeReconcileResult,
   AgentRuntimeToolApprovalRequest,
   AgentRuntimeTraceContext,
-  AgentRuntimeUserInput,
-  AgentSessionUsageCapture
+  AgentRuntimeUserInput
 } from '../runtime/types'
 import type { AiStreamSource, MessageStreamEvent } from '../streamManager'
 import {
@@ -96,11 +94,17 @@ import {
 import { type AbortedApproval, type DispatchDecision, toolApprovalRegistry } from '../toolApproval/ToolApprovalRegistry'
 import type { ApprovalRequestedEvent, InProcessUsageContext } from '../types'
 import {
-  type AgentSessionRuntimeConnectionTarget,
+  type AgentSessionConnectionTarget,
+  type AgentSessionRuntimeEntry,
+  type AgentSessionTurn,
+  type RuntimeStateEvent,
+  isSameConnectionTarget,
+  knowledgeScopeEquals,
+  resolveConnectionTarget
+} from './agentSessionRuntimeModel'
+import {
   type AgentSessionRuntimeLaunchTarget,
-  type AgentSessionRuntimeState,
   type AgentSessionRuntimeStateEffect,
-  type AgentSessionRuntimeStateEvent,
   type AgentSessionTerminalStatus,
   createAgentSessionRuntimeState,
   getAgentSessionRuntimeConnection,
@@ -123,6 +127,7 @@ import {
   willAgentSessionRuntimeContinue
 } from './agentSessionRuntimeState'
 import { AgentSessionUsageAttribution } from './AgentSessionUsageAttribution'
+import { AgentSessionWarmPool } from './AgentSessionWarmPool'
 import { savedChildView } from './ChildThreadProjection'
 import { validateEditedInput } from './editInput'
 import { AgentSessionMessageBackend } from './persistence/AgentSessionMessageBackend'
@@ -142,22 +147,6 @@ const WARM_LEASE_RELEASE_DELAY_MS = 10_000
 const CONTEXT_USAGE_REFRESH_THROTTLE_MS = 3_000
 /** Shown on a card whose requesting runtime went away before the user could answer it. */
 const ABANDONED_APPROVAL_ERROR = 'The runtime connection closed before this request was answered'
-
-function knowledgeScopeEquals(left: readonly string[], right: readonly string[]): boolean {
-  if (left.length !== right.length) return false
-  const rightIds = new Set(right)
-  return left.every((id) => rightIds.has(id))
-}
-
-function notifyChannelsEqual(
-  left: readonly NotifyChannel[] | undefined,
-  right: readonly NotifyChannel[] | undefined
-): boolean {
-  if (left === undefined || right === undefined) return left === right
-  if (left.length !== right.length) return false
-  const rightChannels = new Map(right.map((channel) => [channel.id, channel.type]))
-  return left.every((channel) => rightChannels.get(channel.id) === channel.type)
-}
 
 export type AgentSessionRuntimeStatus = 'active' | 'idle'
 export type AgentSessionRuntimeTerminalStatus = AgentSessionTerminalStatus
@@ -217,102 +206,6 @@ export interface AgentSessionRuntimeSnapshot {
 export interface AgentSessionInteractionState {
   currentTurn: 'none' | 'interactive' | 'headless'
   userResponse: 'unavailable' | 'stream' | 'message'
-}
-
-type AgentSessionTurn = {
-  taskIds: readonly string[]
-  forkAnchor?: RuntimeForkAnchor
-  turnId: string
-  /** True when the user message arrived as a steer — admission wraps it in a system-reminder. */
-  systemReminder?: boolean
-  assistantMessageId: string
-  userMessage: AgentSessionMessageEntity
-  modelId: UniqueModelId
-  /** Immutable author snapshot captured when this exact turn was submitted. */
-  messageSnapshot?: MessageSnapshot
-  /** Whether this initial turn owns the session's one automatic AI naming attempt. */
-  shouldAutoName?: boolean
-  reasoningEffort: ReasoningEffortOption
-  serviceTier: ServiceTierSelection
-  knowledgeBaseIds: readonly string[]
-  fastMode: boolean
-  abortController: AbortController
-  controller?: Pick<ReadableStreamDefaultController<UIMessageChunk>, 'enqueue' | 'error' | 'close'> & {
-    message: (parts: CherryUIMessage['parts']) => void
-  }
-  activeToolIds: Set<string>
-  projection?: RootMessageProjection
-  parentId?: string
-  origin?: AutonomousTurnOrigin
-  headless?: boolean
-  trustedNotifyChannels?: readonly NotifyChannel[]
-}
-
-type PendingAgentSessionTurn = {
-  message: AgentSessionMessageEntity
-  reasoningEffort: ReasoningEffortOption
-  serviceTier: ServiceTierSelection
-  knowledgeBaseIds: readonly string[]
-  fastMode: boolean
-  /** The message arrived mid-turn (steer) — the drained turn wraps it in a system-reminder. */
-  steer?: boolean
-  /** The follow-up must open a responder-less/headless turn. */
-  headless?: boolean
-  /** Undefined resolves the linked source channel; [] intentionally grants no notification recipients. */
-  trustedNotifyChannels?: readonly NotifyChannel[]
-  /** Submit-time author snapshot so a mid-session agent/model change can't restamp the reply. */
-  messageSnapshot?: MessageSnapshot
-}
-
-type AgentSessionConnectionTarget = AgentSessionRuntimeConnectionTarget & {
-  modelId: UniqueModelId
-  reasoningEffort: ReasoningEffortOption
-  serviceTier: ServiceTierSelection
-  fastMode: boolean
-}
-
-type RuntimeState = AgentSessionRuntimeState<AgentSessionTurn, PendingAgentSessionTurn>
-type RuntimeStateEvent = AgentSessionRuntimeStateEvent<AgentSessionTurn, PendingAgentSessionTurn>
-
-type AgentSessionRuntimeEntry = {
-  closing?: true
-  interactionWindowId?: string
-  sessionId: string
-  topicId: string
-  /** Container-level OTel trace id (one trace tree per session); the warm connection's traceparent. */
-  sessionTraceId?: string
-  agentId: string
-  agentType: string
-  modelId: UniqueModelId
-  /** Author snapshot (agent + nested model) for assistant rows the runtime opens this session. */
-  messageSnapshot?: MessageSnapshot
-  runtimeState: RuntimeState
-  /** Capture owner/receipt of the installed connection; retained through terminal persistence. */
-  usageCapture?: AgentSessionUsageCapture
-  connectionLoop?: Promise<void>
-  connectionGeneration?: string
-  /** Pending product handoffs outlive the connection that attempted native admission. */
-  pendingInputs?: Map<
-    string,
-    {
-      input: AgentRuntimeUserInput
-      generation?: string
-      contextId?: string
-    }
-  >
-  lastResumeToken?: string
-  branchHead?: string
-  usageAttribution?: AgentSessionUsageAttribution
-  rootProjections?: Map<string, RootMessageProjection>
-  idleTimer?: ReturnType<typeof setTimeout>
-  /** Throttle stamp for {@link AgentSessionRuntimeService.refreshContextUsageOnDemand}. */
-  lastContextUsageRefreshAt?: number
-  /** Single-flight marker for context-usage reads on the current connection. */
-  contextUsageRefresh?: { connection: AgentRuntimeConnection; pending: boolean }
-  /** Synchronous terminal commits; later native changes update these rows directly. */
-  persistedMessageIds?: Set<string>
-  contextUsageEpoch?: number
-  contextUsageModel?: UniqueModelId
 }
 
 class AgentSessionRuntimeTerminalListener implements StreamListener {
@@ -504,16 +397,15 @@ export class AgentSessionRuntimeService extends BaseService {
   >()
   /** Shutdown wins over pause-release compensation (same posture as JobManager). */
   private isShuttingDown = false
-  /** Warm-lease holders by session: the window WebContents currently displaying it. The runtime
-   *  connection is shared per-session across windows, so its view-close teardown may only start
-   *  once this set is empty — a renderer-local count can neither see other windows nor survive
-   *  their crash. */
-  private readonly warmLeaseHolders = new Map<string, Set<Electron.WebContents>>()
-  /** One destroyed-listener per holder window, so a window that dies without releasing (crash,
-   *  forced close — renderer cleanup never runs) is reaped from every session it held. */
-  private readonly warmLeaseSenders = new Map<Electron.WebContents, { sessionIds: Set<string>; dispose: () => void }>()
-  /** Armed grace timers for sessions whose last holder released (see WARM_LEASE_RELEASE_DELAY_MS). */
-  private readonly pendingWarmTeardowns = new Map<string, NodeJS.Timeout>()
+  /** Warm-lease bookkeeping. The runtime connection is shared per-session across windows, so its
+   *  view-close teardown may only start once no window holds it — a renderer-local count can neither
+   *  see other windows nor survive their crash. */
+  private readonly warmPool = new AgentSessionWarmPool({
+    primeConnection: (sessionId) => this.primeConnection(sessionId),
+    releaseIdleConnection: (sessionId) => this.releaseIdleConnection(sessionId),
+    closeWarmQuery: (sessionId) => application.get('ClaudeCodeWarmQueryManager').closeAgentSessionWarm(sessionId),
+    releaseDelayMs: WARM_LEASE_RELEASE_DELAY_MS
+  })
 
   protected async onInit(): Promise<void> {
     // Populate the AI runtime driver registry at a controlled lifecycle point (WhenReady, before
@@ -976,7 +868,7 @@ export class AgentSessionRuntimeService extends BaseService {
 
     let verdict: AgentRuntimeReconcileResult
     try {
-      verdict = await connection.reconcile(this.connectionTarget(entry, agent))
+      verdict = await connection.reconcile(resolveConnectionTarget(entry, agent))
     } catch (error) {
       logger.error('Connection reconcile threw; failing closed', { sessionId: entry.sessionId, error })
       this.closeFailedPolicyUpdateConnection(entry, connection)
@@ -1304,25 +1196,7 @@ export class AgentSessionRuntimeService extends BaseService {
    * connection if nothing else holds it.
    */
   acquireWarmLease(sessionId: string, sender: Electron.WebContents | undefined): void {
-    const pendingTeardown = this.pendingWarmTeardowns.get(sessionId)
-    if (pendingTeardown) {
-      clearTimeout(pendingTeardown)
-      this.pendingWarmTeardowns.delete(sessionId)
-    }
-    if (sender && !sender.isDestroyed()) {
-      let holders = this.warmLeaseHolders.get(sessionId)
-      if (!holders) {
-        holders = new Set()
-        this.warmLeaseHolders.set(sessionId, holders)
-      }
-      holders.add(sender)
-      this.trackWarmLeaseSender(sessionId, sender)
-    }
-    // A canceled pending teardown means the backend is still warm and its catalog cache intact —
-    // skip the redundant re-prime.
-    if (!pendingTeardown) {
-      void this.primeConnection(sessionId)
-    }
+    this.warmPool.acquire(sessionId, sender)
   }
 
   /**
@@ -1331,76 +1205,13 @@ export class AgentSessionRuntimeService extends BaseService {
    * {@link WARM_LEASE_RELEASE_DELAY_MS} with no re-acquire.
    */
   releaseWarmLease(sessionId: string, sender: Electron.WebContents | undefined): void {
-    if (sender) {
-      const record = this.warmLeaseSenders.get(sender)
-      if (record) {
-        record.sessionIds.delete(sessionId)
-        if (record.sessionIds.size === 0) {
-          this.warmLeaseSenders.delete(sender)
-          record.dispose()
-        }
-      }
-      this.dropWarmLeaseHolder(sessionId, sender)
-      return
-    }
-    // Unmanaged sender: it was never tracked as a holder, so only tear down when no managed
-    // window holds the session either.
-    if (!this.warmLeaseHolders.has(sessionId)) this.scheduleWarmTeardown(sessionId)
-  }
-
-  private trackWarmLeaseSender(sessionId: string, sender: Electron.WebContents): void {
-    let record = this.warmLeaseSenders.get(sender)
-    if (!record) {
-      const onDestroyed = () => this.releaseWarmLeasesForSender(sender)
-      sender.once('destroyed', onDestroyed)
-      record = { sessionIds: new Set(), dispose: () => sender.removeListener('destroyed', onDestroyed) }
-      this.warmLeaseSenders.set(sender, record)
-    }
-    record.sessionIds.add(sessionId)
-  }
-
-  private releaseWarmLeasesForSender(sender: Electron.WebContents): void {
-    const record = this.warmLeaseSenders.get(sender)
-    if (!record) return
-    this.warmLeaseSenders.delete(sender)
-    record.dispose()
-    for (const sessionId of record.sessionIds) {
-      this.dropWarmLeaseHolder(sessionId, sender)
-    }
-  }
-
-  private dropWarmLeaseHolder(sessionId: string, sender: Electron.WebContents): void {
-    const holders = this.warmLeaseHolders.get(sessionId)
-    // Unknown holder (double release, or release without acquire): leave teardown to the idle TTL
-    // rather than guessing another window's state.
-    if (!holders?.delete(sender)) return
-    if (holders.size > 0) return
-    this.warmLeaseHolders.delete(sessionId)
-    this.scheduleWarmTeardown(sessionId)
-  }
-
-  private scheduleWarmTeardown(sessionId: string): void {
-    const existing = this.pendingWarmTeardowns.get(sessionId)
-    if (existing) clearTimeout(existing)
-    const timer = setTimeout(() => {
-      this.pendingWarmTeardowns.delete(sessionId)
-      // Prewarm opens a real runtime connection, so releasing the warm-query park alone would
-      // leak the primed subprocess until the idle TTL.
-      application.get('ClaudeCodeWarmQueryManager').closeAgentSessionWarm(sessionId)
-      this.releaseIdleConnection(sessionId)
-    }, WARM_LEASE_RELEASE_DELAY_MS)
-    timer.unref()
-    this.pendingWarmTeardowns.set(sessionId, timer)
+    this.warmPool.release(sessionId, sender)
   }
 
   private disposeWarmLeases(): void {
     for (const record of this.pendingEditInputs.values()) record.dispose()
     this.pendingEditInputs.clear()
-    for (const timer of this.pendingWarmTeardowns.values()) clearTimeout(timer)
-    this.pendingWarmTeardowns.clear()
-    for (const record of this.warmLeaseSenders.values()) record.dispose()
-    this.warmLeaseSenders.clear()
-    this.warmLeaseHolders.clear()
+    this.warmPool.dispose()
   }
 
   /**
@@ -1427,7 +1238,7 @@ export class AgentSessionRuntimeService extends BaseService {
   getTurnTrustedNotifyChannels(sessionId: string): readonly NotifyChannel[] | undefined {
     const entry = this.entries.get(sessionId)
     if (!entry || entry.runtimeState.execution.kind === 'idle') return undefined
-    return this.connectionTarget(entry).trustedNotifyChannels
+    return resolveConnectionTarget(entry).trustedNotifyChannels
   }
 
   /** Whether any agent session can still mutate its DB row or external runtime files. */
@@ -1872,79 +1683,6 @@ export class AgentSessionRuntimeService extends BaseService {
     return this.entries.get(entry.sessionId) === entry
   }
 
-  /**
-   * Model the session's connection should serve right now. A live turn runs on the model captured
-   * when it was created — its assistant row, persistence and trace are already stamped with it, so
-   * a model edit landing between turn creation and its stream opening must NOT retarget the
-   * connection (the turn would execute on a different model than it records). A steer roll counts as
-   * live too: at a `steer-boundary` A1a is already terminal while the steer-transition stays active and the
-   * same SDK query keeps streaming the post-steer response on A1a's captured model — retargeting in
-   * that gap (e.g. a re-prime re-entering `ensureConnection`) would close the connection and drop the
-   * continuation. Mirrors the live-turn test in `applyAgentModelUpdate`. Without a live turn or roll
-   * the connection follows the agent's latest model and its configured reasoning effort — the same
-   * fallback a fresh turn takes (`AgentChatContextProvider`), so an idle reconcile finds no drift.
-   *
-   * The turn's Fast and knowledge selections are frozen for exactly the same reason and on the same schedule.
-   * Note the idle branch's `knowledgeBaseIds: []` means "no per-turn composer selection", NOT "no
-   * knowledge": it is fed through `resolveKnowledgeBaseScope` against the agent's binding below, so a
-   * statically bound agent still serves its full binding while idle. Idle deliberately converges on
-   * the agent's own configuration, so any turn that carried a composer selection (an unbound agent's
-   * whole scope, or a bound agent's narrowing) costs one rebuild once it goes idle. That is
-   * intentional: the next turn's *selection* is unknowable, and prewarm builds binding-only scope
-   * too, so pinning the last turn's selection would only move the rebuild onto the next turn that
-   * does not repeat it. A configured reasoning effort is not a selection — it is what the next turn
-   * uses absent an override — so reading it here is what keeps idle free of permanent drift.
-   */
-  private connectionTarget(
-    entry: AgentSessionRuntimeEntry,
-    // `agentService.getAgent` is four queries (the row, its MCPs, its knowledge bases, the model
-    // name) and is not cached, so a caller that already holds the agent hands it over rather than
-    // paying for it again. The push reconcile is the one that matters: it walks every session of
-    // one agent and already has the updated entity.
-    agent: AgentEntity | null = agentService.getAgent(entry.agentId)
-  ): AgentSessionConnectionTarget {
-    const turn = this.currentTurn(entry)
-    const live =
-      turn &&
-      (this.isTurnLive(entry, turn) ||
-        isAgentSessionRuntimeTransitioning(entry.runtimeState) ||
-        hasAgentSessionRuntimeBackgroundWork(entry.runtimeState))
-    return live
-      ? {
-          modelId: turn.modelId,
-          reasoningEffort: turn.reasoningEffort,
-          serviceTier: turn.serviceTier,
-          knowledgeBaseIds: turn.knowledgeBaseIds,
-          fastMode: turn.fastMode,
-          trustedNotifyChannels: turn.trustedNotifyChannels
-        }
-      : {
-          modelId: entry.modelId,
-          reasoningEffort: agent?.configuration?.reasoning_effort ?? 'default',
-          serviceTier: 'standard',
-          knowledgeBaseIds: [],
-          fastMode: false,
-          trustedNotifyChannels: undefined
-        }
-  }
-
-  private connectionTargetEquals(entry: AgentSessionRuntimeEntry, target: AgentSessionConnectionTarget): boolean {
-    const agent = agentService.getAgent(entry.agentId)
-    const current = this.connectionTarget(entry, agent)
-    const configuredKnowledgeBaseIds = agent?.knowledgeBaseIds
-    return (
-      current.modelId === target.modelId &&
-      current.reasoningEffort === target.reasoningEffort &&
-      current.serviceTier === target.serviceTier &&
-      current.fastMode === target.fastMode &&
-      knowledgeScopeEquals(
-        resolveKnowledgeBaseScope(configuredKnowledgeBaseIds, current.knowledgeBaseIds),
-        resolveKnowledgeBaseScope(configuredKnowledgeBaseIds, target.knowledgeBaseIds)
-      ) &&
-      notifyChannelsEqual(current.trustedNotifyChannels, target.trustedNotifyChannels)
-    )
-  }
-
   private async ensureConnection(entry: AgentSessionRuntimeEntry): Promise<boolean> {
     entry.branchHead ??= agentSessionMessageService.captureHead(entry.sessionId)
     while (this.isCurrentEntry(entry)) {
@@ -1965,7 +1703,7 @@ export class AgentSessionRuntimeService extends BaseService {
         continue
       }
 
-      const target = this.connectionTarget(entry)
+      const target = resolveConnectionTarget(entry)
       const connection = this.currentConnection(entry)
       if (connection) {
         // A connection carrying a live SDK stream is NEVER reconciled here: closing it would drop
@@ -2110,7 +1848,7 @@ export class AgentSessionRuntimeService extends BaseService {
     })
     const attempt = this.connectionAttempts.get(entry.sessionId)
     const interrupt = attempt?.id === attemptId && attempt.interrupt
-    if (!this.isCurrentEntry(entry) || entry.closing || !this.connectionTargetEquals(entry, target)) {
+    if (!this.isCurrentEntry(entry) || entry.closing || !isSameConnectionTarget(entry, target)) {
       await this.closeRuntimeConnection(connection, entry.sessionId, false, interrupt)
       return false
     }
@@ -2397,7 +2135,7 @@ export class AgentSessionRuntimeService extends BaseService {
             : undefined
         const modelId = saved?.modelId ? UniqueModelIdSchema.parse(saved.modelId) : (source?.modelId ?? entry.modelId)
         const turn = createSessionTurn({
-          ...this.connectionTarget(entry),
+          ...resolveConnectionTarget(entry),
           modelId: background ? modelId : entry.modelId,
           taskIds: [],
           userMessage: createSyntheticUserMessage(entry.sessionId),
@@ -2821,7 +2559,7 @@ export class AgentSessionRuntimeService extends BaseService {
             role: 'assistant',
             status: 'success',
             data: { parts: [part] },
-            modelId: this.connectionTarget(entry).modelId,
+            modelId: resolveConnectionTarget(entry).modelId,
             messageSnapshot: entry.messageSnapshot
           }
         },

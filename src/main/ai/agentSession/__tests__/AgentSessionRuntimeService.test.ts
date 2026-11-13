@@ -19,6 +19,7 @@ import { BaseService } from '@main/core/lifecycle/BaseService'
 import { AGENT_SESSION_API_RETRY_CACHE_KEY } from '@shared/ai/agentSessionApiRetry'
 
 import type { AgentRuntimeConnectInput, AgentRuntimeUserInput } from '../../runtime/types'
+import { isSameConnectionTarget, resolveConnectionTarget } from '../agentSessionRuntimeModel'
 import type * as ForkResourcesModule from '../fork/resources'
 
 vi.mock('../recoverSessionDeliveries', () => ({ recoverSessionDeliveries: vi.fn(() => new Set()) }))
@@ -1354,7 +1355,7 @@ describe('AgentSessionRuntimeService', () => {
       const entry = getEntry(service)
       expect(entry.currentTurn.userMessage.id).toBe('user-ordinary')
       expect(service.getTurnTrustedNotifyChannels('session-1')).toBeUndefined()
-      expect((service as any).connectionTarget(entry).trustedNotifyChannels).toBeUndefined()
+      expect(resolveConnectionTarget(entry).trustedNotifyChannels).toBeUndefined()
     })
 
     it('stamps a queued follow-up with its enqueue-time snapshot, not the prior turn snapshot', async () => {
@@ -1994,7 +1995,7 @@ describe('AgentSessionRuntimeService', () => {
         execution: { kind: 'idle' }
       }
     }
-    expect((service as any).connectionTarget(idleEntry)).toEqual({
+    expect(resolveConnectionTarget(idleEntry)).toEqual({
       modelId: switchedModelId,
       reasoningEffort: 'default',
       serviceTier: 'standard',
@@ -2270,10 +2271,10 @@ describe('AgentSessionRuntimeService', () => {
     const service: any = new AgentSessionRuntimeService()
     seedIdleSiblings(service, 'high')
     const entry = service.entries.get('session-1')
-    const target = service.connectionTarget(entry)
+    const target = resolveConnectionTarget(entry)
     mocks.getAgent.mockClear()
 
-    expect(service.connectionTargetEquals(entry, target)).toBe(true)
+    expect(isSameConnectionTarget(entry, target)).toBe(true)
 
     // The target it builds to compare against and the knowledge scope it resolves come from the
     // same read.
