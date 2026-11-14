@@ -5958,7 +5958,7 @@
   "settings.skills.editor.unsupported.mixed-line-endings": "Tệp có kiểu xuống dòng hỗn hợp chỉ có thể xem trước",
   "settings.skills.editor.unsupported.size": "Tệp lớn hơn 2 MiB chỉ có thể xem trước",
   "settings.skills.enableToTry.confirm": "Bật và dùng thử",
-  "settings.skills.enableToTry.description": "Phải bật {{name}} trên toàn hệ thống trước khi 天枢助手 có thể sử dụng kỹ năng này.",
+  "settings.skills.enableToTry.description": "Phải bật {{name}} trên toàn hệ thống trước khi Tianshu Assistant có thể sử dụng kỹ năng này.",
   "settings.skills.enableToTry.title": "Bật kỹ năng này?",
   "settings.skills.enabledOnly": "Chỉ kỹ năng đã bật",
   "settings.skills.externalAgents": "Cho phép tác nhân bên ngoài sử dụng",

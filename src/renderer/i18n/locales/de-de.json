@@ -5958,7 +5958,7 @@
   "settings.skills.editor.unsupported.mixed-line-endings": "Dateien mit gemischten Zeilenenden können nur angezeigt werden",
   "settings.skills.editor.unsupported.size": "Dateien größer als 2 MiB können nur angezeigt werden",
   "settings.skills.enableToTry.confirm": "Aktivieren und ausprobieren",
-  "settings.skills.enableToTry.description": "{{name}} muss global aktiviert sein, bevor 天枢助手 den Skill verwenden kann.",
+  "settings.skills.enableToTry.description": "{{name}} muss global aktiviert sein, bevor Tianshu Assistant den Skill verwenden kann.",
   "settings.skills.enableToTry.title": "Diesen Skill aktivieren?",
   "settings.skills.enabledOnly": "Nur aktivierte Fähigkeiten",
   "settings.skills.externalAgents": "Für externe Agents verfügbar",

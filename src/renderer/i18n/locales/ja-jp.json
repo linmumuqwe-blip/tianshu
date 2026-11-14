@@ -5958,7 +5958,7 @@
   "settings.skills.editor.unsupported.mixed-line-endings": "改行コードが混在するファイルはプレビューのみ可能です",
   "settings.skills.editor.unsupported.size": "2 MiB を超えるファイルはプレビューのみ可能です",
   "settings.skills.enableToTry.confirm": "有効にして試す",
-  "settings.skills.enableToTry.description": "天枢助手 が使用するには、{{name}} をグローバルに有効にする必要があります。",
+  "settings.skills.enableToTry.description": "Tianshu Assistant が使用するには、{{name}} をグローバルに有効にする必要があります。",
   "settings.skills.enableToTry.title": "このスキルを有効にしますか？",
   "settings.skills.enabledOnly": "有効なスキルのみ",
   "settings.skills.externalAgents": "外部エージェントで使用",

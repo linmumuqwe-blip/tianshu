@@ -5958,7 +5958,7 @@
   "settings.skills.editor.unsupported.mixed-line-endings": "Τα αρχεία με μικτές καταλήξεις γραμμών είναι διαθέσιμα μόνο για προεπισκόπηση",
   "settings.skills.editor.unsupported.size": "Τα αρχεία άνω των 2 MiB είναι διαθέσιμα μόνο για προεπισκόπηση",
   "settings.skills.enableToTry.confirm": "Ενεργοποίηση και δοκιμή",
-  "settings.skills.enableToTry.description": "Η δεξιότητα {{name}} πρέπει να ενεργοποιηθεί καθολικά πριν τη χρησιμοποιήσει το 天枢助手.",
+  "settings.skills.enableToTry.description": "Η δεξιότητα {{name}} πρέπει να ενεργοποιηθεί καθολικά πριν τη χρησιμοποιήσει το Tianshu Assistant.",
   "settings.skills.enableToTry.title": "Ενεργοποίηση αυτής της δεξιότητας;",
   "settings.skills.enabledOnly": "Μόνο ενεργοποιημένες δεξιότητες",
   "settings.skills.externalAgents": "Διαθέσιμο σε εξωτερικούς agents",

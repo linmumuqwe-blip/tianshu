@@ -6030,7 +6030,7 @@
   "settings.skills.editor.unsupported.mixed-line-endings": "Pliki z mieszanymi zakończeniami linii są tylko do podglądu",
   "settings.skills.editor.unsupported.size": "Pliki większe niż 2 MiB są tylko do podglądu",
   "settings.skills.enableToTry.confirm": "Włącz i wypróbuj",
-  "settings.skills.enableToTry.description": "{{name}} musi być włączona globalnie, zanim Cherry Assistant będzie mógł jej użyć.",
+  "settings.skills.enableToTry.description": "{{name}} musi być włączona globalnie, zanim Tianshu Assistant będzie mógł jej użyć.",
   "settings.skills.enableToTry.title": "Włączyć tę umiejętność?",
   "settings.skills.enabledOnly": "Tylko włączone umiejętności",
   "settings.skills.externalAgents": "Dostępne dla zewnętrznych agentów",

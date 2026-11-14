@@ -272,8 +272,9 @@ releaseInfo:
     - [Brand] Cleaned Cherry leftovers reintroduced by 2.2.2 code: the OAuth consent title, tray tooltip, protocol handler name, sub-window titles, API gateway docs and several error messages now say Tianshu.
     - [MCP] Installing a server that matches a bundled preset now reuses the preset row instead of creating a duplicate.
     - [MCP] While an interactive OAuth connect is pending, the MCP card version probe is capped at 60 seconds so the toggle cannot stay disabled.
+    - [Branding] The built-in assistant is now Tianshu Assistant (avatar 🧭) instead of Cherry Assistant; bundled templates, prompts, approval reasons, and bundled Skill docs follow suit, and existing installations get an idempotent rename that keeps user-chosen names.
 
-    - [Version] Versions follow upstream major.minor with a fork patch: v2.2.2-tianshu.8.
+    - [Version] Versions follow upstream major.minor with a fork patch: v2.2.2-tianshu.10.
 
     <!--LANG:zh-CN-->
     天枢 2.2.2 - 智能体审批、服务商修复与波兰语支持
@@ -319,7 +320,8 @@ releaseInfo:
     - [品牌] 清理 2.2.2 新增代码带回的 Cherry 残留：OAuth 授权页标题、托盘提示、协议注册名、独立窗标题、API 网关文档与若干错误提示均改为天枢。
     - [MCP] 智能体安装与内置预设同名的服务器时改为复用内置行，不再产生重复记录。
     - [MCP] 交互式授权连接期间，MCP 卡片的版本探测增加 60 秒上限，开关不再长时间不可点。
+    - [品牌] 内置助手「Cherry 小助手」（🍒）改名「天枢助手」，头像换 🧭；包内模板、提示词、审批理由与内置技能文档同步改写，并对老库做一次幂等迁移（用户自定义名字保留）。
 
-    - [版本] 跟随上游 major.minor、本体递增 patch：v2.2.2-tianshu.8。
+    - [版本] 跟随上游 major.minor、本体递增 patch：v2.2.2-tianshu.10。
 
     <!--LANG:END-->

@@ -5958,7 +5958,7 @@
   "settings.skills.editor.unsupported.mixed-line-endings": "Os ficheiros com finais de linha mistos só podem ser pré-visualizados",
   "settings.skills.editor.unsupported.size": "Os ficheiros com mais de 2 MiB só podem ser pré-visualizados",
   "settings.skills.enableToTry.confirm": "Ativar e experimentar",
-  "settings.skills.enableToTry.description": "A competência {{name}} tem de estar ativada globalmente para que o 天枢助手 a possa usar.",
+  "settings.skills.enableToTry.description": "A competência {{name}} tem de estar ativada globalmente para que o Tianshu Assistant a possa usar.",
   "settings.skills.enableToTry.title": "Ativar esta competência?",
   "settings.skills.enabledOnly": "Apenas competências ativadas",
   "settings.skills.externalAgents": "Disponível para agentes externos",

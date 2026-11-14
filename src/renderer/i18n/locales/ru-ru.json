@@ -5958,7 +5958,7 @@
   "settings.skills.editor.unsupported.mixed-line-endings": "Файлы со смешанными окончаниями строк доступны только для просмотра",
   "settings.skills.editor.unsupported.size": "Файлы размером более 2 МиБ доступны только для просмотра",
   "settings.skills.enableToTry.confirm": "Включить и попробовать",
-  "settings.skills.enableToTry.description": "Навык {{name}} должен быть включён глобально, прежде чем 天枢助手 сможет его использовать.",
+  "settings.skills.enableToTry.description": "Навык {{name}} должен быть включён глобально, прежде чем Tianshu Assistant сможет его использовать.",
   "settings.skills.enableToTry.title": "Включить этот навык?",
   "settings.skills.enabledOnly": "Только включённые навыки",
   "settings.skills.externalAgents": "Доступен внешним агентам",

@@ -5958,7 +5958,7 @@
   "settings.skills.editor.unsupported.mixed-line-endings": "Karışık satır sonlarına sahip dosyalar yalnızca önizlenebilir",
   "settings.skills.editor.unsupported.size": "2 MiB'den büyük dosyalar yalnızca önizlenebilir",
   "settings.skills.enableToTry.confirm": "Etkinleştir ve dene",
-  "settings.skills.enableToTry.description": "{{name}}, 天枢助手 tarafından kullanılmadan önce genel olarak etkinleştirilmelidir.",
+  "settings.skills.enableToTry.description": "{{name}}, Tianshu Assistant tarafından kullanılmadan önce genel olarak etkinleştirilmelidir.",
   "settings.skills.enableToTry.title": "Bu beceri etkinleştirilsin mi?",
   "settings.skills.enabledOnly": "Yalnızca Etkin Beceriler",
   "settings.skills.externalAgents": "Harici ajanların kullanımına açık",
