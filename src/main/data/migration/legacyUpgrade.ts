@@ -80,8 +80,9 @@ function statIfPresent(file: string) {
 /** Read-only: classification must never initialize or migrate the user's database. */
 export function inspectLegacyProfile(userData: string): 'fresh' | 'ready' | 'legacy' {
   const paths = getLegacyProfilePaths(userData)
-  if (statIfPresent(paths.database)?.size) {
-    const db = new Database(paths.database, { readonly: true, fileMustExist: true })
+  for (const database of paths.databases) {
+    if (!statIfPresent(database)?.size) continue
+    const db = new Database(database, { readonly: true, fileMustExist: true })
     try {
       const value = db.prepare('SELECT value FROM app_state WHERE key = ?').pluck().get(MIGRATION_V2_STATUS)
       if (value !== undefined) {

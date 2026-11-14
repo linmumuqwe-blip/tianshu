@@ -51,10 +51,10 @@ describe('legacy profile detection', () => {
     fs.rmSync(root, { recursive: true, force: true })
   })
 
-  async function copyDatabase(value?: unknown) {
+  async function copyDatabase(value?: unknown, fileName = 'cherrystudio.sqlite') {
     if (value !== undefined) dbh.db.insert(appStateTable).values({ key: MIGRATION_V2_STATUS, value }).run()
     fs.mkdirSync(path.join(profile, 'Data'))
-    await dbh.sqlite.backup(path.join(profile, 'Data/cherrystudio.sqlite'))
+    await dbh.sqlite.backup(path.join(profile, 'Data', fileName))
   }
 
   it.each([true, undefined])('restores an interrupted tray-on-close preference (%s)', (trayOnClose) => {
@@ -138,6 +138,12 @@ describe('legacy profile detection', () => {
     expect(findLegacyUpgradeProfile()).toEqual({ kind: 'legacy', path: profile })
     expect(fs.readFileSync(file)).toEqual(before)
     expect(isMigratedFromV1()).toBe(false)
+  })
+
+  it('recognises the fork database file name as migrated data', async () => {
+    await copyDatabase({ status: 'completed', migratedFromV1: false, completedAt: 1234 }, 'tianshu.sqlite')
+    expect(inspectLegacyProfile(profile)).toBe('ready')
+    expect(findLegacyUpgradeProfile()).toBeUndefined()
   })
 
   it('does not mistake an empty SQLite file for migrated data', () => {
