@@ -7,6 +7,7 @@ import { BuiltinMcpServerSeeder } from './seeders/builtinMcpServerSeeder'
 import { CherryAssistantInstructionsUpgradeSeeder } from './seeders/CherryAssistantInstructionsUpgradeSeeder'
 import { DefaultAssistantSeeder } from './seeders/defaultAssistantSeeder'
 import { DefaultBuiltinMcpServerSeeder } from './seeders/defaultBuiltinMcpServerSeeder'
+import { ExternalSkillExportUpgradeSeeder } from './seeders/ExternalSkillExportUpgradeSeeder'
 import { KnowledgeBaseOrderSeeder } from './seeders/knowledgeBaseOrderSeeder'
 import { LegacyFileCleanupPolicySeeder } from './seeders/legacyFileCleanupPolicySeeder'
 import { LocalModelSeeder } from './seeders/LocalModelSeeder'
@@ -37,6 +38,7 @@ import { WebSearchPreferenceUpgradeSeeder } from './seeders/WebSearchPreferenceU
  * No changes to DbService needed.
  */
 export const seeders: ISeeder[] = [
+  new ExternalSkillExportUpgradeSeeder(),
   new RetiredAgentRuntimeSeeder(),
   new AgentSessionContextSeeder(),
   new AgentSessionMessageTreeSeeder(),

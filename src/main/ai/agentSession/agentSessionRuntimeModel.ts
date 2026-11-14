@@ -77,6 +77,8 @@ export type AgentSessionConnectionTarget = AgentSessionRuntimeConnectionTarget &
   reasoningEffort: ReasoningEffortOption
   serviceTier: ServiceTierSelection
   fastMode: boolean
+  /** The target turn's dispatch mode: headless turns resolve against the agent default. */
+  headless?: boolean
 }
 
 export type RuntimeState = AgentSessionRuntimeState<AgentSessionTurn, PendingAgentSessionTurn>
@@ -166,6 +168,7 @@ export function resolveConnectionTarget(
         serviceTier: turn.serviceTier,
         knowledgeBaseIds: turn.knowledgeBaseIds,
         fastMode: turn.fastMode,
+        headless: turn.headless === true,
         trustedNotifyChannels: turn.trustedNotifyChannels
       }
     : {
@@ -187,6 +190,7 @@ export function isSameConnectionTarget(entry: AgentSessionRuntimeEntry, target: 
     current.reasoningEffort === target.reasoningEffort &&
     current.serviceTier === target.serviceTier &&
     current.fastMode === target.fastMode &&
+    (current.headless === true) === (target.headless === true) &&
     knowledgeScopeEquals(
       resolveKnowledgeBaseScope(configuredKnowledgeBaseIds, current.knowledgeBaseIds),
       resolveKnowledgeBaseScope(configuredKnowledgeBaseIds, target.knowledgeBaseIds)

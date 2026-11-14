@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "package": {
     "name": "tianshu",
-    "version": "2.1.16",
+    "version": "2.2.2",
     "description": "天枢 - 私人 AI 工作台",
     "homepage": ""
   },
@@ -788,6 +788,11 @@
       "label": "English"
     },
     {
+      "value": "cs-CZ",
+      "flag": "🇨🇿",
+      "label": "Čeština"
+    },
+    {
       "value": "de-DE",
       "flag": "🇩🇪",
       "label": "Deutsch"
@@ -816,6 +821,11 @@
       "value": "fr-FR",
       "flag": "🇫🇷",
       "label": "Français"
+    },
+    {
+      "value": "pl-PL",
+      "flag": "🇵🇱",
+      "label": "Polski"
     },
     {
       "value": "pt-PT",
