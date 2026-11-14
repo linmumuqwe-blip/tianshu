@@ -2,9 +2,13 @@ import { describe, expect, it } from 'vitest'
 
 import {
   getAgentAvatar,
+  getAgentAvatarForDisplay,
   getAgentAvatarFromConfiguration,
   getAgentDescriptionForDisplay,
-  getPermissionModeCards
+  getAssistantAvatarForDisplay,
+  getPermissionModeCards,
+  isBuiltinAssistantAgent,
+  isStockDefaultAssistant
 } from '../agent'
 
 describe('agent utilities', () => {
@@ -15,6 +19,31 @@ describe('agent utilities', () => {
   it('prefers an uploaded image while retaining the configured emoji fallback', () => {
     expect(getAgentAvatarFromConfiguration({ avatar: '🌟' }, 'file:///avatar.webp')).toBe('file:///avatar.webp')
     expect(getAgentAvatarFromConfiguration({ avatar: '🌟' })).toBe('🌟')
+  })
+
+  it('uses the app mark as the builtin assistant avatar while keeping emoji agents untouched', () => {
+    expect(getAgentAvatarForDisplay({ avatar: '🧭', builtin_role: 'assistant' })).toMatch(/logo/)
+    expect(getAgentAvatarForDisplay({ avatar: '🧭', builtin_role: 'assistant' }, 'file:///a.webp')).toBe(
+      'file:///a.webp'
+    )
+    expect(getAgentAvatarForDisplay({ avatar: '🦞' })).toBe('🦞')
+    expect(isBuiltinAssistantAgent({ builtin_role: 'assistant' })).toBe(true)
+    expect(isBuiltinAssistantAgent({ builtin_role: 'support' })).toBe(false)
+    expect(isBuiltinAssistantAgent(null)).toBe(false)
+  })
+
+  it('uses the app mark for the seeded stock assistant only while it keeps its stock name and emoji', () => {
+    expect(getAssistantAvatarForDisplay({ name: '天枢助手', emoji: '😀' })).toMatch(/logo/)
+    expect(getAssistantAvatarForDisplay({ name: 'Tianshu Assistant', emoji: '😀' })).toMatch(/logo/)
+    expect(getAssistantAvatarForDisplay({ name: '我的助手', emoji: '😀' })).toBe('😀')
+    expect(getAssistantAvatarForDisplay({ name: '天枢助手', emoji: '🦞' })).toBe('🦞')
+    expect(getAssistantAvatarForDisplay({ name: '天枢助手', emoji: '😀', avatarSrc: 'file:///a.webp' })).toBe(
+      'file:///a.webp'
+    )
+    expect(getAssistantAvatarForDisplay(null)).toBeUndefined()
+    expect(isStockDefaultAssistant({ name: '天枢助手', emoji: '😀' })).toBe(true)
+    expect(isStockDefaultAssistant({ name: '天枢助手', emoji: '🦞' })).toBe(false)
+    expect(isStockDefaultAssistant(null)).toBe(false)
   })
 
   it('uses localized builtin Cherry Assistant description only when the stored description is empty', () => {

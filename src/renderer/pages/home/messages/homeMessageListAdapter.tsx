@@ -46,6 +46,7 @@ import { toast } from '@renderer/services/toast'
 import type { Assistant } from '@renderer/types/assistant'
 import type { ExportMessagesToObsidian } from '@renderer/types/messageExport'
 import type { Topic } from '@renderer/types/topic'
+import { getAssistantAvatarForDisplay } from '@renderer/utils/agent'
 import { formatErrorMessageWithPrefix, isAbortError } from '@renderer/utils/error'
 import { createComposerRichClipboardContentFromParts } from '@renderer/utils/message/composerClipboard'
 import { getComposerTextFromParts } from '@renderer/utils/message/composerTokens'
@@ -932,7 +933,7 @@ export function useHomeMessageListProviderValue({
       selectionLayer: true,
       userProfile: headerCapabilities.userProfile,
       assistantProfile: assistant
-        ? { name: assistant.name, avatar: assistant.avatarSrc ?? assistant.emoji }
+        ? { name: assistant.name, avatar: getAssistantAvatarForDisplay(assistant) }
         : undefined,
       assistantAvatarSources,
       imageExportFileName: topic.name

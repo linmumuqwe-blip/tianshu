@@ -1,6 +1,7 @@
 import { EmojiIcon } from '@cherrystudio/ui'
+import { AppIconAvatar } from '@renderer/components/Avatar/AppIconAvatar'
 import { AssistantAvatarImage } from '@renderer/components/Avatar/AssistantAvatarImage'
-import { getAgentAvatarFromConfiguration } from '@renderer/utils/agent'
+import { getAgentAvatarFromConfiguration, isBuiltinAssistantAgent } from '@renderer/utils/agent'
 import { cn } from '@renderer/utils/style'
 import type { AgentConfiguration } from '@shared/data/api/schemas/agents'
 
@@ -28,7 +29,13 @@ export const AgentLabel = ({ agent, avatarSize = 24, classNames, hideIcon }: Age
           alt=""
           size={avatarSize}
           className={cn('rounded-full object-cover', classNames?.avatar)}
-          fallback={<EmojiIcon emoji={emoji} className={classNames?.avatar} size={avatarSize} />}
+          fallback={
+            isBuiltinAssistantAgent(agent?.configuration) ? (
+              <AppIconAvatar className={classNames?.avatar} size={avatarSize} />
+            ) : (
+              <EmojiIcon emoji={emoji} className={classNames?.avatar} size={avatarSize} />
+            )
+          }
         />
       )}
       <span className={cn('truncate', 'text-foreground', classNames?.name)}>{agent?.name ?? ''}</span>

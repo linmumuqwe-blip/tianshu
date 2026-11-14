@@ -518,7 +518,10 @@ vi.mock('@renderer/utils/chat/sessionListHelpers', () => ({
 }))
 
 vi.mock('@renderer/utils/agent', () => ({
-  getAgentAvatarFromConfiguration: () => 'A'
+  getAgentAvatarFromConfiguration: () => 'A',
+  getAssistantAvatarForDisplay: (assistant: { emoji?: string | null } | null) => assistant?.emoji,
+  isBuiltinAssistantAgent: () => false,
+  isStockDefaultAssistant: () => false
 }))
 
 vi.mock('@renderer/utils/error', () => ({

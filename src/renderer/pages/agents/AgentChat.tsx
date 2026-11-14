@@ -36,7 +36,7 @@ import { EVENT_NAMES, EventEmitter } from '@renderer/services/EventService'
 import type { GetAgentResponse } from '@renderer/types/agent'
 import type { ConversationCenterSlot, PaneManualToggleSignal } from '@renderer/types/conversationLayout'
 import type { Citation } from '@renderer/types/message'
-import { getAgentAvatarFromConfiguration } from '@renderer/utils/agent'
+import { getAgentAvatarForDisplay } from '@renderer/utils/agent'
 import { buildAgentSessionTopicId } from '@renderer/utils/agentSession'
 import { cn } from '@renderer/utils/style'
 import { BROWSER_TOOL_GROUP } from '@shared/ai/browserTools'
@@ -695,9 +695,7 @@ const AgentChatSessionCenter = ({
         <div className="pointer-events-none absolute inset-0 z-10">
           <ConversationGreeting
             avatar={
-              activeAgent
-                ? getAgentAvatarFromConfiguration(activeAgent.configuration, activeAgent.avatarSrc)
-                : undefined
+              activeAgent ? getAgentAvatarForDisplay(activeAgent.configuration, activeAgent.avatarSrc) : undefined
             }
             title={homeWelcomeText ?? ''}
           />
@@ -762,9 +760,7 @@ function AgentChatLayout({
       agentId={sessionSnapshot?.agentId ?? undefined}
       agentName={activeAgent?.name}
       runtimeType={activeAgent?.type}
-      agentAvatar={
-        activeAgent ? getAgentAvatarFromConfiguration(activeAgent.configuration, activeAgent.avatarSrc) : undefined
-      }
+      agentAvatar={activeAgent ? getAgentAvatarForDisplay(activeAgent.configuration, activeAgent.avatarSrc) : undefined}
       present={!centerSurface}
       revealRequest={resourcePaneRevealRequest}>
       <ConversationShell

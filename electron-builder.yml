@@ -272,9 +272,10 @@ releaseInfo:
     - [Brand] Cleaned Cherry leftovers reintroduced by 2.2.2 code: the OAuth consent title, tray tooltip, protocol handler name, sub-window titles, API gateway docs and several error messages now say Tianshu.
     - [MCP] Installing a server that matches a bundled preset now reuses the preset row instead of creating a duplicate.
     - [MCP] While an interactive OAuth connect is pending, the MCP card version probe is capped at 60 seconds so the toggle cannot stay disabled.
+    - [Icons] Regenerated the whole app icon set (taskbar, Start menu, tray, About) to remove small-size aliasing; the built-in assistant now uses the app mark in both the workbench and chat.
     - [Branding] The built-in assistant is now Tianshu Assistant (avatar 🧭) instead of Cherry Assistant; bundled templates, prompts, approval reasons, and bundled Skill docs follow suit, and existing installations get an idempotent rename that keeps user-chosen names.
 
-    - [Version] Versions follow upstream major.minor with a fork patch: v2.2.2-tianshu.10.
+    - [Version] Versions follow upstream major.minor with a fork patch: v2.2.2-tianshu.11.
 
     <!--LANG:zh-CN-->
     天枢 2.2.2 - 智能体审批、服务商修复与波兰语支持
@@ -312,6 +313,7 @@ releaseInfo:
     🀄 天枢定制（本版）
 
     - [同步] 基于上游 main 重做合并（含 v2.2.2 全部内容，另多 39 个提交），保留全部天枢改造。
+    - [图标] 应用图标全套重新生成（任务栏、开始菜单、托盘、关于页），修掉了小尺寸锯齿；内置助手在「工作」与「对话」里改用天枢图标。
     - [品牌] 应用名、图标、数据库文件名、配置目录均为天枢，界面无 Cherry 品牌残留。
     - [精简] 无订阅 / 额度 / 套餐入口，无「个人信息」页；账户菜单只保留通知、外观、帮助、设置。
     - [内置] 5 个内置技能（docx、pptx、xlsx、pdf、webapp-testing）随包发布，首次启动即可用。
@@ -322,6 +324,6 @@ releaseInfo:
     - [MCP] 交互式授权连接期间，MCP 卡片的版本探测增加 60 秒上限，开关不再长时间不可点。
     - [品牌] 内置助手「Cherry 小助手」（🍒）改名「天枢助手」，头像换 🧭；包内模板、提示词、审批理由与内置技能文档同步改写，并对老库做一次幂等迁移（用户自定义名字保留）。
 
-    - [版本] 跟随上游 major.minor、本体递增 patch：v2.2.2-tianshu.10。
+    - [版本] 跟随上游 major.minor、本体递增 patch：v2.2.2-tianshu.11。
 
     <!--LANG:END-->

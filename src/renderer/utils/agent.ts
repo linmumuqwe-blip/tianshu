@@ -1,9 +1,11 @@
 import type { TFunction } from 'i18next'
 
+import AppLogo from '@renderer/assets/images/logo.png'
 import type { PermissionModeCard } from '@renderer/types/agent'
 import { AGENT_RUNTIME_CAPABILITIES } from '@shared/ai/agentRuntimeCapabilities'
 import { BUILTIN_AGENT_ROLE } from '@shared/ai/builtinAgent'
 import type { AgentPermissionMode } from '@shared/data/api/schemas/agents'
+import { DEFAULT_ASSISTANT_EMOJI, DEFAULT_ASSISTANT_NAME } from '@shared/data/presets/defaultAssistant'
 import type { AgentConfiguration, AgentType } from '@shared/data/types/agent'
 import type { ModelSnapshot } from '@shared/data/types/message'
 import { isUniqueModelId, parseUniqueModelId } from '@shared/data/types/model'
@@ -19,6 +21,51 @@ export function getAgentAvatarFromConfiguration(
   avatarSrc?: string
 ) {
   return avatarSrc || getAgentAvatar(configuration?.avatar)
+}
+
+/** True for the bundled assistant Agent, whose avatar is the app mark instead of an emoji. */
+export function isBuiltinAssistantAgent(configuration?: Pick<AgentConfiguration, 'builtin_role'> | null): boolean {
+  return configuration?.builtin_role === BUILTIN_AGENT_ROLE.ASSISTANT
+}
+
+/**
+ * Avatar value for surfaces that render an image when the value is not an emoji
+ * (message avatars, conversation greeting). The built-in assistant falls back to the app mark;
+ * a user-uploaded avatar file still wins.
+ */
+export function getAgentAvatarForDisplay(
+  configuration?: Pick<AgentConfiguration, 'avatar' | 'builtin_role'> | null,
+  avatarSrc?: string
+) {
+  if (avatarSrc) return avatarSrc
+  if (isBuiltinAssistantAgent(configuration)) return AppLogo
+  return getAgentAvatar(configuration?.avatar)
+}
+
+/** Names the seeded stock assistant gets in zh/en; used to recognise it without a DB marker. */
+const STOCK_DEFAULT_ASSISTANT_NAMES: readonly string[] = [DEFAULT_ASSISTANT_NAME, '天枢助手']
+/** Emoji values the stock assistant shipped with (upstream seeded 😀, this fork seeds 🧭). */
+const STOCK_DEFAULT_ASSISTANT_EMOJIS: readonly string[] = [DEFAULT_ASSISTANT_EMOJI, '😀']
+
+/**
+ * The seeded default assistant row has no builtin flag of its own, so it is recognised by the
+ * stock name plus a stock emoji. Renaming or re-emoji-ing it hands the avatar back to the user.
+ */
+export function isStockDefaultAssistant(assistant?: { name?: string | null; emoji?: string | null } | null): boolean {
+  if (!assistant) return false
+  const emoji = (assistant.emoji ?? '').trim()
+  const name = (assistant.name ?? '').trim()
+  return STOCK_DEFAULT_ASSISTANT_EMOJIS.includes(emoji) && STOCK_DEFAULT_ASSISTANT_NAMES.includes(name)
+}
+
+/** Avatar value for an assistant entity (topic rows, chat messages, greeting). */
+export function getAssistantAvatarForDisplay(
+  assistant?: { name?: string | null; emoji?: string | null; avatarSrc?: string } | null
+): string | undefined {
+  if (!assistant) return undefined
+  if (assistant.avatarSrc) return assistant.avatarSrc
+  if (isStockDefaultAssistant(assistant)) return AppLogo
+  return assistant.emoji?.trim() || DEFAULT_ASSISTANT_EMOJI
 }
 
 export function getAgentDescriptionForDisplay(

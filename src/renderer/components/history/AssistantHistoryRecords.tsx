@@ -557,6 +557,7 @@ const AssistantHistoryRecords = ({
           renderAssistantEntityIcon(
             assistantIconType,
             {
+              name: assistant?.name,
               emoji: assistant?.emoji ?? DEFAULT_ASSISTANT_EMOJI,
               modelId: assistant?.modelId ?? defaultModelId,
               modelName: assistant?.modelName
