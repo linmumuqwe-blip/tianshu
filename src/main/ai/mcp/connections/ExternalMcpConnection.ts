@@ -20,7 +20,6 @@ import { defaultAppHeaders, mergeHeaders } from '@main/utils/http'
 import { removeEnvProxy } from '@main/utils/processRunner'
 import type { McpServer, McpServerType } from '@shared/data/types/mcpServer'
 import { APP_NAME } from '@shared/utils/constants'
-import { BuiltinMcpServerNames } from '@shared/utils/mcp'
 
 import { buildStdioEnvironment } from '../mcpLaunch'
 import { resolveStdioLaunch } from '../mcpStdioLaunch'
@@ -54,11 +53,16 @@ function transportCandidates(server: McpServer): McpServerType[] | null {
 /**
  * QVeris prefers OAuth sign-in; its static Bearer header (from QVERIS_API_KEY) is only a
  * fallback credential, so the OAuth provider stays attached and a cached token overrides it.
+ *
+ * That fallback must win when the user actually configured a key: QVeris trims OAuth scopes
+ * (no `usage_history` / `credits_ledger`) while an API key carries the full grant, and a cached
+ * token would otherwise silently shadow the key forever. `factory.ts` turns `QVERIS_API_KEY`
+ * into exactly this Authorization header, so an explicit header means "use my key".
  */
 function prefersOAuth(server: Pick<McpServer, 'installSource' | 'name' | 'headers'>): boolean {
-  if (server.installSource === 'builtin' && server.name === BuiltinMcpServerNames.qveris) return true
   // `headers` reaches here unnormalized, so match Authorization case-insensitively.
-  return !Object.keys(server.headers ?? {}).some((key) => key.toLowerCase() === 'authorization')
+  const hasStaticAuthorization = Object.keys(server.headers ?? {}).some((key) => key.toLowerCase() === 'authorization')
+  return !hasStaticAuthorization
 }
 
 function isTransportFallbackError(error: unknown): boolean {

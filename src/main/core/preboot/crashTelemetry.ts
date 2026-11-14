@@ -37,8 +37,8 @@ export function initCrashTelemetry(): void {
  */
 function startCrashReporter(): void {
   crashReporter.start({
-    companyName: 'CherryHQ',
-    productName: 'CherryStudio',
+    companyName: 'Tianshu',
+    productName: 'Tianshu',
     submitURL: '',
     uploadToServer: false
   })

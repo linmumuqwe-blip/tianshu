@@ -117,7 +117,7 @@ describe('ExternalMcpConnection transport fallback policy', () => {
     expect(externalMcpConnectionInternals.isTransportFallbackError(new Error('network unavailable'))).toBe(false)
   })
 
-  it('keeps OAuth enabled only for the built-in QVeris server when an API-key Bearer header is configured', () => {
+  it('uses an explicitly configured API key instead of OAuth for QVeris', () => {
     const qveris: McpServer = {
       id: 'qveris-builtin',
       name: '@cherry/qveris',
@@ -125,13 +125,18 @@ describe('ExternalMcpConnection transport fallback policy', () => {
       headers: { Authorization: 'Bearer fixture' },
       isActive: true
     }
-    expect(externalMcpConnectionInternals.prefersOAuth(qveris)).toBe(true)
+    // A configured `QVERIS_API_KEY` reaches here as an Authorization header (see factory.ts) and must
+    // win: QVeris trims OAuth scopes (no usage_history / credits_ledger) but an API key carries them.
+    expect(externalMcpConnectionInternals.prefersOAuth(qveris)).toBe(false)
+    expect(
+      externalMcpConnectionInternals.prefersOAuth({ ...qveris, headers: { authorization: 'Bearer fixture' } })
+    ).toBe(false)
     expect(externalMcpConnectionInternals.prefersOAuth({ ...qveris, headers: {} })).toBe(true)
     expect(externalMcpConnectionInternals.prefersOAuth({ ...qveris, installSource: 'manual' })).toBe(false)
     expect(externalMcpConnectionInternals.prefersOAuth({ ...qveris, name: 'manual-server' })).toBe(false)
   })
 
-  it('prefers OAuth tokens over QVeris API key fallback and never leaks the API key to OAuth endpoints', async () => {
+  it('keeps the QVeris API key authoritative and never falls back to OAuth endpoints', async () => {
     const oauthDir = await fs.mkdtemp(path.join(os.tmpdir(), 'qveris-oauth-test-'))
     const getPathSpy = vi
       .spyOn(application, 'getPath')
@@ -148,17 +153,16 @@ describe('ExternalMcpConnection transport fallback policy', () => {
       installSource: 'builtin',
       type: 'streamableHttp',
       baseUrl: qverisUrl,
-      headers: { APP: 'Cherry Studio', Authorization: 'Bearer fallback-api-key' },
+      headers: { APP: 'Tianshu', Authorization: 'Bearer fallback-api-key' },
       isActive: true
     }
 
     const handler = createLegacyHandler()
     try {
       const mcpAuthHeaders: Array<string | null> = []
-      const oauthAuthHeaders: Array<{ url: string; authorization: string | null }> = []
+      const oauthRequests: string[] = []
 
-      // 1. No cached OAuth token + server rejects fallback API key with 401 -> OAuth discovery runs
-      //    without leaking `Authorization: Bearer fallback-api-key` to discovery/registration/token endpoints.
+      // A stale OAuth session exists; the configured API key must still be the credential we send.
       const seedProvider = new McpOAuthClientProvider({
         serverUrlHash: oauthServerUrlHash(qverisUrl),
         configDir: oauthDir
@@ -184,7 +188,7 @@ describe('ExternalMcpConnection transport fallback policy', () => {
 
         if (url === qverisUrl) {
           mcpAuthHeaders.push(authHeader)
-          if (authHeader !== 'Bearer fresh-oauth-token') {
+          if (authHeader !== 'Bearer fallback-api-key') {
             return new Response(null, {
               status: 401,
               headers: {
@@ -196,40 +200,11 @@ describe('ExternalMcpConnection transport fallback policy', () => {
           return fetchMcpHandler(handler, input, init)
         }
 
-        oauthAuthHeaders.push({ url, authorization: authHeader })
-        if (url === 'https://mcp.qveris.ai/.well-known/oauth-protected-resource/mcp') {
-          return Response.json({ resource: qverisUrl, authorization_servers: [authIssuer] })
-        }
-        if (url === `${authIssuer}/.well-known/oauth-authorization-server`) {
-          return Response.json({
-            issuer: authIssuer,
-            authorization_endpoint: `${authIssuer}/oauth/authorize`,
-            token_endpoint: `${authIssuer}/oauth/token`,
-            registration_endpoint: `${authIssuer}/oauth/register`,
-            response_types_supported: ['code'],
-            grant_types_supported: ['authorization_code', 'refresh_token'],
-            token_endpoint_auth_methods_supported: ['none'],
-            code_challenge_methods_supported: ['S256']
-          })
-        }
-        if (url === `${authIssuer}/oauth/token`) {
-          // Real QVeris AS rejects `/oauth/token` with 401 invalid_client if any Bearer header is present.
-          if (authHeader) {
-            return Response.json(
-              { error: 'invalid_client', error_description: 'HTTP Basic client authentication is required' },
-              { status: 401 }
-            )
-          }
-          return Response.json({
-            access_token: 'fresh-oauth-token',
-            refresh_token: 'refresh-2',
-            token_type: 'Bearer'
-          })
-        }
-        throw new Error(`Unexpected request: ${url}`)
+        oauthRequests.push(url)
+        throw new Error(`Unexpected OAuth request: ${url}`)
       })
 
-      const refreshedConnection = await createExternalMcpConnection({
+      const connection = await createExternalMcpConnection({
         server: qverisServer,
         appVersion: '0.0.0-test',
         events,
@@ -238,33 +213,19 @@ describe('ExternalMcpConnection transport fallback policy', () => {
         connectTimeoutMs: 5_000
       })
       try {
-        expect((await refreshedConnection.listTools()).map((tool) => tool.name)).toContain('mx_quote')
-        // Cached OAuth token took priority over `fallback-api-key`, then refreshed cleanly to `fresh-oauth-token`.
-        expect(mcpAuthHeaders[0]).toBe('Bearer expired-oauth-token')
-        expect(mcpAuthHeaders).toContain('Bearer fresh-oauth-token')
-        expect(mcpAuthHeaders).not.toContain('Bearer fallback-api-key')
-        expect(oauthAuthHeaders.length).toBeGreaterThan(0)
-        expect(oauthAuthHeaders.every((entry) => entry.authorization === null)).toBe(true)
+        expect((await connection.listTools()).map((tool) => tool.name)).toContain('mx_quote')
+        expect(mcpAuthHeaders).toContain('Bearer fallback-api-key')
+        expect(mcpAuthHeaders).not.toContain('Bearer expired-oauth-token')
+        // No discovery / registration / token traffic at all: the key path never asks OAuth.
+        expect(oauthRequests).toEqual([])
       } finally {
-        await refreshedConnection.close()
+        await connection.close()
       }
 
-      // 2. When no OAuth session exists yet, QVeris falls back to `QVERIS_API_KEY` on the MCP endpoint;
-      //    if that key is rejected with 401 in background mode, OAuth discovery still stays clean and yields UnauthorizedError.
-      await seedProvider.invalidateCredentials('all')
-      mcpAuthHeaders.length = 0
-      oauthAuthHeaders.length = 0
-
+      // A rejected key surfaces as an authentication failure and still does not start an OAuth dance.
       fetchMock.mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
         const request = new Request(input, init)
-        const url = request.url
-        const authHeader = request.headers.get('authorization')
-
-        if (url === qverisUrl) {
-          mcpAuthHeaders.push(authHeader)
-          if (authHeader === 'Bearer valid-fallback-key') {
-            return fetchMcpHandler(handler, input, init)
-          }
+        if (request.url === qverisUrl) {
           return new Response(null, {
             status: 401,
             headers: {
@@ -273,27 +234,8 @@ describe('ExternalMcpConnection transport fallback policy', () => {
             }
           })
         }
-
-        oauthAuthHeaders.push({ url, authorization: authHeader })
-        if (url === 'https://mcp.qveris.ai/.well-known/oauth-protected-resource/mcp') {
-          return Response.json({ resource: qverisUrl, authorization_servers: [authIssuer] })
-        }
-        if (url === `${authIssuer}/.well-known/oauth-authorization-server`) {
-          return Response.json({
-            issuer: authIssuer,
-            authorization_endpoint: `${authIssuer}/oauth/authorize`,
-            token_endpoint: `${authIssuer}/oauth/token`,
-            registration_endpoint: `${authIssuer}/oauth/register`,
-            response_types_supported: ['code'],
-            grant_types_supported: ['authorization_code', 'refresh_token'],
-            token_endpoint_auth_methods_supported: ['none'],
-            code_challenge_methods_supported: ['S256']
-          })
-        }
-        if (url === `${authIssuer}/oauth/register`) {
-          return Response.json({ ...seedProvider.clientMetadata, client_id: 'registered-client' })
-        }
-        throw new Error(`Unexpected request: ${url}`)
+        oauthRequests.push(request.url)
+        throw new Error(`Unexpected OAuth request: ${request.url}`)
       })
 
       await expect(
@@ -305,19 +247,10 @@ describe('ExternalMcpConnection transport fallback policy', () => {
           allowInteractiveAuthorization: false,
           connectTimeoutMs: 5_000
         })
-      ).rejects.toSatisfy((err) => UnauthorizedError.isInstance(err))
-      expect(mcpAuthHeaders[0]).toBe('Bearer fallback-api-key')
-      expect(oauthAuthHeaders.every((entry) => entry.authorization === null)).toBe(true)
-
-      const fallbackConnection = await createExternalMcpConnection({
-        server: { ...qverisServer, headers: { APP: 'Cherry Studio', Authorization: 'Bearer valid-fallback-key' } },
-        appVersion: '0.0.0-test',
-        events,
-        log: createLog(),
-        allowInteractiveAuthorization: false,
-        connectTimeoutMs: 5_000
-      })
-      await fallbackConnection.close()
+      ).rejects.toSatisfy(
+        (err) => UnauthorizedError.isInstance(err) || (SdkHttpError.isInstance(err) && err.status === 401)
+      )
+      expect(oauthRequests).toEqual([])
     } finally {
       getPathSpy.mockRestore()
       await handler.close()
