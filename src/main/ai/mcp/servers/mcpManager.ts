@@ -87,7 +87,9 @@ export function createMcpManagerServer(agentId: string): McpServer {
       const agent = agentService.getAgent(agentId)
       if (!agent) throw new Error(`Agent not found: ${agentId}`)
 
-      const existing = mcpServerService.findByConfig({ ...config, type })
+      // Builtin rows are preset-managed, but an agent asking for the same definition should reuse
+      // that row instead of creating a duplicate with identical endpoint configuration.
+      const existing = mcpServerService.findByConfig({ ...config, type }, { includeBuiltin: true })
       if (existing) {
         const alreadyBound = (agent.mcps ?? []).includes(existing.id)
         if (!alreadyBound) {

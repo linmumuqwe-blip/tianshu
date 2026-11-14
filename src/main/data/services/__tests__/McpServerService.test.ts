@@ -59,7 +59,7 @@ describe('McpServerService', () => {
             name: 'test-server',
             type,
             baseUrl: 'https://example.com',
-            headers: { 'HTTP-Referer': 'https://cherry-ai.com', 'X-Title': 'Cherry Studio' }
+            headers: { 'X-Title': 'Tianshu' }
           })?.id
         ).toBe('srv-1')
       }
@@ -198,6 +198,14 @@ describe('McpServerService', () => {
       }
       dbh.db.update(mcpServerTable).set({ type: 'inMemory' }).run()
       expect(mcpServerService.findByConfig(config)).toBeUndefined()
+    })
+
+    it('matches a builtin definition only when the caller opts in', async () => {
+      await seedServer({ env: config.env, installSource: 'builtin' })
+      expect(mcpServerService.findByConfig(config, { includeBuiltin: true })?.id).toBe('srv-1')
+      expect(mcpServerService.findByConfig(config)).toBeUndefined()
+      dbh.db.update(mcpServerTable).set({ type: 'inMemory' }).run()
+      expect(mcpServerService.findByConfig(config, { includeBuiltin: true })).toBeUndefined()
     })
 
     it('returns undefined without writing when no matching definition exists', async () => {

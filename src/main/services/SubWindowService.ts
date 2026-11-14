@@ -1,4 +1,4 @@
-import { BrowserWindow, ipcMain, type IpcMainEvent, nativeImage, nativeTheme } from 'electron'
+﻿import { BrowserWindow, ipcMain, type IpcMainEvent, nativeImage, nativeTheme } from 'electron'
 
 import { application } from '@application'
 import { loggerService } from '@logger'
@@ -18,8 +18,7 @@ import iconPath from '../../../build/icon.png?asset'
 
 const logger = loggerService.withContext('SubWindowService')
 
-// Mirrors MainWindowService: Linux (especially Wayland) needs a NativeImage here —
-// a raw string path silently fails to populate the task switcher / taskbar icon
+// Mirrors MainWindowService: Linux (especially Wayland) needs a NativeImage here 鈥?// a raw string path silently fails to populate the task switcher / taskbar icon
 // after packaging. macOS ignores the icon field (Dock reads the .app bundle);
 // Windows reads the taskbar icon from the exe manifest. So we only materialize
 // one on Linux and only pass it through on Linux; the field is omitted otherwise.
@@ -32,7 +31,7 @@ const SUB_WINDOW_DEFAULT_HEIGHT = 600
 /**
  * After Tab_MoveWindow, ignore `resize` bursts briefly so DPI rounding noise is not written back
  * into the content-size cache (would feed the next setContentBounds and re-trigger electron#27651).
- * Empirically chosen: covers typical DPI-rounding resize burst (~100–200ms on test machines).
+ * Empirically chosen: covers typical DPI-rounding resize burst (~100鈥?00ms on test machines).
  */
 const MOVE_RESIZE_IGNORE_MS = 280
 
@@ -51,7 +50,7 @@ type SubWindowState = {
 @ServicePhase(Phase.WhenReady)
 @DependsOn(['WindowManager'])
 export class SubWindowService extends BaseService {
-  /** tabId → windowId map (windowId belongs to WindowManager's namespace, distinct from tabId) */
+  /** tabId 鈫?windowId map (windowId belongs to WindowManager's namespace, distinct from tabId) */
   private tabIdToWindowId: Map<string, string> = new Map()
   private windowState: Map<number, SubWindowState> = new Map()
 
@@ -71,7 +70,7 @@ export class SubWindowService extends BaseService {
   /**
    * electron#10572 workaround, mirroring MainWindowService.setupWindowEvents: a window's
    * zoom can snap back to its webPreferences-cached value on resize. Attached via
-   * onWindowCreatedByType so pre-warmed pool standbys are covered too — attaching at the
+   * onWindowCreatedByType so pre-warmed pool standbys are covered too 鈥?attaching at the
    * open() call site would miss them (destroy-on-close pool: each BrowserWindow instance
    * is opened exactly once, so the listeners never accumulate).
    */
@@ -95,10 +94,9 @@ export class SubWindowService extends BaseService {
   }
 
   private registerIpcHandlers() {
-    // Tab_MoveWindow is the repo's only per-frame R→M escape hatch (see docs Not-In-Scope):
+    // Tab_MoveWindow is the repo's only per-frame R鈫扢 escape hatch (see docs Not-In-Scope):
     // it stays on native IPC rather than IpcApi. Registered with native ipcMain.on + an explicit
-    // validateSender gate (mirroring the data subsystems), cleaned up via registerDisposable —
-    // NOT the `this.ipcOn` sugar (slated for removal). Tab_Attach / Tab_Detach / Tab_DragEnd /
+    // validateSender gate (mirroring the data subsystems), cleaned up via registerDisposable 鈥?    // NOT the `this.ipcOn` sugar (slated for removal). Tab_Attach / Tab_Detach / Tab_DragEnd /
     // SubWindow_SetAlwaysOnTop moved to IpcApi (tab.* / window.*).
     const onMoveWindow = (event: IpcMainEvent, payload: { tabId: string; x: number; y: number }) => {
       if (!validateSender(event)) return
@@ -148,7 +146,7 @@ export class SubWindowService extends BaseService {
   /**
    * Tracks the content size of a sub window, keeping windowState in sync for the
    * DPI-rounding debounce in moveWindow. Cleanup of windowState is handled centrally
-   * by the `.once('closed')` listener in createWindow — do not attach one here too.
+   * by the `.once('closed')` listener in createWindow 鈥?do not attach one here too.
    */
   private trackWindowSize(win: BrowserWindow) {
     this.windowState.set(win.id, { width: SUB_WINDOW_DEFAULT_WIDTH, height: SUB_WINDOW_DEFAULT_HEIGHT, lastMoveAt: 0 })
@@ -203,11 +201,11 @@ export class SubWindowService extends BaseService {
     }
 
     // Dynamic options injected per-call (registry carries platform-static defaults only).
-    // Deliberately omit `backgroundColor` on macOS — an undefined value can still overwrite
+    // Deliberately omit `backgroundColor` on macOS 鈥?an undefined value can still overwrite
     // the vibrancy-enabled default through the options merge path.
     // zoomFactor mirrors MainWindowService: PreferenceService-dependent, so injected per-call.
     const options: Partial<WindowOptions> = {
-      title: title || 'Cherry Studio Tab',
+      title: title || '澶╂灑 Tab',
       darkTheme: dark,
       ...(!isMac && { backgroundColor: dark ? '#181818' : '#FFFFFF' }),
       ...(isLinux && { icon: linuxIcon }),
@@ -223,7 +221,7 @@ export class SubWindowService extends BaseService {
     }
 
     // open() may pop a pre-warmed standby whose webPreferences carry the Electron default
-    // zoom (1.0) — the value injected above only reaches freshly constructed windows.
+    // zoom (1.0) 鈥?the value injected above only reaches freshly constructed windows.
     // Re-apply so a detached tab never opens at 100% while app.zoom_factor is e.g. 130%.
     win.webContents.setZoomFactor(zoomFactor)
 
@@ -269,8 +267,7 @@ export class SubWindowService extends BaseService {
   }
 
   /**
-   * Pins/unpins the caller sub-window (always-on-top). Only a SubWindow caller is honored —
-   * the main window is rejected. Returns whether the pin was applied (the renderer reads this
+   * Pins/unpins the caller sub-window (always-on-top). Only a SubWindow caller is honored 鈥?   * the main window is rejected. Returns whether the pin was applied (the renderer reads this
    * to reconcile its toggle state).
    */
   public setAlwaysOnTop(senderId: WindowId | null, pinned: boolean): boolean {

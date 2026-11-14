@@ -1,4 +1,4 @@
-import type * as CryptoModule from 'node:crypto'
+﻿import type * as CryptoModule from 'node:crypto'
 import { Readable, Writable } from 'node:stream'
 import type * as PathModule from 'path'
 
@@ -353,7 +353,7 @@ describe('BackupManager direct v2 data compatibility', () => {
   let backupManager: BackupManager
   const metadata = {
     version: 7,
-    appName: 'Cherry Studio',
+    appName: '天枢',
     appVersion: '2.0.0',
     timestamp: 1,
     platform: process.platform,
@@ -578,7 +578,7 @@ describe('BackupManager direct v2 data compatibility', () => {
       '/mock/temp/backup/create-operation-id/metadata.json',
       expect.objectContaining({
         version: 7,
-        appName: 'Cherry Studio',
+        appName: '天枢',
         resources: {
           database: false,
           cache: true,
@@ -1374,7 +1374,7 @@ describe('BackupManager direct v2 data compatibility', () => {
     vi.mocked(fs.readJson).mockResolvedValue({ version: 6, appName: 'Cherry Studio' })
 
     await expect((backupManager as any).restoreDirect('/extract')).rejects.toThrow(
-      'Unsupported backup version 6. Cherry Studio v2 can only restore backup version 7.'
+      'Unsupported backup version 6. 天枢 v2 can only restore backup version 7.'
     )
 
     expect(fs.copy).not.toHaveBeenCalled()

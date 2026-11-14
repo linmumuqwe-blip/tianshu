@@ -1,9 +1,11 @@
 import { normalizeHeaders } from '@ai-sdk/provider-utils'
 
+import { APP_NAME } from '@shared/utils/constants'
+
 export const defaultAppHeaders = () => {
   return {
-    'HTTP-Referer': 'https://cherry-ai.com',
-    'X-Title': 'Cherry Studio'
+    'HTTP-Referer': 'https://tianshu.local',
+    'X-Title': APP_NAME
   }
 }
 

@@ -98,7 +98,7 @@ export class TrayService extends BaseService implements Activatable {
       this.tray.setContextMenu(this.contextMenu)
     }
 
-    this.tray.setToolTip('Cherry Studio')
+    this.tray.setToolTip('天枢')
 
     this.tray.on('right-click', () => {
       if (this.contextMenu) {

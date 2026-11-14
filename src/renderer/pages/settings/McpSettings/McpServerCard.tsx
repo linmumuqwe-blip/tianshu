@@ -26,6 +26,25 @@ import { useMcpServerTrust } from './useMcpServerTrust'
 
 const logger = loggerService.withContext('McpServerCard')
 
+/** Upper bound for an interactive connect, which blocks on the user completing an OAuth consent. */
+const VERSION_CONNECT_TIMEOUT_MS = 60_000
+
+function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error(`Timed out after ${ms}ms`)), ms)
+    promise.then(
+      (value) => {
+        clearTimeout(timer)
+        resolve(value)
+      },
+      (error) => {
+        clearTimeout(timer)
+        reject(error)
+      }
+    )
+  })
+}
+
 interface McpServerCardProps {
   server: McpServer
   onEdit: () => void
@@ -46,7 +65,10 @@ const McpServerCard: FC<McpServerCardProps> = ({ server, onEdit }) => {
   const fetchServerVersion = useCallback(async (s: McpServer, connect = false) => {
     if (!s.isActive) return
     try {
-      const v = await ipcApi.request('mcp.server.get_version', { serverId: s.id, connect })
+      // An interactive connect waits for the user to finish the OAuth consent screen, which can take
+      // arbitrarily long. Bound the wait so the card's toggle cannot stay disabled forever.
+      const request = ipcApi.request('mcp.server.get_version', { serverId: s.id, connect })
+      const v = connect ? await withTimeout(request, VERSION_CONNECT_TIMEOUT_MS) : await request
       setVersion(v)
     } catch {
       setVersion(null)

@@ -14,6 +14,7 @@ import { sanitizeUrl } from 'strict-url-sanitise'
 
 import { application } from '@application'
 import { loggerService } from '@logger'
+import { APP_DISPLAY_NAME } from '@shared/utils/constants'
 
 import { JsonFileStorage } from './storage'
 import type { OAuthProviderOptions } from './types'
@@ -34,8 +35,8 @@ export class McpOAuthClientProvider implements OAuthClientProvider {
       callbackPort: options.callbackPort || 12346,
       callbackPath: options.callbackPath || '/oauth/callback',
       configDir: options.configDir || configDir,
-      clientName: options.clientName || 'Cherry Studio',
-      clientUri: options.clientUri || 'https://github.com/CherryHQ/cherry-studio'
+      clientName: options.clientName || APP_DISPLAY_NAME,
+      clientUri: options.clientUri || ''
     }
     this.storage = new JsonFileStorage(this.config.serverUrlHash, this.config.configDir)
   }
@@ -51,7 +52,8 @@ export class McpOAuthClientProvider implements OAuthClientProvider {
       grant_types: ['authorization_code', 'refresh_token'],
       response_types: ['code'],
       client_name: this.config.clientName,
-      client_uri: this.config.clientUri
+      // Forks without a public project URL omit client_uri rather than pointing at upstream's repository.
+      ...(this.config.clientUri ? { client_uri: this.config.clientUri } : {})
     }
   }
 

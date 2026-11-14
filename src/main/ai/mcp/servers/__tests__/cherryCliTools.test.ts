@@ -186,7 +186,7 @@ describe('cherry-tools CLI tools', () => {
       { name: 'uv', recipe: 'uv', status: 'ready', version: '0.11.16' }
     ])
     const error =
-      'Cannot satisfy uv@0.13.4: source=bundled; bundled version=0.11.16. The requested version could not be verified as an exact semantic-version match. Omit the version target (requestedVersion in cli_install) to use the bundled copy, or update/reinstall Cherry Studio; bundled tools cannot be updated independently.'
+      'Cannot satisfy uv@0.13.4: source=bundled; bundled version=0.11.16. The requested version could not be verified as an exact semantic-version match. Omit the version target (requestedVersion in cli_install) to use the bundled copy, or update/reinstall 天枢; bundled tools cannot be updated independently.'
     binaryManager.installByName.mockRejectedValueOnce(new Error(error))
 
     const result = await call(CLI_INSTALL_TOOL_NAME, { name: 'uv', tool: 'uv', requestedVersion: '0.13.4' })

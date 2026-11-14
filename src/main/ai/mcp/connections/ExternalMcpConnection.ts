@@ -19,6 +19,7 @@ import { t } from '@main/i18n'
 import { defaultAppHeaders, mergeHeaders } from '@main/utils/http'
 import { removeEnvProxy } from '@main/utils/processRunner'
 import type { McpServer, McpServerType } from '@shared/data/types/mcpServer'
+import { APP_NAME } from '@shared/utils/constants'
 import { BuiltinMcpServerNames } from '@shared/utils/mcp'
 
 import { buildStdioEnvironment } from '../mcpLaunch'
@@ -88,7 +89,7 @@ function createClient(
   versionMode: 'auto' | 'legacy' = 'auto'
 ): ClientMcpConnection {
   return new ClientMcpConnection(
-    { name: 'Cherry Studio', version: appVersion },
+    { name: APP_NAME, version: appVersion },
     {
       capabilities: {
         elicitation: { form: {}, url: {} },

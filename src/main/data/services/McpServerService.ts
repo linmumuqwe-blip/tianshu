@@ -89,7 +89,8 @@ export class McpServerService {
     config: Pick<
       CreateMcpServerDto,
       'name' | 'type' | 'command' | 'args' | 'env' | 'baseUrl' | 'headers' | 'registryUrl' | 'dxtPath'
-    >
+    >,
+    options: { includeBuiltin?: boolean } = {}
   ): McpServer | undefined {
     const type = config.type ?? (config.baseUrl ? 'sse' : 'stdio')
     const pathValue = (env: Record<string, string> | undefined) =>
@@ -104,7 +105,8 @@ export class McpServerService {
       .all()
       .map(rowToMcpServer)
       .find((server) => {
-        if (server.installSource === 'builtin' || server.type === 'inMemory') return false
+        if (server.type === 'inMemory') return false
+        if (!options.includeBuiltin && server.installSource === 'builtin') return false
         if (
           (server.type ?? (server.baseUrl ? 'sse' : 'stdio')) !== type ||
           (server.baseUrl ?? '') !== (config.baseUrl ?? '')

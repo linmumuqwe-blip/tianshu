@@ -143,6 +143,16 @@ describe('mcp-manager MCP server', () => {
       expect(emitMock).not.toHaveBeenCalled()
     })
 
+    it('reuses an equivalent builtin definition instead of creating a duplicate row', async () => {
+      mockAgent(['existing'])
+      findMock.mockReturnValue({ ...existing, installSource: 'builtin' })
+      const result = await callTool(createServer(), 'install_mcp_server', input)
+      expect(result.isError).toBeFalsy()
+      expect(findMock).toHaveBeenCalledWith(expect.objectContaining({ name: 'my-mcp' }), { includeBuiltin: true })
+      expect(createMock).not.toHaveBeenCalled()
+      expect(deleteMock).not.toHaveBeenCalled()
+    })
+
     it.each(['throw', 'null'])('keeps an existing shared server when binding fails: %s', async (failure) => {
       mockAgent(['other'])
       findMock.mockReturnValue(existing)

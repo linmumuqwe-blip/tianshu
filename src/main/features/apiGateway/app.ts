@@ -175,7 +175,7 @@ export function buildApp({
     .get(
       '/',
       () => ({
-        name: 'Cherry Studio API',
+        name: '天枢 API',
         version: '1.0.0',
         endpoints: {
           health: 'GET /health',

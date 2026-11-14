@@ -289,7 +289,7 @@ async function createAgent(
     modelService.getByKey(providerId, modelId)
   } catch (error) {
     if (isDataApiError(error) && error.code === DataApiErrorCode.NOT_FOUND) {
-      throw new Error(`Model is not configured in Cherry Studio: ${parsedModel.data}`)
+      throw new Error(`Model is not configured in 天枢: ${parsedModel.data}`)
     }
     throw error
   }
@@ -698,8 +698,7 @@ const ASSISTANT_TOOLS: Record<AssistantToolName, (server: McpServer, defaultMode
     server.registerTool(
       'navigate',
       {
-        description:
-          'Create a clickable link to a Cherry Studio route from product_info. Prefer it over written UI steps.',
+        description: 'Create a clickable link to a 天枢 route from product_info. Prefer it over written UI steps.',
         inputSchema: NavigateInputSchema
       },
       async (args) => navigate(args)
@@ -709,7 +708,7 @@ const ASSISTANT_TOOLS: Record<AssistantToolName, (server: McpServer, defaultMode
       'diagnose',
       {
         description:
-          'Read Cherry Studio runtime state for troubleshooting: app info, providers, connectivity, logs, MCP status.',
+          'Read 天枢 runtime state for troubleshooting: app info, providers, connectivity, logs, MCP status.',
         inputSchema: DiagnoseInputSchema
       },
       async (args, ctx) => diagnose(args, ctx.mcpReq.signal)
@@ -718,7 +717,7 @@ const ASSISTANT_TOOLS: Record<AssistantToolName, (server: McpServer, defaultMode
     server.registerTool(
       'product_info',
       {
-        description: 'Read Cherry Studio product facts from the installed manifest. Request only the section you need.',
+        description: 'Read 天枢 product facts from the installed manifest. Request only the section you need.',
         inputSchema: ProductInfoInputSchema
       },
       async (args) => productInfo(args)

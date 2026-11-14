@@ -52,6 +52,8 @@ files:
   - "!.bin"
   - "!._*"
   - "!*.log"
+  # Scratch files created while verifying a fork build must never reach the installer.
+  - "!tmp-*"
   - "!stats.html"
   - "!*.md"
   - "!**/*.{iml,o,hprof,orig,pyc,pyo,rbc,swp,csproj,sln,xproj}"
@@ -168,15 +170,15 @@ mac:
   extendInfo:
     NSCameraUsageDescription: Application requests access to the device's camera.
     NSMicrophoneUsageDescription: Application requests access to the device's microphone.
-    NSSpeechRecognitionUsageDescription: Cherry Studio transcribes voice recordings on this device.
+    NSSpeechRecognitionUsageDescription: 天枢 transcribes voice recordings on this device.
     NSDocumentsFolderUsageDescription: Application requests access to the user's Documents folder.
     NSDownloadsFolderUsageDescription: Application requests access to the user's Downloads folder.
-    NSCalendarsUsageDescription: Cherry Studio allows local MCP servers to read and manage your calendar events.
-    NSCalendarsFullAccessUsageDescription: Cherry Studio allows local MCP servers to read and manage your calendar events.
-    NSCalendarsWriteOnlyAccessUsageDescription: Cherry Studio allows local MCP servers to create calendar events.
-    NSRemindersUsageDescription: Cherry Studio allows local MCP servers to read and manage your reminders.
-    NSRemindersFullAccessUsageDescription: Cherry Studio allows local MCP servers to read and manage your reminders.
-    NSAppleEventsUsageDescription: Cherry Studio allows local MCP servers to control other applications using AppleScript.
+    NSCalendarsUsageDescription: 天枢 allows local MCP servers to read and manage your calendar events.
+    NSCalendarsFullAccessUsageDescription: 天枢 allows local MCP servers to read and manage your calendar events.
+    NSCalendarsWriteOnlyAccessUsageDescription: 天枢 allows local MCP servers to create calendar events.
+    NSRemindersUsageDescription: 天枢 allows local MCP servers to read and manage your reminders.
+    NSRemindersFullAccessUsageDescription: 天枢 allows local MCP servers to read and manage your reminders.
+    NSAppleEventsUsageDescription: 天枢 allows local MCP servers to control other applications using AppleScript.
   target:
     - target: dmg
     - target: zip
@@ -209,7 +211,7 @@ linux:
   category: Utility
   desktop:
     entry:
-      Name: Cherry Studio
+      Name: 天枢
       StartupWMClass: CherryStudio
   mimeTypes:
     - x-scheme-handler/cherrystudio
@@ -226,11 +228,11 @@ artifactBuildCompleted: scripts/packaging/artifact-build-completed.js
 releaseInfo:
   releaseNotes: |
     <!--LANG:en-->
-    Cherry Studio 2.2.2 - Agent Approvals, Provider Fixes, and Polish
+    Tianshu 2.2.2 - Agent Approvals, Provider Fixes, and Polish
 
     ✨ New Features
     - [Computer Use] Computer Use is now on by default and asks before accessing each app. Choose Always, Approve for session, or Reject, and manage saved approvals in Settings. Bypass mode skips these prompts without saving permissions. (action required: turn it off in Settings if you do not want it.)
-    - [Skills] Added an "Export skills to external agents" switch in Settings → Skills. It is off by default for new installations, so the shared skills directory is no longer created without an explicit opt-in; installations that already exported keep it on, and turning it off removes only the links Cherry Studio created.
+    - [Skills] Added an "Export skills to external agents" switch in Settings → Skills. It is off by default for new installations, so the shared skills directory is no longer created without an explicit opt-in; installations that already exported keep it on, and turning it off removes only the links Tianshu created.
     - [Agent] Agents on DeepSeek models now show a short intent line above each tool call. Agent sessions keep tool steps expanded by default and fold repeated calls of the same kind.
     - [App] Added Polish language support.
 
@@ -259,12 +261,26 @@ releaseInfo:
     - [UI] Website favicons stay visible in dark mode with a soft light-gray backplate while keeping their original colors.
     - [Updater] Release notes in the update dialog now follow the app's resolved language, including when the app follows the system language.
 
+    🀄 Tianshu fork (this build)
+
+    - [Sync] Rebased onto upstream main (all of v2.2.2 plus 39 later commits), every fork change preserved.
+    - [Brand] App name, icon, database file and config directory are Tianshu; no Cherry branding in the UI.
+    - [Trimmed] No subscription, quota or plan surfaces and no personal-info page; the account menu keeps only notifications, appearance, help and settings.
+    - [Bundled] Five skills ship with the installer (docx, pptx, xlsx, pdf, webapp-testing) and are ready on first launch.
+    - [Bundled] Five in-process MCP servers are pre-installed on first launch (fetch, sequentialthinking, filesystem, git, memory); git writes require approval, filesystem is scoped to the workspace, memory points at the app config directory.
+    - [Fix] Upgrading no longer mistakes the Tianshu database for a 1.x profile (legacy detection now accepts `tianshu.sqlite`).
+    - [Brand] Cleaned Cherry leftovers reintroduced by 2.2.2 code: the OAuth consent title, tray tooltip, protocol handler name, sub-window titles, API gateway docs and several error messages now say Tianshu.
+    - [MCP] Installing a server that matches a bundled preset now reuses the preset row instead of creating a duplicate.
+    - [MCP] While an interactive OAuth connect is pending, the MCP card version probe is capped at 60 seconds so the toggle cannot stay disabled.
+
+    - [Version] Versions follow upstream major.minor with a fork patch: v2.2.2-tianshu.8.
+
     <!--LANG:zh-CN-->
-    Cherry Studio 2.2.2 - 智能体审批、服务商修复与波兰语支持
+    天枢 2.2.2 - 智能体审批、服务商修复与波兰语支持
 
     ✨ 新功能
     - [电脑操作] 电脑操作现在默认开启，并在访问每个应用前请求批准。可选择「始终允许」「本次会话允许」或「拒绝」，并可在设置中管理已保存的批准。绕过模式会跳过这些提示且不保存权限。（需要操作：如不希望启用，请在设置中关闭。）
-    - [技能] 在「设置 → 技能」新增「导出技能给外部 Agent」开关。新安装默认关闭，不再未经同意就创建共享技能目录；此前已经导出的安装升级后保持开启，关闭后只会移除 Cherry Studio 创建的链接。
+    - [技能] 在「设置 → 技能」新增「导出技能给外部 Agent」开关。新安装默认关闭，不再未经同意就创建共享技能目录；此前已经导出的安装升级后保持开启，关闭后只会移除 天枢 创建的链接。
     - [智能体] 使用 DeepSeek 模型的智能体现在会在每次工具调用上方显示一句简短意图。智能体会话默认展开工具步骤，并折叠同类的重复调用。
     - [应用] 新增波兰语支持。
 
@@ -292,4 +308,18 @@ releaseInfo:
     - [诊断] 诊断工具不再为 CherryAI 和 Cherry Cloud 误报缺少 API Key 或模型列表不可用；Cherry Cloud 未登录时会提示登录。
     - [界面] 深色模式下网站图标通过柔和的浅灰底板保持清晰，同时保留原始颜色。
     - [更新] 更新对话框中的版本说明现在会使用应用实际生效的语言，包括跟随系统语言的情况。
+    🀄 天枢定制（本版）
+
+    - [同步] 基于上游 main 重做合并（含 v2.2.2 全部内容，另多 39 个提交），保留全部天枢改造。
+    - [品牌] 应用名、图标、数据库文件名、配置目录均为天枢，界面无 Cherry 品牌残留。
+    - [精简] 无订阅 / 额度 / 套餐入口，无「个人信息」页；账户菜单只保留通知、外观、帮助、设置。
+    - [内置] 5 个内置技能（docx、pptx、xlsx、pdf、webapp-testing）随包发布，首次启动即可用。
+    - [内置] 5 个内置 MCP（fetch、sequentialthinking、filesystem、git、memory）首次启动预装；git 写操作需审批，filesystem 限定工作区，memory 指向应用配置目录。
+    - [修复] 升级时不再把天枢数据库误判为 1.x 旧版本（旧版检测同时识别 `tianshu.sqlite`）。
+    - [品牌] 清理 2.2.2 新增代码带回的 Cherry 残留：OAuth 授权页标题、托盘提示、协议注册名、独立窗标题、API 网关文档与若干错误提示均改为天枢。
+    - [MCP] 智能体安装与内置预设同名的服务器时改为复用内置行，不再产生重复记录。
+    - [MCP] 交互式授权连接期间，MCP 卡片的版本探测增加 60 秒上限，开关不再长时间不可点。
+
+    - [版本] 跟随上游 major.minor、本体递增 patch：v2.2.2-tianshu.8。
+
     <!--LANG:END-->
