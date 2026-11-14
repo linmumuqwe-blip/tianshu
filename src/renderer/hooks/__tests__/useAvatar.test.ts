@@ -5,7 +5,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 const ipcRequest = vi.fn()
 vi.mock('@renderer/ipc', () => ({ ipcApi: { request: (...args: any[]) => ipcRequest(...args) } }))
 
-import UserAvatar from '@renderer/assets/images/avatar.svg'
+import AppLogo from '@renderer/assets/images/logo.png'
+// This fork renders the 天枢 logo as the built-in avatar instead of the upstream placeholder.
 
 import useAvatar from '../useAvatar'
 
@@ -41,7 +42,7 @@ describe('useAvatar', () => {
     const { result } = renderHook(() => useAvatar())
 
     await waitFor(() => expect(ipcRequest).toHaveBeenCalled())
-    expect(result.current).toBe(UserAvatar)
+    expect(result.current).toBe(AppLogo)
   })
 
   it('falls back to the default when the file IPC rejects', async () => {
@@ -51,7 +52,7 @@ describe('useAvatar', () => {
     const { result } = renderHook(() => useAvatar())
 
     await waitFor(() => expect(ipcRequest).toHaveBeenCalled())
-    expect(result.current).toBe(UserAvatar)
+    expect(result.current).toBe(AppLogo)
   })
 
   it('keeps the current avatar when an older file resolution completes later', async () => {
@@ -67,7 +68,7 @@ describe('useAvatar', () => {
     MockUsePreferenceUtils.setPreferenceValue('app.user.avatar', 'file:id-4')
 
     const { result, rerender } = renderHook(() => useAvatar())
-    expect(result.current).toBe(UserAvatar)
+    expect(result.current).toBe(AppLogo)
 
     MockUsePreferenceUtils.setPreferenceValue('app.user.avatar', 'file:id-5')
     rerender()

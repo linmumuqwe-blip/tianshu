@@ -64,30 +64,33 @@ describe('FileEditService persistence contract', () => {
     }
   }
 
-    // Windows normalizes `link/..` lexically before touching the reparse point, so the
+  // Windows normalizes `link/..` lexically before touching the reparse point, so the
   // assertion's POSIX symlink semantics (resolve the link, then `..`) cannot hold on a
   // junction; the POSIX CI shard keeps this covered.
-  it.skipIf(process.platform === 'win32')('reads and saves through symlink-parent traversal without touching the lexical sibling', async () => {
-    await mkdir(path.join(root, 'a'))
-    await mkdir(path.join(root, 'other', 'dir'), { recursive: true })
-    await symlink(path.join(root, 'other', 'dir'), path.join(root, 'a', 'link'), 'junction')
-    const intended = path.join(root, 'other', 'note.md')
-    const sibling = path.join(root, 'a', 'note.md')
-    await writeFile(intended, 'intended')
-    await writeFile(sibling, 'sibling')
-    const target = AbsoluteFilePathSchema.parse(`${root}/a/link/../note.md`)
-    const { resource, snapshot } = await open({ kind: 'path', path: target })
-    expect(new TextDecoder().decode(snapshot.data)).toBe('intended')
-    expect(
-      await service.write(owner, {
-        editId: resource.editId,
-        expected: snapshot.baseline,
-        data: bytes('saved')
-      })
-    ).toMatchObject({ metadataRecoveryPending: false })
-    expect(await readFile(intended, 'utf8')).toBe('saved')
-    expect(await readFile(sibling, 'utf8')).toBe('sibling')
-  })
+  it.skipIf(process.platform === 'win32')(
+    'reads and saves through symlink-parent traversal without touching the lexical sibling',
+    async () => {
+      await mkdir(path.join(root, 'a'))
+      await mkdir(path.join(root, 'other', 'dir'), { recursive: true })
+      await symlink(path.join(root, 'other', 'dir'), path.join(root, 'a', 'link'), 'junction')
+      const intended = path.join(root, 'other', 'note.md')
+      const sibling = path.join(root, 'a', 'note.md')
+      await writeFile(intended, 'intended')
+      await writeFile(sibling, 'sibling')
+      const target = AbsoluteFilePathSchema.parse(`${root}/a/link/../note.md`)
+      const { resource, snapshot } = await open({ kind: 'path', path: target })
+      expect(new TextDecoder().decode(snapshot.data)).toBe('intended')
+      expect(
+        await service.write(owner, {
+          editId: resource.editId,
+          expected: snapshot.baseline,
+          data: bytes('saved')
+        })
+      ).toMatchObject({ metadataRecoveryPending: false })
+      expect(await readFile(intended, 'utf8')).toBe('saved')
+      expect(await readFile(sibling, 'utf8')).toBe('sibling')
+    }
+  )
 
   it.each(['path', 'entry'] as const)(
     'edits a final symlink through a %s handle without replacing the link',
@@ -137,19 +140,22 @@ describe('FileEditService persistence contract', () => {
     expect(await readFile(second, 'utf8')).toBe('base')
   })
 
-    // Windows normalizes `link/..` lexically before touching the reparse point, so the
+  // Windows normalizes `link/..` lexically before touching the reparse point, so the
   // assertion's POSIX symlink semantics (resolve the link, then `..`) cannot hold on a
   // junction; the POSIX CI shard keeps this covered.
-  it.skipIf(process.platform === 'win32')('denies managed storage reached through symlink-parent traversal', async () => {
-    await mkdir(path.join(root, 'managed', 'child'))
-    await symlink(path.join(root, 'managed', 'child'), path.join(root, 'link'), 'junction')
-    await writeFile(path.join(root, 'managed', 'secret.md'), 'protected')
-    await writeFile(path.join(root, 'secret.md'), 'decoy')
-    await expect(
-      open({ kind: 'path', path: AbsoluteFilePathSchema.parse(`${root}/link/../secret.md`) })
-    ).rejects.toThrow()
-    expect(await readFile(path.join(root, 'managed', 'secret.md'), 'utf8')).toBe('protected')
-  })
+  it.skipIf(process.platform === 'win32')(
+    'denies managed storage reached through symlink-parent traversal',
+    async () => {
+      await mkdir(path.join(root, 'managed', 'child'))
+      await symlink(path.join(root, 'managed', 'child'), path.join(root, 'link'), 'junction')
+      await writeFile(path.join(root, 'managed', 'secret.md'), 'protected')
+      await writeFile(path.join(root, 'secret.md'), 'decoy')
+      await expect(
+        open({ kind: 'path', path: AbsoluteFilePathSchema.parse(`${root}/link/../secret.md`) })
+      ).rejects.toThrow()
+      expect(await readFile(path.join(root, 'managed', 'secret.md'), 'utf8')).toBe('protected')
+    }
+  )
 
   it('rejects an unfinished acquisition when the file service stops', async () => {
     const target = AbsoluteFilePathSchema.parse(path.join(root, 'first.md'))

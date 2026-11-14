@@ -163,16 +163,15 @@ describe('GitCode sync recovery', () => {
       })
       process.stdout.write(args.includes('--binary') ? output : output.replace(/\\n/g, '\\r\\n'))
       `,
-        { mode: 0o755 }
-      )
-      const result = run({ RUNNER_OS: 'Windows' })
-      expect(result.status, result.stderr).toBe(0)
-      expect(requests().find((call) => call.method === 'POST').payload.release_status).toBe('latest')
-      const uploads = requests().filter((call) => call.method === 'PUT')
-      expect(uploads).toHaveLength(5)
-      expect(uploads.every((call) => !/[\r\n]/.test(call.url))).toBe(true)
-    }
-  )
+      { mode: 0o755 }
+    )
+    const result = run({ RUNNER_OS: 'Windows' })
+    expect(result.status, result.stderr).toBe(0)
+    expect(requests().find((call) => call.method === 'POST').payload.release_status).toBe('latest')
+    const uploads = requests().filter((call) => call.method === 'PUT')
+    expect(uploads).toHaveLength(5)
+    expect(uploads.every((call) => !/[\r\n]/.test(call.url))).toBe(true)
+  })
 
   it('fetches each COS attachment once and uploads installers before update manifests', () => {
     const result = run({ RELEASE_FROM_COS: 'true', RETRY_UPLOAD: 'true' })

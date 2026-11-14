@@ -268,7 +268,7 @@ describe('Sidebar resize handle', () => {
     expect(getByText('Chat')).toBeInTheDocument()
   })
 
-    // This build has no account/subscription surface: `Sidebar` no longer takes the
+  // This build has no account/subscription surface: `Sidebar` no longer takes the
   // upstream `renderUserTrigger` prop, so the account entry cannot render.
   it.skip.each([
     { name: 'icon', width: SIDEBAR_ICON_WIDTH, isFloating: false },

@@ -163,9 +163,9 @@ describe('withReasoningTimingMetadata', () => {
 
   it('preserves the anthropic signature in the accumulated final message', async () => {
     // Fixed clock: this case asserts the metadata plumbing, so it must not depend on how
-        // many performance.now() calls the pipe performs per chunk (the 350ms delta itself
-        // is covered by the cases that feed the transform directly).
-        vi.spyOn(performance, 'now').mockReturnValue(1000)
+    // many performance.now() calls the pipe performs per chunk (the 350ms delta itself
+    // is covered by the cases that feed the transform directly).
+    vi.spyOn(performance, 'now').mockReturnValue(1000)
 
     const result = await pipeStreamLoop(
       withReasoningTimingMetadata(
@@ -223,9 +223,9 @@ describe('withReasoningTimingMetadata', () => {
 
   it('feeds the same thinkingMs into broadcast chunks and the accumulated final message', async () => {
     // Fixed clock: this case asserts the metadata plumbing, so it must not depend on how
-        // many performance.now() calls the pipe performs per chunk (the 350ms delta itself
-        // is covered by the cases that feed the transform directly).
-        vi.spyOn(performance, 'now').mockReturnValue(1000)
+    // many performance.now() calls the pipe performs per chunk (the 350ms delta itself
+    // is covered by the cases that feed the transform directly).
+    vi.spyOn(performance, 'now').mockReturnValue(1000)
 
     const broadcastChunks: UIMessageChunk[] = []
     const result = await pipeStreamLoop(
@@ -259,9 +259,9 @@ describe('withReasoningTimingMetadata', () => {
 
   it('preserves reasoning-start provider metadata in the accumulated final message', async () => {
     // Fixed clock: this case asserts the metadata plumbing, so it must not depend on how
-        // many performance.now() calls the pipe performs per chunk (the 350ms delta itself
-        // is covered by the cases that feed the transform directly).
-        vi.spyOn(performance, 'now').mockReturnValue(1000)
+    // many performance.now() calls the pipe performs per chunk (the 350ms delta itself
+    // is covered by the cases that feed the transform directly).
+    vi.spyOn(performance, 'now').mockReturnValue(1000)
 
     const result = await pipeStreamLoop(
       withReasoningTimingMetadata(

@@ -341,8 +341,8 @@ describe('ClaudeCodeProcessManager', () => {
   })
 
   it('signals only tracked children that are still live', () => {
-  // On Windows a child with a pid is torn down through killProcessTree(taskkill), which cannot be
-  // observed through child.kill; these cases cover the plain signal path, so they run without a pid.
+    // On Windows a child with a pid is torn down through killProcessTree(taskkill), which cannot be
+    // observed through child.kill; these cases cover the plain signal path, so they run without a pid.
     const live = createFakeChild({ pid: undefined })
     const alreadyExited = createFakeChild({ pid: undefined })
     const spawnProcess = vi.fn().mockReturnValueOnce(live.process).mockReturnValueOnce(alreadyExited.process)
@@ -359,8 +359,8 @@ describe('ClaudeCodeProcessManager', () => {
   })
 
   it('sweeps live children on service stop', async () => {
-  // On Windows a child with a pid is torn down through killProcessTree(taskkill), which cannot be
-  // observed through child.kill; these cases cover the plain signal path, so they run without a pid.
+    // On Windows a child with a pid is torn down through killProcessTree(taskkill), which cannot be
+    // observed through child.kill; these cases cover the plain signal path, so they run without a pid.
     const child = createFakeChild({ pid: undefined })
     const manager = new TestProcessManager(vi.fn(() => child.process))
     manager.spawn(spawnOptions)
@@ -370,8 +370,8 @@ describe('ClaudeCodeProcessManager', () => {
   })
 
   it('absorbs child kill failures', () => {
-  // On Windows a child with a pid is torn down through killProcessTree(taskkill), which cannot be
-  // observed through child.kill; these cases cover the plain signal path, so they run without a pid.
+    // On Windows a child with a pid is torn down through killProcessTree(taskkill), which cannot be
+    // observed through child.kill; these cases cover the plain signal path, so they run without a pid.
     const child = createFakeChild({ pid: undefined })
     child.kill.mockImplementation(() => {
       throw new Error('kill failed')

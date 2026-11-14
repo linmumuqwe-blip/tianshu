@@ -587,35 +587,39 @@ it('restores nested children under their immediate parent after an attachment fa
 // Stopping one native task must not close the Query owner or interrupt a sibling's projection.
 // Windows-only gap: the fixture never observes the CLI's process exit, so shutdown reports
 // `process-exit-unconfirmed` before the sibling's projection can be asserted.
-it.skipIf(process.platform === 'win32')('stops one background child while its sibling persists its answer', async () => {
-  const test = await desktop()
-  const connection = await test.connect()
-  await connection.send(test.input('Two background children'))
-  const root = await test.request()
-  root.reply.block(spawnChild('toolu_stop', true))
-  root.reply.block(spawnChild('toolu_keep', true))
-  root.reply.finish('tool_use')
-  const requests = [await test.request(), await test.request(), await test.request()]
-  const parent = requests.find((request) => JSON.stringify(request.body.messages).includes('tool_result'))!
-  const stopped = requests.find(
-    (request) => request !== parent && JSON.stringify(request.body.messages).includes('Child toolu_stop')
-  )!
-  const kept = requests.find((request) => request !== parent && request !== stopped)!
-  parent.reply.block({ type: 'text', text: 'Parent done' })
-  parent.reply.finish()
-  await test.wait('turn-complete')
-  const { tasks } = await test.wait('background-tasks', (event) =>
-    event.tasks.some((task) => task.toolCallId === 'toolu_stop')
-  )
-  const task = tasks.find((task) => task.toolCallId === 'toolu_stop')!
-  expect(await connection.stopTask!(task.id)).toBe(true)
-  await stopped.reply.closed
-  kept.reply.block({ type: 'text', text: 'Sibling survived' })
-  kept.reply.finish()
-  const context = contexts.findChild(test.sessionId, 'toolu_keep')!
-  await expect.poll(() => JSON.stringify(savedChildView(context).messages)).toContain('Sibling survived')
-  expect(test.events.filter((event) => event.type === 'error')).toEqual([])
-}, 30000)
+it.skipIf(process.platform === 'win32')(
+  'stops one background child while its sibling persists its answer',
+  async () => {
+    const test = await desktop()
+    const connection = await test.connect()
+    await connection.send(test.input('Two background children'))
+    const root = await test.request()
+    root.reply.block(spawnChild('toolu_stop', true))
+    root.reply.block(spawnChild('toolu_keep', true))
+    root.reply.finish('tool_use')
+    const requests = [await test.request(), await test.request(), await test.request()]
+    const parent = requests.find((request) => JSON.stringify(request.body.messages).includes('tool_result'))!
+    const stopped = requests.find(
+      (request) => request !== parent && JSON.stringify(request.body.messages).includes('Child toolu_stop')
+    )!
+    const kept = requests.find((request) => request !== parent && request !== stopped)!
+    parent.reply.block({ type: 'text', text: 'Parent done' })
+    parent.reply.finish()
+    await test.wait('turn-complete')
+    const { tasks } = await test.wait('background-tasks', (event) =>
+      event.tasks.some((task) => task.toolCallId === 'toolu_stop')
+    )
+    const task = tasks.find((task) => task.toolCallId === 'toolu_stop')!
+    expect(await connection.stopTask!(task.id)).toBe(true)
+    await stopped.reply.closed
+    kept.reply.block({ type: 'text', text: 'Sibling survived' })
+    kept.reply.finish()
+    const context = contexts.findChild(test.sessionId, 'toolu_keep')!
+    await expect.poll(() => JSON.stringify(savedChildView(context).messages)).toContain('Sibling survived')
+    expect(test.events.filter((event) => event.type === 'error')).toEqual([])
+  },
+  30000
+)
 
 // A native reset must select a fresh context without losing the old saved root identity.
 it('binds repeated native resets after Main captures a prewarm branch head, retaining earlier contexts', async () => {

@@ -6,5 +6,4 @@ export const route = '/settings/about'
 // the update-check row (the updater is disabled) nor the debug-tools action, so the About
 // section is intentionally empty — an indexed row without a JSX anchor would be a dead
 // search hit.
-export const entries: SettingsSearchEntry[] = [
-]
+export const entries: SettingsSearchEntry[] = []

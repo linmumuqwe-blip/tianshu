@@ -1,10 +1,4 @@
-import {
-  ChevronRight,
-  CircleQuestionMark,
-  FileArchive,
-  Sparkles,
-  Stethoscope
-} from 'lucide-react'
+import { ChevronRight, CircleQuestionMark, FileArchive, Sparkles, Stethoscope } from 'lucide-react'
 import { useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 

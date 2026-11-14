@@ -53,7 +53,7 @@ describe('useProviderModelSync', () => {
     resolveCreateModelEndpointTypesMock.mockReturnValue(undefined)
   })
 
-  it('consults the remote list without creating when existing models are supplied', async () => {
+  it('disables fallback model fetching when existing models are supplied', async () => {
     const existingModels = [{ id: 'openai:model-alpha', providerId: 'openai', name: 'Alpha' }] as any
     const { result } = renderHook(() => useProviderModelSync('openai', { existingModels }))
 
@@ -69,7 +69,7 @@ describe('useProviderModelSync', () => {
       }
     )
     expect(dataApiGetMock).not.toHaveBeenCalled()
-    expect(fetchResolvedProviderModelsMock).toHaveBeenCalledWith('openai')
+    expect(fetchResolvedProviderModelsMock).not.toHaveBeenCalled()
     expect(createModelsMock).not.toHaveBeenCalled()
   })
 
@@ -87,7 +87,7 @@ describe('useProviderModelSync', () => {
     expect(dataApiGetMock).toHaveBeenCalledWith('/models', {
       query: { providerId: 'zhipu' }
     })
-    expect(fetchResolvedProviderModelsMock).toHaveBeenCalledWith('zhipu')
+    expect(fetchResolvedProviderModelsMock).not.toHaveBeenCalled()
     expect(createModelsMock).not.toHaveBeenCalled()
   })
 

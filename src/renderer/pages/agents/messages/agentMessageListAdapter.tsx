@@ -529,7 +529,7 @@ export function useAgentMessageListProviderValue({
       openBrowserUrl,
       openExternalUrl: openExternalUrl ?? leafCapabilities.openExternalUrl,
       navigateToRoute,
-          respondToolApproval,
+      respondToolApproval,
       resolvePath,
       isDirectory,
       openPath,

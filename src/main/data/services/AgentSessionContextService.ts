@@ -13,10 +13,10 @@ import {
   type AgentSessionContextRow,
   type AgentSessionCheckpoints
 } from '@data/db/schemas/agentSessionContext'
+import { agentSessionMessageTable as messageTable } from '@data/db/schemas/agentSessionMessage'
 import type { DbOrTx } from '@data/db/types'
 
 import { ensureAgentSessionRootTx, getAgentSessionHead, readAgentSessionAncestry } from './agentSessionMessageTree'
-import { agentSessionMessageTable as messageTable } from '@data/db/schemas/agentSessionMessage'
 import { agentSessionService } from './AgentSessionService'
 
 const locatorSchema = z.discriminatedUnion('kind', [

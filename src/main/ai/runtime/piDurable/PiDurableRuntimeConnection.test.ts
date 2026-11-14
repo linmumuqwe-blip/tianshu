@@ -907,8 +907,7 @@ describe('desktop Pi Durable connection', () => {
     }
     // Windows has no bash: drive the durable runtime through the shell the host actually provides.
     const shellTool = process.platform === 'win32' ? 'powershell' : 'bash'
-    const shellCommand =
-      process.platform === 'win32' ? "Write-Output 'native-telemetry'" : 'printf native-telemetry'
+    const shellCommand = process.platform === 'win32' ? "Write-Output 'native-telemetry'" : 'printf native-telemetry'
     setScript([
       {
         ...assistantReply(''),

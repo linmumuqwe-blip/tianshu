@@ -113,77 +113,83 @@ describe('AppService', () => {
     expect(setLoginItemSettingsMock).toHaveBeenNthCalledWith(2, { openAtLogin: false })
   })
 
-  it.skipIf(process.platform !== 'linux')('serializes Linux updates and converges to the latest preference', async () => {
-    platform.isLinux = true
-    platform.isWin = false
-    const service = new AppService()
-    activeServices.push(service)
-    await service._doInit()
-    await vi.waitFor(() => expect(removeMock).toHaveBeenCalledOnce())
-    removeMock.mockClear()
+  it.skipIf(process.platform !== 'linux')(
+    'serializes Linux updates and converges to the latest preference',
+    async () => {
+      platform.isLinux = true
+      platform.isWin = false
+      const service = new AppService()
+      activeServices.push(service)
+      await service._doInit()
+      await vi.waitFor(() => expect(removeMock).toHaveBeenCalledOnce())
+      removeMock.mockClear()
 
-    const writeGate = deferred()
-    let writeStarted!: () => void
-    const writeStartedPromise = new Promise<void>((resolve) => {
-      writeStarted = resolve
-    })
-    atomicWriteFileMock.mockImplementation(async (target: string) => {
-      writeStarted()
-      await writeGate.promise
-      linuxFiles.add(target)
-    })
+      const writeGate = deferred()
+      let writeStarted!: () => void
+      const writeStartedPromise = new Promise<void>((resolve) => {
+        writeStarted = resolve
+      })
+      atomicWriteFileMock.mockImplementation(async (target: string) => {
+        writeStarted()
+        await writeGate.promise
+        linuxFiles.add(target)
+      })
 
-    MockMainPreferenceServiceUtils.setPreferenceValue('app.launch_on_boot', true)
-    await writeStartedPromise
-    MockMainPreferenceServiceUtils.setPreferenceValue('app.launch_on_boot', false)
-    writeGate.resolve()
+      MockMainPreferenceServiceUtils.setPreferenceValue('app.launch_on_boot', true)
+      await writeStartedPromise
+      MockMainPreferenceServiceUtils.setPreferenceValue('app.launch_on_boot', false)
+      writeGate.resolve()
 
-    await vi.waitFor(() => expect(removeMock).toHaveBeenCalledOnce())
-    expect(linuxFiles.has(desktopFile)).toBe(false)
-  })
+      await vi.waitFor(() => expect(removeMock).toHaveBeenCalledOnce())
+      expect(linuxFiles.has(desktopFile)).toBe(false)
+    }
+  )
 
-  it.skipIf(process.platform !== 'linux')('waits for in-flight Linux updates before stopping and resubscribes on restart', async () => {
-    platform.isLinux = true
-    platform.isWin = false
-    const service = new AppService()
-    activeServices.push(service)
-    await service._doInit()
-    await vi.waitFor(() => expect(removeMock).toHaveBeenCalledOnce())
-    removeMock.mockClear()
+  it.skipIf(process.platform !== 'linux')(
+    'waits for in-flight Linux updates before stopping and resubscribes on restart',
+    async () => {
+      platform.isLinux = true
+      platform.isWin = false
+      const service = new AppService()
+      activeServices.push(service)
+      await service._doInit()
+      await vi.waitFor(() => expect(removeMock).toHaveBeenCalledOnce())
+      removeMock.mockClear()
 
-    const writeGate = deferred()
-    let writeStarted!: () => void
-    const writeStartedPromise = new Promise<void>((resolve) => {
-      writeStarted = resolve
-    })
-    atomicWriteFileMock.mockImplementation(async (target: string) => {
-      writeStarted()
-      await writeGate.promise
-      linuxFiles.add(target)
-    })
+      const writeGate = deferred()
+      let writeStarted!: () => void
+      const writeStartedPromise = new Promise<void>((resolve) => {
+        writeStarted = resolve
+      })
+      atomicWriteFileMock.mockImplementation(async (target: string) => {
+        writeStarted()
+        await writeGate.promise
+        linuxFiles.add(target)
+      })
 
-    MockMainPreferenceServiceUtils.setPreferenceValue('app.launch_on_boot', true)
-    await writeStartedPromise
-    let stopped = false
-    const stopPromise = service._doStop().then(() => {
-      stopped = true
-    })
-    await Promise.resolve()
-    expect(stopped).toBe(false)
+      MockMainPreferenceServiceUtils.setPreferenceValue('app.launch_on_boot', true)
+      await writeStartedPromise
+      let stopped = false
+      const stopPromise = service._doStop().then(() => {
+        stopped = true
+      })
+      await Promise.resolve()
+      expect(stopped).toBe(false)
 
-    writeGate.resolve()
-    await stopPromise
-    expect(linuxFiles.has(desktopFile)).toBe(true)
+      writeGate.resolve()
+      await stopPromise
+      expect(linuxFiles.has(desktopFile)).toBe(true)
 
-    MockMainPreferenceServiceUtils.setPreferenceValue('app.launch_on_boot', false)
-    await new Promise<void>((resolve) => setImmediate(resolve))
-    expect(removeMock).not.toHaveBeenCalled()
-    expect(linuxFiles.has(desktopFile)).toBe(true)
+      MockMainPreferenceServiceUtils.setPreferenceValue('app.launch_on_boot', false)
+      await new Promise<void>((resolve) => setImmediate(resolve))
+      expect(removeMock).not.toHaveBeenCalled()
+      expect(linuxFiles.has(desktopFile)).toBe(true)
 
-    await service._doInit()
-    await vi.waitFor(() => expect(removeMock).toHaveBeenCalledOnce())
-    expect(linuxFiles.has(desktopFile)).toBe(false)
-  })
+      await service._doInit()
+      await vi.waitFor(() => expect(removeMock).toHaveBeenCalledOnce())
+      expect(linuxFiles.has(desktopFile)).toBe(false)
+    }
+  )
 
   it.skipIf(process.platform !== 'linux')('does not block startup on in-flight Linux reconciliation', async () => {
     platform.isLinux = true
@@ -210,20 +216,23 @@ describe('AppService', () => {
     await vi.waitFor(() => expect(linuxFiles.has(desktopFile)).toBe(true))
   })
 
-  it.skipIf(process.platform !== 'linux')('logs reconciler-driven Linux startup failures without blocking initialization', async () => {
-    platform.isLinux = true
-    platform.isWin = false
-    MockMainPreferenceServiceUtils.setPreferenceValue('app.launch_on_boot', true)
-    const error = Object.assign(new Error('permission denied'), { code: 'EACCES' })
-    ensureDirMock.mockRejectedValueOnce(error)
-    const service = new AppService()
-    activeServices.push(service)
+  it.skipIf(process.platform !== 'linux')(
+    'logs reconciler-driven Linux startup failures without blocking initialization',
+    async () => {
+      platform.isLinux = true
+      platform.isWin = false
+      MockMainPreferenceServiceUtils.setPreferenceValue('app.launch_on_boot', true)
+      const error = Object.assign(new Error('permission denied'), { code: 'EACCES' })
+      ensureDirMock.mockRejectedValueOnce(error)
+      const service = new AppService()
+      activeServices.push(service)
 
-    await expect(service._doInit()).resolves.toBeUndefined()
-    await vi.waitFor(() => expect(loggerErrorMock).toHaveBeenCalledWith('Failed to reconcile launch on boot:', error))
+      await expect(service._doInit()).resolves.toBeUndefined()
+      await vi.waitFor(() => expect(loggerErrorMock).toHaveBeenCalledWith('Failed to reconcile launch on boot:', error))
 
-    expect(atomicWriteFileMock).not.toHaveBeenCalled()
-  })
+      expect(atomicWriteFileMock).not.toHaveBeenCalled()
+    }
+  )
 
   describe('setAppLaunchOnBoot', () => {
     it.skipIf(process.platform !== 'linux')('propagates Linux autostart directory errors', async () => {
@@ -246,20 +255,23 @@ describe('AppService', () => {
       await expect(new AppService().setAppLaunchOnBoot(true)).rejects.toBe(error)
     })
 
-    it.skipIf(process.platform !== 'linux')('writes the required Linux desktop entry using the application executable', async () => {
-      platform.isLinux = true
-      platform.isWin = false
+    it.skipIf(process.platform !== 'linux')(
+      'writes the required Linux desktop entry using the application executable',
+      async () => {
+        platform.isLinux = true
+        platform.isWin = false
 
-      await new AppService().setAppLaunchOnBoot(true)
+        await new AppService().setAppLaunchOnBoot(true)
 
-      expect(ensureDirMock).toHaveBeenCalledWith(autostartDir)
-      expect(atomicWriteFileMock).toHaveBeenCalledWith(desktopFile, expect.any(String))
-      const desktopContent = atomicWriteFileMock.mock.calls[0][1]
-      expect(desktopContent).toContain('Type=Application')
-      expect(desktopContent).toContain(`Exec=${resolvePath('/mock/app.exe_file')}`)
-      expect(desktopContent).toContain('X-GNOME-Autostart-enabled=true')
-      expect(desktopContent).toContain('Hidden=false')
-    })
+        expect(ensureDirMock).toHaveBeenCalledWith(autostartDir)
+        expect(atomicWriteFileMock).toHaveBeenCalledWith(desktopFile, expect.any(String))
+        const desktopContent = atomicWriteFileMock.mock.calls[0][1]
+        expect(desktopContent).toContain('Type=Application')
+        expect(desktopContent).toContain(`Exec=${resolvePath('/mock/app.exe_file')}`)
+        expect(desktopContent).toContain('X-GNOME-Autostart-enabled=true')
+        expect(desktopContent).toContain('Hidden=false')
+      }
+    )
 
     it.skipIf(process.platform !== 'linux')('uses the stable AppImage path in the Linux desktop entry', async () => {
       platform.isLinux = true

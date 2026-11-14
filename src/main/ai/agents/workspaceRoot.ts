@@ -92,7 +92,10 @@ export function firstAvailableWorkspaceDrive(
   exists: (target: string) => boolean = existsSync,
   systemDrive: string | undefined = process.env.SystemDrive
 ): string | undefined {
-  const normalizedSystemDrive = systemDrive?.trim().replace(/[\\/]+$/, '').toUpperCase()
+  const normalizedSystemDrive = systemDrive
+    ?.trim()
+    .replace(/[\\/]+$/, '')
+    .toUpperCase()
   for (const letter of candidates) {
     const drive = `${letter}:`
     if (normalizedSystemDrive === drive.toUpperCase()) continue

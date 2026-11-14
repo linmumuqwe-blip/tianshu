@@ -860,7 +860,7 @@ export function useHomeMessageListProviderValue({
       ...errorActions,
       ...pickMessageLeafActions(leafCapabilities),
       navigateToRoute,
-          removeMessageErrorPart,
+      removeMessageErrorPart,
       openPath,
       openCitationsPanel,
       abortTool,
