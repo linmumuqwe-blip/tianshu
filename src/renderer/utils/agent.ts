@@ -1,6 +1,6 @@
 import type { TFunction } from 'i18next'
 
-import AppLogo from '@renderer/assets/images/logo.png'
+import AppLogoSmall from '@renderer/assets/images/logo-mark-small.png'
 import type { PermissionModeCard } from '@renderer/types/agent'
 import { AGENT_RUNTIME_CAPABILITIES } from '@shared/ai/agentRuntimeCapabilities'
 import { BUILTIN_AGENT_ROLE } from '@shared/ai/builtinAgent'
@@ -38,7 +38,7 @@ export function getAgentAvatarForDisplay(
   avatarSrc?: string
 ) {
   if (avatarSrc) return avatarSrc
-  if (isBuiltinAssistantAgent(configuration)) return AppLogo
+  if (isBuiltinAssistantAgent(configuration)) return AppLogoSmall
   return getAgentAvatar(configuration?.avatar)
 }
 
@@ -64,7 +64,7 @@ export function getAssistantAvatarForDisplay(
 ): string | undefined {
   if (!assistant) return undefined
   if (assistant.avatarSrc) return assistant.avatarSrc
-  if (isStockDefaultAssistant(assistant)) return AppLogo
+  if (isStockDefaultAssistant(assistant)) return AppLogoSmall
   return assistant.emoji?.trim() || DEFAULT_ASSISTANT_EMOJI
 }
 

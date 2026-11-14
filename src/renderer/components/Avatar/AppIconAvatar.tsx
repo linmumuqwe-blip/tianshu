@@ -1,7 +1,13 @@
+import AppMarkSmall from '@renderer/assets/images/logo-mark-small.png'
 import AppLogo from '@renderer/assets/images/logo.png'
 import { cn } from '@renderer/utils/style'
 
 export const APP_ICON_AVATAR_SRC = AppLogo
+
+/** Avatars render at 16–32px, where the detailed app mark collapses into mush, so use the simplified one. */
+export const APP_ICON_AVATAR_SMALL_SRC = AppMarkSmall
+
+const SMALL_MARK_MAX_SIZE = 48
 
 export type AppIconAvatarProps = {
   size?: number
@@ -18,7 +24,7 @@ export function AppIconAvatar({ size = 24, className }: AppIconAvatarProps) {
     <img
       alt=""
       draggable={false}
-      src={AppLogo}
+      src={size <= SMALL_MARK_MAX_SIZE ? AppMarkSmall : AppLogo}
       className={cn('shrink-0 rounded-full object-cover', className)}
       style={{ width: size, height: size }}
     />
