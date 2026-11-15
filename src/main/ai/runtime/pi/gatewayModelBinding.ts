@@ -75,7 +75,7 @@ export async function createPiGatewayModelBinding(
         reasoning: model.capabilities.includes(MODEL_CAPABILITY.REASONING) || model.reasoning !== undefined,
         input: modalities,
         cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
-        contextWindow: resolveAgentContextWindow(model),
+        contextWindow: resolveAgentContextWindow(model, provider),
         maxTokens: model.maxOutputTokens ?? 8_192,
         // CherryIN can omit the signature delta on thinking blocks that must be replayed.
         ...(provider.id === 'cherryin' && api === 'anthropic-messages' ? { compat: { allowEmptySignature: true } } : {})
