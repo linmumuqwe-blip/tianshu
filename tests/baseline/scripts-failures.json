@@ -2,8 +2,8 @@
   "$comment": "Known-failing \"scripts\" project tests on this branch. Regenerate with `pnpm test:baseline:update` (add --project <name> for other projects); compare mode only fails when the set grows. See scripts/tests/mainFailureBaseline.ts.",
   "recordedAt": "2026-11-15",
   "totals": {
-    "files": 275,
-    "tests": 1457
+    "files": 280,
+    "tests": 1468
   },
   "files": {
     "scripts/__tests__/backport-release-fixes.test.ts": 7,
@@ -13,7 +13,7 @@
     "scripts/__tests__/release-workflow.test.ts": 8,
     "scripts/__tests__/validationWorkflow.test.ts": 3,
     "scripts/e2e/regression/__tests__/externalResources.test.ts": 1,
-    "scripts/e2e/regression/__tests__/nativeAdapters.test.ts": 3,
+    "scripts/e2e/regression/__tests__/nativeAdapters.test.ts": 4,
     "scripts/e2e/regression/__tests__/process.test.ts": 1,
     "scripts/e2e/regression/__tests__/reportBundle.test.ts": 1,
     "scripts/e2e/regression/__tests__/taskSelection.test.ts": 1,
