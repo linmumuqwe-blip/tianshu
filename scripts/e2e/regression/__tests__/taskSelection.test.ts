@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { parse } from 'yaml'
 
+import { BASH } from '../../../tests/shell'
 import { caseGrep, parseTaskSelection, resolveWorkflowTasks, selectCases } from '../cases'
 
 describe('combined regression tasks', () => {
@@ -25,7 +26,7 @@ describe('combined regression tasks', () => {
       writeFileSync(join(cli, 'cli.js'), 'process.stdout.write(JSON.stringify(process.argv.slice(2)))')
       for (const scope of ['settings-search', 'all']) {
         const args = JSON.parse(
-          execFileSync('bash', ['-e', '-c', step.run], {
+          execFileSync(BASH, ['-e', '-c', step.run], {
             cwd: root,
             encoding: 'utf8',
             env: { ...process.env, GITHUB_WORKSPACE: root, RUN_DIR: root, SMOKE_SCOPE: scope }

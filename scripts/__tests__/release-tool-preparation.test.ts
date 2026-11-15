@@ -8,6 +8,7 @@ import { parse } from 'yaml'
 
 import { getToolCacheInfo, getToolTargets } from '../release/prepare-tools'
 import { getReleaseTargets } from '../release/targets'
+import { BASH } from '../tests/shell'
 
 const workflowRoot = path.resolve(import.meta.dirname, '../../.github/workflows')
 
@@ -105,7 +106,7 @@ describe('release tool preparation', () => {
       try {
         fs.mkdirSync(path.join(directory, sourcePath, 'scripts'), { recursive: true })
         fs.writeFileSync(path.join(directory, sourcePath, 'scripts/download-binaries.js'), 'module.exports = {}')
-        const result = spawnSync('bash', ['-c', check], { cwd: directory, encoding: 'utf8' })
+        const result = spawnSync(BASH, ['-c', check], { cwd: directory, encoding: 'utf8' })
         expect(result.status).not.toBe(0)
         expect(result.stderr).toContain('does not support packaging tool assets v1')
       } finally {

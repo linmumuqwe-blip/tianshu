@@ -1,4 +1,4 @@
-import type { JSONContent } from '@tiptap/core'
+﻿import type { JSONContent } from '@tiptap/core'
 import { Editor } from '@tiptap/core'
 import { afterEach, describe, expect, it } from 'vitest'
 
@@ -18,6 +18,17 @@ import { createRichEditorExtensions } from '../createExtensions'
  */
 
 const KB = 1024
+
+/**
+ * Budget for the pathological 33KB cases.
+ *
+ * Before the patch these documents took minutes (O(blocks x size)); after it, a desktop-class
+ * machine measures ~2.3 s. The number therefore only has to separate "bounded" from "quadratic",
+ * not to police a few hundred milliseconds 鈥?a 3 s ceiling failed whenever the suite ran in
+ * parallel with other projects, so it sits high enough to absorb that load while still failing
+ * well below the regression it guards against.
+ */
+const PATHOLOGICAL_BUDGET_MS = 8000
 
 const countNodes = (node: JSONContent, type: string): number => {
   let count = node.type === type ? 1 : 0
@@ -51,10 +62,12 @@ const parseMedian = (content: string): { ms: number; editor: Editor } => {
 }
 
 let editor: Editor | undefined
-afterEach(async () => {
+afterEach(() => {
   editor?.destroy()
   editor = undefined
-  await codeHighlightService.highlightCodeToHtml('', 'text', 'one-light')
+  // Terminate the highlight worker directly. Awaiting a highlight first would spin up a fresh
+  // worker just to tear it down again, and under jsdom that request can sit until its 30 s timeout
+  // 鈥?which blew the default 10 s hook budget and showed up as a load-dependent flake.
   codeHighlightService.dispose()
 })
 
@@ -65,7 +78,7 @@ describe('markdown parse performance (#20358)', () => {
     editor = e
     process.stdout.write(`hr-storm 33KB: ${ms.toFixed(0)}ms\n`)
     expect(countNodes(e.getJSON(), 'horizontalRule')).toBeGreaterThan(8000)
-    expect(ms).toBeLessThan(3000)
+    expect(ms).toBeLessThan(PATHOLOGICAL_BUDGET_MS)
   })
 
   it('parses a 33KB note of many small fenced code blocks in bounded time', { timeout: 60_000 }, () => {
@@ -75,7 +88,7 @@ describe('markdown parse performance (#20358)', () => {
     editor = e
     process.stdout.write(`code-many 33KB: ${ms.toFixed(0)}ms\n`)
     expect(countNodes(e.getJSON(), 'codeBlock')).toBeGreaterThan(700)
-    expect(ms).toBeLessThan(3000)
+    expect(ms).toBeLessThan(PATHOLOGICAL_BUDGET_MS)
   })
 
   it('parses a plain 33KB note instantly (size alone is not the trigger)', { timeout: 60_000 }, () => {

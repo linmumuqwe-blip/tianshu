@@ -276,7 +276,11 @@ const dialogModes =
     : (['file', 'multiple', 'directory', 'save', 'save-suggested', 'print', 'message-box'] as const)
 
 // Verify Electron's returned paths after actual native selection and filename commit.
-it.skipIf(!['darwin', 'win32'].includes(process.platform)).each(dialogModes)(
+// Needs a real interactive desktop session (the fixture drives the OS dialog through UI Automation),
+// so it stays opt-in: set CHERRY_E2E_NATIVE_DIALOGS=1 on a machine with a logged-in desktop.
+it
+  .skipIf(!['darwin', 'win32'].includes(process.platform) || process.env.CHERRY_E2E_NATIVE_DIALOGS !== '1')
+  .each(dialogModes)(
   `completes the real ${nativePlatform} %s dialog`,
   async (mode) => {
     const directory = mkdtempSync(join(tmpdir(), 'cherry-native-dialog-'))

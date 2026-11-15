@@ -223,7 +223,10 @@ function githubFixture() {
   }
 }
 
-describe('coordinator against Git repositories and the GitHub API contract', () => {
+// These cases drive real local Git repositories (several commits, pushes and clones per case), which
+// takes well over the 20 s default on Windows filesystems — the earlier per-test timeout produced
+// load-dependent failures rather than real defects.
+describe('coordinator against Git repositories and the GitHub API contract', { timeout: 180_000 }, () => {
   it('dry-runs without repository writes, then imports through a PR and checkpoints only after merge', async () => {
     const f = githubFixture()
     const original = { desktop: f.revision('desktop'), website: f.revision('website') }

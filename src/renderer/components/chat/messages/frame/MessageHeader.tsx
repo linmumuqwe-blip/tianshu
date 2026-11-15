@@ -6,9 +6,11 @@ import { useTranslation } from 'react-i18next'
 
 import { Checkbox, Tooltip } from '@cherrystudio/ui'
 import { useIcon } from '@cherrystudio/ui/icons'
+import { APP_ICON_AVATAR_SRC } from '@renderer/components/Avatar/AppIconAvatar'
 import ModelAvatar from '@renderer/components/Avatar/ModelAvatar'
 import { useTheme } from '@renderer/hooks/useTheme'
 import type { Model } from '@renderer/types/model'
+import { isStockDefaultAssistant } from '@renderer/utils/agent'
 import { getModelLogoRef } from '@renderer/utils/model'
 import { firstLetter, removeLeadingEmoji } from '@renderer/utils/naming'
 
@@ -122,7 +124,13 @@ const MessageHeader: FC<Props> = memo(
     const snapshotAvatarSrc = authorSnapshot?.avatarFileId
       ? meta.assistantAvatarSources?.get(authorSnapshot.avatarFileId)
       : undefined
-    const avatarSource = authorSnapshot ? (snapshotAvatarSrc ?? authorSnapshot.emoji) : assistantProfile?.avatar
+    // A stock assistant's snapshot only freezes its emoji, so past messages would keep rendering the
+    // emoji even after the built-in assistant adopted the product mark. Recognise the default
+    // name + default emoji pair and draw the app icon instead.
+    const snapshotIsStockAssistant = !!authorSnapshot && isStockDefaultAssistant(authorSnapshot)
+    const avatarSource = authorSnapshot
+      ? (snapshotAvatarSrc ?? (snapshotIsStockAssistant ? APP_ICON_AVATAR_SRC : authorSnapshot.emoji))
+      : assistantProfile?.avatar
     const [failedAvatarKey, setFailedAvatarKey] = useState<string>()
     const avatarKey = `${message.id}:${avatarSource}`
     const authorAvatar = failedAvatarKey === avatarKey ? authorSnapshot?.emoji : avatarSource

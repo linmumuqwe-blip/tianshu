@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { parse } from 'yaml'
 
+import { BASH, bashEnv } from '../tests/shell'
 import { createPlan } from '../validation/plan.mjs'
 
 const workflow = parse(readFileSync('.github/workflows/ci.yml', 'utf8'))
@@ -79,8 +80,12 @@ describe('CI preparation and preflight', () => {
     directories.push(cwd)
     writeFileSync(join(cwd, 'pnpm'), '#!/bin/sh\nexit "$INSTALL_EXIT"\n', { mode: 0o755 })
     const envFile = join(cwd, 'environment')
-    const result = spawnSync('bash', ['-e', '-o', 'pipefail', '-c', install.run], {
-      env: { ...process.env, PATH: `${cwd}:${process.env.PATH}`, INSTALL_EXIT: String(exitCode), GITHUB_ENV: envFile }
+    const result = spawnSync(BASH, ['-e', '-o', 'pipefail', '-c', install.run], {
+      env: bashEnv([cwd], {
+        ...process.env,
+        INSTALL_EXIT: String(exitCode),
+        GITHUB_ENV: envFile
+      })
     })
     expect(result.status).toBe(exitCode)
     expect(existsSync(envFile) ? readFileSync(envFile, 'utf8') : '').toBe(
@@ -94,8 +99,8 @@ describe('CI preparation and preflight', () => {
     directories.push(cwd)
     const log = join(cwd, 'arguments')
     writeFileSync(join(cwd, 'pnpm'), '#!/bin/sh\nprintf "%s\\n" "$@" > "$COMMAND_LOG"\n', { mode: 0o755 })
-    const result = spawnSync('bash', ['-e', '-o', 'pipefail', '-c', format.run], {
-      env: { ...process.env, PATH: `${cwd}:${process.env.PATH}`, COMMAND_LOG: log }
+    const result = spawnSync(BASH, ['-e', '-o', 'pipefail', '-c', format.run], {
+      env: bashEnv([cwd], { ...process.env, COMMAND_LOG: log })
     })
     expect(result.status).toBe(0)
     const manifest = JSON.parse(readFileSync('package.json', 'utf8'))

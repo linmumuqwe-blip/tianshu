@@ -1,4 +1,4 @@
-﻿import { execFileSync, spawnSync } from 'node:child_process'
+import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
@@ -6,10 +6,15 @@ import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { parse } from 'yaml'
 
+import { BASH, HAS_BASH, bashEnv, toPosixPath, toWindowsPath } from '../tests/shell'
+
+// The suite drives the real `sync-gitcode.sh`, which needs a POSIX shell with jq/gh shims on PATH.
+// Windows machines without a bash-compatible shell skip it; Linux/macOS (and Git-for-Windows installs)
+// run it for real.
+const requiresBash = HAS_BASH ? it : it.skip
+
 function bashPath(value: string) {
-  return process.platform === 'win32'
-    ? execFileSync('bash', ['-c', 'cygpath -u "$1"', 'bash', value], { encoding: 'utf8' }).trim()
-    : value
+  return toPosixPath(value)
 }
 const script = bashPath(path.resolve(import.meta.dirname, '../release/sync-gitcode.sh'))
 const nodeExecutable = bashPath(process.execPath)
@@ -96,10 +101,10 @@ describe('GitCode sync recovery', () => {
 
   function run(env: Record<string, string> = {}) {
     const bin = bashPath(path.join(root, 'bin'))
-    return spawnSync('bash', ['-c', 'export PATH="$1:$PATH"; exec bash "$2"', 'bash', bin, script], {
+    return spawnSync(BASH, ['-c', 'export PATH="$1:$PATH"; exec bash "$2"', 'bash', bin, script], {
       cwd: root,
       encoding: 'utf8',
-      env: {
+      env: bashEnv([], {
         ...process.env,
         TAG: 'v2.1.2',
         GH_REPO: 'CherryHQ/cherry-studio',
@@ -108,7 +113,7 @@ describe('GitCode sync recovery', () => {
         GITCODE_REPO: 'repo',
         GITCODE_TOKEN: 'test-token',
         ...env
-      }
+      })
     })
   }
   function requests() {
@@ -120,7 +125,7 @@ describe('GitCode sync recovery', () => {
 
   // Windows has no POSIX shell here: the sync script runs under `bash` with `jq`. The Linux/macOS CI shard runs
   // these cases for real, so they stay covered.
-  it('dry-runs the complete payload without making any GitCode request', () => {
+  requiresBash('dry-runs the complete payload without making any GitCode request', () => {
     const result = run({ DRY_RUN: 'true', GITCODE_TOKEN: '' })
     expect(result.status, result.stderr).toBe(0)
     expect(result.stdout).toContain('CN.exe')
@@ -129,7 +134,7 @@ describe('GitCode sync recovery', () => {
     expect(existsSync(path.join(root, 'requests.jsonl'))).toBe(false)
   })
 
-  ;(process.platform === 'win32' ? it.skip : it).each(['404', '200'])(
+  requiresBash.each(['404', '200'])(
     'creates or resumes a release after lookup HTTP %s and uploads packages before manifests',
     (status) => {
       const result = run({ LOOKUP_STATUS: status, RETRY_UPLOAD: 'true' })
@@ -145,13 +150,9 @@ describe('GitCode sync recovery', () => {
   )
 
   it('uploads clean URLs and preserves latest status with native Windows line endings', () => {
-    const jq = spawnSync(
-      'bash',
-      ['-c', process.platform === 'win32' ? 'cygpath -w "$(command -v jq)"' : 'command -v jq'],
-      {
-        encoding: 'utf8'
-      }
-    ).stdout.trim()
+    const jq = toWindowsPath(
+      spawnSync(BASH, ['-c', 'command -v jq'], { encoding: 'utf8', env: bashEnv() }).stdout.trim()
+    )
     writeFileSync(
       path.join(root, 'bin', 'jq'),
       `#!${nodeExecutable}
@@ -273,32 +274,29 @@ describe('release failure notifications', () => {
   const notify = workflow.jobs.notify
   const stages = ['prepare', 'release', 'release-cn', 'finalize-build', 'approve', 'publish', 'sync-to-gitcode']
 
-  ;(process.platform === 'win32' ? it.skip : it).each(stages)(
-    'reports %s failure even when downstream jobs are skipped',
-    (stage) => {
-      expect(notify.needs).toContain(stage)
-      expect(notify.if).toContain("contains(needs.*.result, 'failure')")
-      expect(notify.if).toContain("contains(needs.*.result, 'cancelled')")
-      expect(notify.if).toContain("!(inputs.mode == 'sync-only' && inputs.dry_run)")
-      for (const result of ['failure', 'cancelled']) {
-        const jobs = Object.fromEntries(stages.map((job) => [job, { result: job === stage ? result : 'skipped' }]))
-        const prefix = notify.steps[0].run.split("node <<'NODE'")[0]
-        const shell = spawnSync('bash', ['-e', '-c', `${prefix}\nprintf '%s\\n%s' "$TITLE" "$DESCRIPTION"`], {
-          encoding: 'utf8',
-          env: {
-            ...process.env,
-            JOB_RESULTS: JSON.stringify(jobs),
-            TAG_NAME: 'v2.1.2',
-            RUN_URL: 'https://example.test/run'
-          }
+  requiresBash.each(stages)('reports %s failure even when downstream jobs are skipped', (stage) => {
+    expect(notify.needs).toContain(stage)
+    expect(notify.if).toContain("contains(needs.*.result, 'failure')")
+    expect(notify.if).toContain("contains(needs.*.result, 'cancelled')")
+    expect(notify.if).toContain("!(inputs.mode == 'sync-only' && inputs.dry_run)")
+    for (const result of ['failure', 'cancelled']) {
+      const jobs = Object.fromEntries(stages.map((job) => [job, { result: job === stage ? result : 'skipped' }]))
+      const prefix = notify.steps[0].run.split("node <<'NODE'")[0]
+      const shell = spawnSync(BASH, ['-e', '-c', `${prefix}\nprintf '%s\\n%s' "$TITLE" "$DESCRIPTION"`], {
+        encoding: 'utf8',
+        env: bashEnv([], {
+          ...process.env,
+          JOB_RESULTS: JSON.stringify(jobs),
+          TAG_NAME: 'v2.1.2',
+          RUN_URL: 'https://example.test/run'
         })
-        expect(shell.status, shell.stderr).toBe(0)
-        expect(shell.stdout).toContain(`${stage}: ${result}`)
-        expect(shell.stdout).not.toContain('skipped')
-        expect(shell.stdout).toContain(result === 'failure' ? '失败' : '已取消')
-      }
+      })
+      expect(shell.status, shell.stderr).toBe(0)
+      expect(shell.stdout).toContain(`${stage}: ${result}`)
+      expect(shell.stdout).not.toContain('skipped')
+      expect(shell.stdout).toContain(result === 'failure' ? '失败' : '已取消')
     }
-  )
+  })
 })
 
 describe('trusted release selection', () => {
@@ -307,17 +305,23 @@ describe('trusted release selection', () => {
     (step: { name: string }) => step.name === 'Validate release selection'
   )
 
-  // The matching-SHA case executes the real `bash` release-head probe; Windows has no bash.
-  ;(process.platform === 'win32' ? it.skip : it).each([
+  // The matching-SHA case executes the real `bash` release-head probe; machines without bash skip it.
+  requiresBash.each([
     ['v2.1.2', 'a'.repeat(40), 'a'.repeat(40), true],
     ['v2.1.2', '', 'a'.repeat(40), false],
     ['v2.1.2', 'main', 'a'.repeat(40), false],
     ['v2.1.2', 'a'.repeat(40), 'b'.repeat(40), false],
     ['invalid', 'a'.repeat(40), 'a'.repeat(40), false]
   ])('validates tag %s and selected SHA %s against the live release head', (tag, sha, head, valid) => {
-    const result = spawnSync('bash', ['-e', '-c', `gh() { printf '%s' "$LIVE_HEAD"; }\n${selection.run}`], {
+    const result = spawnSync(BASH, ['-e', '-c', `gh() { printf '%s' "$LIVE_HEAD"; }\n${selection.run}`], {
       encoding: 'utf8',
-      env: { ...process.env, TAG: tag, RELEASE_SHA: sha, LIVE_HEAD: head, RELEASE_BRANCH: `release/${tag}` }
+      env: bashEnv([], {
+        ...process.env,
+        TAG: tag,
+        RELEASE_SHA: sha,
+        LIVE_HEAD: head,
+        RELEASE_BRANCH: `release/${tag}`
+      })
     })
     expect(result.status === 0, result.stderr).toBe(valid)
   })

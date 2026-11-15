@@ -24,6 +24,7 @@ import {
   validatePreparationState,
   validatePublishState
 } from '../release/validate-release-state'
+import { BASH, bashEnv } from '../tests/shell'
 
 interface GitFixture {
   patchFile: string
@@ -741,7 +742,7 @@ describe('incremental release draft', () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'release-draft-'))
     roots.push(root)
     const result = spawnSync(
-      'bash',
+      BASH,
       [
         '-e',
         '-o',
@@ -761,7 +762,7 @@ describe('incremental release draft', () => {
       {
         cwd: root,
         encoding: 'utf8',
-        env: {
+        env: bashEnv([], {
           ...process.env,
           TAG: 'v2.2.2',
           RELEASE_SHA: sha,
@@ -771,7 +772,7 @@ describe('incremental release draft', () => {
           RELEASE_PAGES: JSON.stringify([
             state === 'missing' ? [] : [{ ...release, id: 7, draft: state !== 'published' }]
           ])
-        }
+        })
       }
     )
     expect(result.status === 0, result.stderr).toBe(state !== 'published')
@@ -1262,7 +1263,7 @@ describe('release workflow gates', () => {
     const notesStep = workflow.jobs['finalize-build'].steps.find(
       (step: { name?: string }) => step.name === 'Add generated changes to release notes'
     )
-    const notesSyntax = spawnSync('bash', ['-n'], { encoding: 'utf8', input: notesStep.run })
+    const notesSyntax = spawnSync(BASH, ['-n'], { encoding: 'utf8', input: notesStep.run })
     expect(notesSyntax.status, notesSyntax.stderr).toBe(0)
   })
 
@@ -1392,10 +1393,10 @@ describe('release workflow gates', () => {
       for (const manifest of expected.manifests) {
         write(root, `dist/${manifest.file}`, JSON.stringify({ files: manifest.urls.map((url) => ({ url })) }))
       }
-      const env = { ...process.env, EDITION: edition, PLATFORM: platform, ARCH: architecture }
-      execFileSync('bash', ['-e', '-c', validation.run], { cwd: root, env, stdio: 'pipe' })
+      const env = bashEnv([], { ...process.env, EDITION: edition, PLATFORM: platform, ARCH: architecture })
+      execFileSync(BASH, ['-e', '-c', validation.run], { cwd: root, env, stdio: 'pipe' })
       fs.rmSync(path.join(root, 'dist', expected.files[0]))
-      expect(() => execFileSync('bash', ['-e', '-c', validation.run], { cwd: root, env, stdio: 'pipe' })).toThrow()
+      expect(() => execFileSync(BASH, ['-e', '-c', validation.run], { cwd: root, env, stdio: 'pipe' })).toThrow()
     }
   })
 
@@ -1511,13 +1512,13 @@ describe('release workflow gates', () => {
       write(root, `dist/${file}`, file)
     }
     execFileSync(
-      'bash',
+      BASH,
       [
         '-e',
         '-c',
         renameStep.run.replaceAll('${{ matrix.os }}', runner).replaceAll('${{ steps.date.outputs.date }}', '20261015')
       ],
-      { cwd: root }
+      { cwd: root, env: bashEnv() }
     )
 
     const stagedFiles = fs.readdirSync(path.join(root, 'renamed-artifacts')).sort()
@@ -1682,9 +1683,9 @@ describe('release workflow gates', () => {
 
       const runnerTemp = path.join(fixture.root, 'runner-temp')
       fs.mkdirSync(runnerTemp)
-      execFileSync('bash', ['-e', '-o', 'pipefail', '-c', retainStep.run], {
+      execFileSync(BASH, ['-e', '-o', 'pipefail', '-c', retainStep.run], {
         cwd: fixture.repo,
-        env: { ...process.env, RELEASE_HEAD: releaseHead, RUNNER_TEMP: runnerTemp }
+        env: bashEnv([], { ...process.env, RELEASE_HEAD: releaseHead, RUNNER_TEMP: runnerTemp })
       })
 
       expect(git(fixture.repo, 'rev-parse', 'HEAD')).toBe(releaseHead)

@@ -6,6 +6,8 @@ import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { parse } from 'yaml'
 
+import { BASH } from '../tests/shell'
+
 const workflow = parse(
   readFileSync(path.resolve(import.meta.dirname, '../../.github/workflows/release-packages.yml'), 'utf8')
 )
@@ -39,7 +41,7 @@ function checkFreshness() {
   expect(guard, 'the release action must check the live main ref').toBeDefined()
   const output = path.join(root, 'output')
   writeFileSync(output, '')
-  const result = spawnSync('bash', ['--noprofile', '--norc', '-e', '-o', 'pipefail', '-c', guard.run], {
+  const result = spawnSync(BASH, ['--noprofile', '--norc', '-e', '-o', 'pipefail', '-c', guard.run], {
     cwd: checkout,
     encoding: 'utf8',
     env: { ...process.env, GITHUB_OUTPUT: output }

@@ -6,6 +6,8 @@ import * as path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { parse } from 'yaml'
 
+import { BASH } from '../tests/shell'
+
 const projectRoot = path.resolve(__dirname, '../..')
 const workflow = parse(fs.readFileSync(path.join(projectRoot, '.github/workflows/prepare-release.yml'), 'utf8'))
 const baselineStep = workflow.jobs.prepare.steps.find((step: { id?: string }) => step.id === 'release-baseline')
@@ -50,7 +52,7 @@ function createFixture(currentVersion = '2.1.1') {
     fs.writeFileSync(env.GITHUB_OUTPUT, '')
     const renderedScript = script.replaceAll('${{ github.event.inputs.version }}', '$REQUESTED_VERSION')
     const result = spawnSync(
-      'bash',
+      BASH,
       ['-e', '-o', 'pipefail', '-c', `gh() { cat "$RELEASE_FIXTURE"; }\n${renderedScript}`],
       {
         cwd: repo,

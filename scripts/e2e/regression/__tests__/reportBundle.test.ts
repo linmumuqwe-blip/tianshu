@@ -4,14 +4,12 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { runInNewContext } from 'node:vm'
 
-import which from 'which'
 import { parse } from 'yaml'
+
+import { BASH as bash } from '../../../tests/shell'
 
 const workflow = parse(readFileSync('.github/workflows/e2e-regression-test.yml', 'utf8'))
 const steps = workflow.jobs.aggregate.steps as Array<{ name: string; run?: string }>
-const bash =
-  which.sync('bash', { nothrow: true }) ??
-  (process.platform === 'win32' ? join(dirname(which.sync('git')), '..', 'bin', 'bash.exe') : 'bash')
 
 describe('single regression artifact bundle', () => {
   it('publishes a checkpoint before smoke only after successful sanitization, including tolerated failures', () => {

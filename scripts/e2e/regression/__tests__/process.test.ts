@@ -82,7 +82,9 @@ it.each(process.platform === 'win32' ? [false] : [true, false])(
   }
 )
 
-// The reused-group case inspects a real POSIX process table.
+// The reused-group case inspects a real POSIX process table (`ps -axo pid=,pgid=,stat=,command=`
+// followed by POSIX group signalling); Windows has neither, so the whole case is skipped there.
+// The Linux CI shard runs it for real.
 const REUSED_GROUP_CASES = [
   ['42001 42000 unrelated-app', false],
   [
@@ -90,7 +92,7 @@ const REUSED_GROUP_CASES = [
     true
   ]
 ] as const
-it.each(process.platform === 'win32' ? REUSED_GROUP_CASES.slice(0, 1) : REUSED_GROUP_CASES)(
+it.skipIf(process.platform === 'win32').each(REUSED_GROUP_CASES)(
   'refuses an unowned or reused group: %s',
   (processes, runnerAlive) => {
     execFileSync.mockReturnValue(processes)

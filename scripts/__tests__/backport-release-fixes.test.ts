@@ -5,6 +5,8 @@ import path from 'node:path'
 import { expect, it } from 'vitest'
 import { parse } from 'yaml'
 
+import { BASH } from '../tests/shell'
+
 const workflow = parse(
   readFileSync(path.resolve(import.meta.dirname, '../../.github/workflows/backport-release-fixes.yml'), 'utf8')
 )
@@ -30,7 +32,7 @@ it('uses the trusted event checkout for merged fork hotfixes without disabling t
     expect(guard.env?.WORKFLOW_SHA).toBe('${{ github.workflow_sha }}')
     const cwd = path.resolve(import.meta.dirname, '../..')
     const sha = execFileSync('git', ['rev-parse', 'HEAD'], { cwd, encoding: 'utf8' }).trim()
-    const result = spawnSync('bash', ['-e', '-c', guard.run], {
+    const result = spawnSync(BASH, ['-e', '-c', guard.run], {
       cwd,
       encoding: 'utf8',
       env: { ...process.env, WORKFLOW_SHA: matches ? sha : '0'.repeat(40) }
@@ -63,7 +65,7 @@ function resolveTarget(
   failReleaseRead = false
 ) {
   return spawnSync(
-    'bash',
+    BASH,
     [
       '-e',
       '-o',

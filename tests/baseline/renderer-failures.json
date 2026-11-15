@@ -1,11 +1,9 @@
 {
   "$comment": "Known-failing \"renderer\" project tests on this branch. Regenerate with `pnpm test:baseline:update` (add --project <name> for other projects); compare mode only fails when the set grows. See scripts/tests/mainFailureBaseline.ts.",
-  "recordedAt": "2026-11-15",
+  "recordedAt": "2026-11-16",
   "totals": {
     "files": 3238,
-    "tests": 14233
+    "tests": 14235
   },
-  "files": {
-    "src/renderer/components/RichEditor/__tests__/markdownParsePerformance.test.ts": 1
-  }
+  "files": {}
 }

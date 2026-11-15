@@ -4,7 +4,9 @@ import type { ReactNode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type * as Ui from '@cherrystudio/ui'
+import { APP_ICON_AVATAR_SRC } from '@renderer/components/Avatar/AppIconAvatar'
 import type * as Naming from '@renderer/utils/naming'
+import { DEFAULT_ASSISTANT_EMOJI, DEFAULT_ASSISTANT_NAME } from '@shared/data/presets/defaultAssistant'
 
 import type { MessageListMeta } from '../../types'
 import MessageHeader from '../MessageHeader'
@@ -146,6 +148,35 @@ describe('MessageHeader', () => {
     )
     expect(screen.getAllByText('🎓')[0]).toBeVisible()
     expect(screen.queryByRole('img')).not.toBeInTheDocument()
+  })
+
+  it('renders the product mark for a stock assistant snapshot instead of its frozen emoji', async () => {
+    class LoadedImage {
+      complete = true
+      naturalWidth = 1
+      src = ''
+      addEventListener() {}
+      removeEventListener() {}
+    }
+    vi.stubGlobal('Image', LoadedImage)
+    try {
+      render(
+        <MessageHeader
+          message={createMessage('assistant', {
+            messageSnapshot: {
+              id: 'a1',
+              name: DEFAULT_ASSISTANT_NAME,
+              emoji: DEFAULT_ASSISTANT_EMOJI
+            }
+          })}
+        />
+      )
+      const image = await screen.findByRole('img')
+      expect(image).toHaveAttribute('src', APP_ICON_AVATAR_SRC)
+      expect(screen.queryByText(DEFAULT_ASSISTANT_EMOJI)).not.toBeInTheDocument()
+    } finally {
+      vi.unstubAllGlobals()
+    }
   })
 
   it('uses the live avatar when the message has no snapshot', async () => {

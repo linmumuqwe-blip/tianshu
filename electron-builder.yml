@@ -161,7 +161,7 @@ portable:
   unpackDirName: true
 mac:
   extraFiles:
-    - from: packages/system-speech/dist/native/darwin-${arch}/cherry-system-speech
+    - from: native/system-speech/dist/native/darwin-${arch}/cherry-system-speech
       to: Helpers/cherry-system-speech
   entitlementsInherit: build/entitlements.mac.plist
   sign: scripts/packaging/mac-sign.js
@@ -275,7 +275,12 @@ releaseInfo:
     - [Icons] Regenerated the whole app icon set (taskbar, Start menu, tray, About) to remove small-size aliasing, and the built-in assistant now shows the app mark everywhere it appears: workbench, chat, tab strip, composer assistant button, global search, notifications and history filters.
     - [Branding] The built-in assistant is now Tianshu Assistant (avatar 🧭) instead of Cherry Assistant; bundled templates, prompts, approval reasons, and bundled Skill docs follow suit, and existing installations get an idempotent rename that keeps user-chosen names.
 
-    - [Version] Versions follow upstream major.minor with a fork patch: v2.2.2-tianshu.14.
+    - [Tests] Script tests no longer depend on a system bash: the suite discovers Git for Windows' shell and converts PATH to POSIX form, so release and sync script cases now run on Windows too; cases that need a real interactive desktop or that time out on slow filesystems are opt-in or use realistic timeouts.
+    - [Tests] Fixed the teardown of the Markdown performance case so a 30 s highlight-worker wait can no longer trip the 10 s hook budget.
+    - [Assistant] Frozen default-assistant avatars in past messages now render the product mark instead of the old emoji.
+    - [Packaging] Corrected the macOS speech helper packaging path (`packages/system-speech` → `native/system-speech`) to match the repository.
+
+    - [Version] Versions follow upstream major.minor with a fork patch: v2.2.2-tianshu.16.
 
     <!--LANG:zh-CN-->
     天枢 2.2.2 - 智能体审批、服务商修复与波兰语支持
@@ -324,6 +329,11 @@ releaseInfo:
     - [MCP] 交互式授权连接期间，MCP 卡片的版本探测增加 60 秒上限，开关不再长时间不可点。
     - [品牌] 内置助手「Cherry 小助手」（🍒）改名「天枢助手」，头像换 🧭；包内模板、提示词、审批理由与内置技能文档同步改写，并对老库做一次幂等迁移（用户自定义名字保留）。
 
-    - [版本] 跟随上游 major.minor、本体递增 patch：v2.2.2-tianshu.14。
+    - [测试] 脚本测试不再依赖系统 bash 是否存在：自动探测 Git for Windows 的 shell 并把 PATH 转成 POSIX 形式，Windows 上也能跑发布与同步脚本的用例；需要真实交互桌面或因文件系统较慢而超时的用例改为显式开关关闭或放宽超时。
+    - [测试] 修复 Markdown 性能用例的收尾逻辑，不再因高亮 worker 的 30 秒等待导致 10 秒钩子超时误报。
+    - [助手] 历史消息里冻结的默认助手头像改用天枢图标，不再显示旧 emoji。
+    - [打包] 修正 macOS 语音助手 helper 的打包路径（`packages/system-speech` → `native/system-speech`），与仓库实际目录一致。
+
+    - [版本] 跟随上游 major.minor、本体递增 patch：v2.2.2-tianshu.16。
 
     <!--LANG:END-->
