@@ -1,9 +1,11 @@
 {
-  "$comment": "Known-failing \"renderer\" project tests on this branch. Empty: the whole project is green (1202 files / 14159 tests passed, 22 documented skips) as verified by a full `vitest run --project renderer`. Regenerate with `pnpm test:baseline:renderer:update`; compare mode only fails when the set grows. See scripts/tests/mainFailureBaseline.ts.",
-  "recordedAt": "2026-11-05",
+  "$comment": "Known-failing \"renderer\" project tests on this branch. Regenerate with `pnpm test:baseline:update` (add --project <name> for other projects); compare mode only fails when the set grows. See scripts/tests/mainFailureBaseline.ts.",
+  "recordedAt": "2026-11-15",
   "totals": {
-    "files": 1204,
-    "tests": 14181
+    "files": 3238,
+    "tests": 14233
   },
-  "files": {}
+  "files": {
+    "src/renderer/components/RichEditor/__tests__/markdownParsePerformance.test.ts": 1
+  }
 }

@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { EmojiIcon } from '@cherrystudio/ui'
 import { cacheService } from '@data/CacheService'
 import { loggerService } from '@logger'
+import { AppIconAvatar } from '@renderer/components/Avatar/AppIconAvatar'
 import { AssistantAvatarImage } from '@renderer/components/Avatar/AssistantAvatarImage'
 import type { ResolvedAction } from '@renderer/components/chat/actions/actionTypes'
 import type { SessionActionContext } from '@renderer/components/chat/actions/sessionItemActions'
@@ -30,7 +31,7 @@ import {
   showRecycleBinUndo
 } from '@renderer/services/recycleBinFeedback'
 import { toast } from '@renderer/services/toast'
-import { getAgentAvatarFromConfiguration } from '@renderer/utils/agent'
+import { getAgentAvatarFromConfiguration, isBuiltinAssistantAgent } from '@renderer/utils/agent'
 import { buildAgentSessionTopicId } from '@renderer/utils/agentSession'
 import { type SessionListItem, sortSessionsForDisplayGroups } from '@renderer/utils/chat/sessionListHelpers'
 import { getErrorMessage } from '@renderer/utils/error'
@@ -446,11 +447,15 @@ const AgentHistoryRecords = ({
             size={20}
             className="rounded-full object-cover"
             fallback={
-              <EmojiIcon
-                emoji={getAgentAvatarFromConfiguration(agent?.configuration)}
-                size={20}
-                className="text-foreground"
-              />
+              isBuiltinAssistantAgent(agent?.configuration) ? (
+                <AppIconAvatar size={20} />
+              ) : (
+                <EmojiIcon
+                  emoji={getAgentAvatarFromConfiguration(agent?.configuration)}
+                  size={20}
+                  className="text-foreground"
+                />
+              )
             }
           />
         )
@@ -523,11 +528,15 @@ const AgentHistoryRecords = ({
                   size={16}
                   className="rounded-full object-cover"
                   fallback={
-                    <EmojiIcon
-                      emoji={getAgentAvatarFromConfiguration(agent?.configuration)}
-                      size={16}
-                      className="text-foreground"
-                    />
+                    isBuiltinAssistantAgent(agent?.configuration) ? (
+                      <AppIconAvatar size={16} />
+                    ) : (
+                      <EmojiIcon
+                        emoji={getAgentAvatarFromConfiguration(agent?.configuration)}
+                        size={16}
+                        className="text-foreground"
+                      />
+                    )
                   }
                 />
               )

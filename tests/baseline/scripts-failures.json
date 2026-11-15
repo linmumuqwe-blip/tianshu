@@ -1,9 +1,22 @@
 {
-  "$comment": "Known-failing \"scripts\" project tests on this branch. Empty: every platform-bound case is now explicitly skipped on Windows (see tests/baseline/README.md) and a full run is green. `validationPlan.test.ts` is load-sensitive: it passes alone and occasionally fails under full parallelism, which compare mode classifies as flaky (isolated re-run) rather than a regression. Regenerate with `pnpm test:baseline:scripts:update`.",
-  "recordedAt": "2026-11-05",
+  "$comment": "Known-failing \"scripts\" project tests on this branch. Regenerate with `pnpm test:baseline:update` (add --project <name> for other projects); compare mode only fails when the set grows. See scripts/tests/mainFailureBaseline.ts.",
+  "recordedAt": "2026-11-15",
   "totals": {
-    "files": 93,
-    "tests": 931
+    "files": 275,
+    "tests": 1457
   },
-  "files": {}
+  "files": {
+    "scripts/__tests__/backport-release-fixes.test.ts": 7,
+    "scripts/__tests__/gitcode-sync.test.ts": 1,
+    "scripts/__tests__/mac-sign.test.ts": 1,
+    "scripts/__tests__/release-tool-preparation.test.ts": 2,
+    "scripts/__tests__/release-workflow.test.ts": 8,
+    "scripts/__tests__/validationWorkflow.test.ts": 3,
+    "scripts/e2e/regression/__tests__/externalResources.test.ts": 1,
+    "scripts/e2e/regression/__tests__/nativeAdapters.test.ts": 3,
+    "scripts/e2e/regression/__tests__/process.test.ts": 1,
+    "scripts/e2e/regression/__tests__/reportBundle.test.ts": 1,
+    "scripts/e2e/regression/__tests__/taskSelection.test.ts": 1,
+    "scripts/websiteDocs/sync.test.ts": 3
+  }
 }

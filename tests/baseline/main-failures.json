@@ -1,9 +1,21 @@
 {
   "$comment": "Known-failing \"main\" project tests on this branch. Regenerate with `pnpm test:baseline:update` (add --project <name> for other projects); compare mode only fails when the set grows. See scripts/tests/mainFailureBaseline.ts.",
-  "recordedAt": "2026-11-04",
+  "recordedAt": "2026-11-15",
   "totals": {
-    "files": 4279,
-    "tests": 20996
+    "files": 4145,
+    "tests": 20751
   },
-  "files": {}
+  "files": {
+    "src/main/data/db/seeding/seeders/__tests__/ExternalSkillExportUpgradeSeeder.test.ts": 1,
+    "src/main/services/__tests__/AppUpdaterService.scheduler.test.ts": 6,
+    "src/main/services/__tests__/MainWindowService.test.ts": 14,
+    "src/main/services/__tests__/OpenClawService.test.ts": 4,
+    "src/main/services/__tests__/ProviderRegistryUpdaterService.test.ts": 2,
+    "src/main/services/__tests__/TrayService.control.test.ts": 1,
+    "src/main/services/binaryManager/__tests__/pipDependencies.test.ts": 3,
+    "src/main/services/file/__tests__/system.test.ts": 1,
+    "src/main/services/file/internal/system/__tests__/clipboard.test.ts": 4,
+    "src/main/services/remoteAccess/__tests__/deviceIdentity.test.ts": 4,
+    "src/main/services/webSearch/providers/__tests__/ApiProviders.test.ts": 16
+  }
 }

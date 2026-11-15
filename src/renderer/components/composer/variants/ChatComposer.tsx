@@ -52,6 +52,7 @@ import { useTopicAwaitingApproval, useTopicStreamStatus } from '@renderer/hooks/
 import { EVENT_NAMES, EventEmitter } from '@renderer/services/EventService'
 import { toast } from '@renderer/services/toast'
 import { type Topic, TopicType } from '@renderer/types/topic'
+import { getAssistantAvatarForDisplay } from '@renderer/utils/agent'
 import { removeFileExtension, removeSpecialCharactersForFileName } from '@renderer/utils/file'
 import { buildFilePartsForAttachments, withComposerFilePartMeta } from '@renderer/utils/file/buildFileParts'
 import { getImageBlobFromSource } from '@renderer/utils/image'
@@ -1822,6 +1823,7 @@ const ChatComposerInner = ({
     assistantId: selectedAssistantId,
     assistantName,
     assistantEmoji: displayAssistant?.emoji,
+    assistantAvatarSrc: getAssistantAvatarForDisplay(displayAssistant),
     model: runtimeModel,
     modelPending: runtimeModelPending,
     providers,

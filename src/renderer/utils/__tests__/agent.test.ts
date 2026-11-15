@@ -8,6 +8,7 @@ import {
   getAssistantAvatarForDisplay,
   getPermissionModeCards,
   isBuiltinAssistantAgent,
+  isStockAssistantEmoji,
   isStockDefaultAssistant
 } from '../agent'
 
@@ -44,6 +45,14 @@ describe('agent utilities', () => {
     expect(isStockDefaultAssistant({ name: '天枢助手', emoji: '😀' })).toBe(true)
     expect(isStockDefaultAssistant({ name: '天枢助手', emoji: '🦞' })).toBe(false)
     expect(isStockDefaultAssistant(null)).toBe(false)
+  })
+
+  it('identifies the stock assistant by emoji alone where no name is available', () => {
+    expect(isStockAssistantEmoji('😀')).toBe(true)
+    expect(isStockAssistantEmoji(' 🧭 ')).toBe(true)
+    expect(isStockAssistantEmoji('🦞')).toBe(false)
+    expect(isStockAssistantEmoji(undefined)).toBe(false)
+    expect(isStockAssistantEmoji(null)).toBe(false)
   })
 
   it('uses localized builtin Cherry Assistant description only when the stored description is empty', () => {

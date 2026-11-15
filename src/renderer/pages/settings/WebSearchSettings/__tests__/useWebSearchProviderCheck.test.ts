@@ -64,7 +64,7 @@ describe('useWebSearchProviderCheck', () => {
 
     expect(ipcRequestMock).toHaveBeenCalledWith('web_search.search_keywords', {
       providerId: 'tavily',
-      keywords: ['Cherry Studio']
+      keywords: ['天枢']
     })
     expect(toast.success).toHaveBeenCalledWith('Verification successful')
   })
@@ -90,7 +90,7 @@ describe('useWebSearchProviderCheck', () => {
       { providerId: 'querit', urls: ['https://www.querit.ai/en/docs/overview/about'] }
     ],
     ['jina', 'fetchUrls', 'web_search.fetch_urls', { providerId: 'jina', urls: ['https://example.com'] }],
-    ['querit', 'searchKeywords', 'web_search.search_keywords', { providerId: 'querit', keywords: ['Cherry Studio'] }]
+    ['querit', 'searchKeywords', 'web_search.search_keywords', { providerId: 'querit', keywords: ['天枢'] }]
   ] as const)('checks %s %s with the capability-specific probe', async (id, capability, route, request) => {
     const { result } = renderHook(() => useWebSearchProviderCheck({ provider: { ...tavilyProvider, id }, capability }))
     await act(async () => {

@@ -58,6 +58,11 @@ export function isStockDefaultAssistant(assistant?: { name?: string | null; emoj
   return STOCK_DEFAULT_ASSISTANT_EMOJIS.includes(emoji) && STOCK_DEFAULT_ASSISTANT_NAMES.includes(name)
 }
 
+/** True when this emoji alone identifies the stock assistant (search hits carry no name). */
+export function isStockAssistantEmoji(emoji?: string | null): boolean {
+  return STOCK_DEFAULT_ASSISTANT_EMOJIS.includes((emoji ?? '').trim())
+}
+
 /** Avatar value for an assistant entity (topic rows, chat messages, greeting). */
 export function getAssistantAvatarForDisplay(
   assistant?: { name?: string | null; emoji?: string | null; avatarSrc?: string } | null

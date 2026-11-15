@@ -40,8 +40,10 @@ import type { ResourceListRevealPayload } from '@renderer/services/resourceListR
 import { toast } from '@renderer/services/toast'
 import type { AppRouter } from '@renderer/types/router'
 import type { Topic } from '@renderer/types/topic'
+import { getAssistantAvatarForDisplay } from '@renderer/utils/agent'
 import { getTopicAssistantDisplayGroupId } from '@renderer/utils/chat/topicsHelpers'
 import { formatErrorMessageWithPrefix } from '@renderer/utils/error'
+import { isEmoji } from '@renderer/utils/naming'
 import { getDefaultRouteTitle } from '@renderer/utils/routeTitle'
 import { cn } from '@renderer/utils/style'
 import { isDataApiNotFoundError } from '@shared/data/api/errors'
@@ -324,6 +326,11 @@ const HomePage: FC = () => {
   // Label this tab with its assistant emoji + topic name so multiple chat tabs are distinguishable.
   const preserveTabVisuals = !!targetTopicId && visibleTopic?.id !== targetTopicId
   const tabTitle = visibleTopic?.name?.trim() || visibleAssistant?.name?.trim() || getDefaultRouteTitle('/app/chat')
+  // The stock assistant's avatar is the app mark, so the tab has to render an image, not an emoji glyph.
+  const tabAssistantAvatar = getAssistantAvatarForDisplay(visibleAssistant)
+  const tabAssistantIsEmoji = !!tabAssistantAvatar && isEmoji(tabAssistantAvatar)
+  const tabAssistantEmoji = tabAssistantIsEmoji ? tabAssistantAvatar : undefined
+  const tabAssistantIcon = tabAssistantIsEmoji ? undefined : tabAssistantAvatar
 
   useEffect(() => {
     if (locateMessageId || locateToEnd) closeSurface()
@@ -774,7 +781,8 @@ const HomePage: FC = () => {
       revealRequest={topicRevealRequest}>
       <HomeTabRuntime
         title={tabTitle}
-        emoji={visibleAssistant?.emoji}
+        emoji={tabAssistantEmoji}
+        icon={tabAssistantIcon}
         preserveVisuals={preserveTabVisuals}
         activeTopicId={activeTopic?.id}
         activeTopicSource={activeTopicSource}

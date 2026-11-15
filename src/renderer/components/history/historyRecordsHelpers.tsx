@@ -2,9 +2,14 @@ import type { TFunction } from 'i18next'
 import { Bot } from 'lucide-react'
 
 import { EmojiIcon } from '@cherrystudio/ui'
+import { AppIconAvatar } from '@renderer/components/Avatar/AppIconAvatar'
 import { AssistantAvatarImage } from '@renderer/components/Avatar/AssistantAvatarImage'
 import type { AgentSessionStreamState } from '@renderer/hooks/agent/useAgentSessionStreamStatuses'
-import { getAgentAvatarFromConfiguration } from '@renderer/utils/agent'
+import {
+  getAgentAvatarFromConfiguration,
+  isBuiltinAssistantAgent,
+  isStockDefaultAssistant
+} from '@renderer/utils/agent'
 import type { AgentSessionEntity } from '@shared/data/api/schemas/agentSessions'
 import type { AgentEntity } from '@shared/data/types/agent'
 import type { Assistant } from '@shared/data/types/assistant'
@@ -111,7 +116,13 @@ export function buildAssistantSources(
       .map((assistant) => ({
         id: assistant.id,
         label: assistant.name,
-        icon: assistant.emoji ? <span className="text-sm leading-none">{assistant.emoji}</span> : <Bot size={15} />
+        icon: isStockDefaultAssistant(assistant) ? (
+          <AppIconAvatar size={18} />
+        ) : assistant.emoji ? (
+          <span className="text-sm leading-none">{assistant.emoji}</span>
+        ) : (
+          <Bot size={15} />
+        )
       })),
     ...(hasUnlinkedAssistant
       ? [
@@ -154,11 +165,15 @@ export function buildAgentSources(
               size={18}
               className="rounded-full object-cover"
               fallback={
-                <EmojiIcon
-                  emoji={getAgentAvatarFromConfiguration(agent.configuration)}
-                  size={18}
-                  className="text-foreground"
-                />
+                isBuiltinAssistantAgent(agent.configuration) ? (
+                  <AppIconAvatar size={18} />
+                ) : (
+                  <EmojiIcon
+                    emoji={getAgentAvatarFromConfiguration(agent.configuration)}
+                    size={18}
+                    className="text-foreground"
+                  />
+                )
               }
             />
           )

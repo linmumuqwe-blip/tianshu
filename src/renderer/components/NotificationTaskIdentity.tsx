@@ -2,13 +2,14 @@ import { useTranslation } from 'react-i18next'
 
 import { EmojiIcon, Tooltip } from '@cherrystudio/ui'
 import { useQuery } from '@data/hooks/useDataApi'
-import { getAgentAvatarFromConfiguration } from '@renderer/utils/agent'
-import { DEFAULT_ASSISTANT_EMOJI } from '@shared/data/presets/defaultAssistant'
+import { AppIconAvatar } from '@renderer/components/Avatar/AppIconAvatar'
+import { getAgentAvatarForDisplay, getAssistantAvatarForDisplay } from '@renderer/utils/agent'
+import { isEmoji } from '@renderer/utils/naming'
 import type { NotificationRecord } from '@shared/data/types/notification'
 
 import { notificationPreview } from './notificationPresentation'
 
-function NotificationIdentity({ name, emoji }: { name: string; emoji?: string }) {
+function NotificationIdentity({ name, avatar }: { name: string; avatar?: string }) {
   return (
     <span className="flex min-w-0 flex-1 items-center gap-2">
       <Tooltip content={name} asChild>
@@ -16,9 +17,9 @@ function NotificationIdentity({ name, emoji }: { name: string; emoji?: string })
           {name}
         </span>
       </Tooltip>
-      {emoji && (
+      {avatar && (
         <span className="flex size-5 shrink-0 items-center justify-center">
-          <EmojiIcon emoji={emoji} size={18} />
+          {isEmoji(avatar) ? <EmojiIcon emoji={avatar} size={18} /> : <AppIconAvatar size={18} />}
         </span>
       )}
     </span>
@@ -46,11 +47,7 @@ function AgentNotificationLabel({
   return (
     <NotificationIdentity
       name={current?.name?.trim() || snapshot?.name || t('agent.session.display.agent')}
-      emoji={
-        current
-          ? getAgentAvatarFromConfiguration(current.configuration)
-          : snapshot?.emoji || getAgentAvatarFromConfiguration()
-      }
+      avatar={current ? getAgentAvatarForDisplay(current.configuration) : snapshot?.emoji}
     />
   )
 }
@@ -76,7 +73,7 @@ function AssistantNotificationLabel({
   return (
     <NotificationIdentity
       name={current?.name?.trim() || snapshot?.name || t('chat.topics.display.assistant')}
-      emoji={current?.emoji?.trim() || snapshot?.emoji || DEFAULT_ASSISTANT_EMOJI}
+      avatar={current ? getAssistantAvatarForDisplay(current) : snapshot?.emoji}
     />
   )
 }
