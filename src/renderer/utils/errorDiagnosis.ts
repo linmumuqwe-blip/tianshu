@@ -124,7 +124,9 @@ function buildContextHint(errorInfo: Record<string, unknown>, context?: Diagnosi
     msg.includes('context window') ||
     msg.includes('prompt is too long') ||
     msg.includes('input is too long') ||
-    msg.includes('too many tokens')
+    msg.includes('too many tokens') ||
+    // llama.cpp / Ollama phrase for a startup-sized window; see aiCore's isContextOverflowMessage.
+    (msg.includes('available context size') && /exceed|too (?:long|large)/.test(msg))
   ) {
     return `## Context\nThe prompt exceeds the model's context window. Suggest clearing chat history, removing large attachments, or switching to a model with a larger context window. DO NOT suggest checking the API key.\n`
   }

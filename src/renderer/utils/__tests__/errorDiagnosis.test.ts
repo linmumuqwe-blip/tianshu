@@ -241,6 +241,26 @@ required service tier.`,
       expect(callArgs.prompt).toContain('summarize')
     })
 
+    it('routes a llama.cpp / Ollama context overflow to the context-window hint', async () => {
+      mockFetchGenerate.mockResolvedValue(
+        JSON.stringify({ summary: 'x', category: 'context', explanation: 'x', steps: [] })
+      )
+
+      // A local server rejects with "available context size" where cloud providers say
+      // "context window"; without its own anchor this fell through to the generic diagnosis.
+      await diagnoseError(
+        makeError({
+          statusCode: 400,
+          message: 'request (36052 tokens) exceeds the available context size (32768 tokens), try increasing it'
+        }),
+        'en'
+      )
+
+      const callArgs = mockFetchGenerate.mock.calls[0][0]
+      expect(callArgs.prompt).toContain("exceeds the model's context window")
+      expect(callArgs.prompt).toContain('clearing chat history')
+    })
+
     it('routes a Chromium DNS failure to network/proxy context', async () => {
       mockFetchGenerate.mockResolvedValue(
         JSON.stringify({ summary: 'x', category: 'network', explanation: 'x', steps: [] })

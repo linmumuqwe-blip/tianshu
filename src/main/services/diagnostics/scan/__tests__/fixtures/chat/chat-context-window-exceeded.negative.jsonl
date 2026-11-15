@@ -1,1 +1,3 @@
 {"level":"warn","message":"Context menu window opened for message actions","module":"ContextMenu","process":"renderer","window":"mainWindow","timestamp":"2026-08-20 11:00:00"}
+{"level":"warn","message":"Applied available context size 65536 from the model row","module":"ModelService","process":"main","timestamp":"2026-08-20 11:05:00"}
+{"level":"warn","message":"Available context size is below the runtime minimum; falling back","module":"AgentRuntime","process":"main","timestamp":"2026-08-20 11:10:00"}

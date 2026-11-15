@@ -7,6 +7,10 @@ export function isContextOverflowMessage(message: string): boolean {
     (msg.includes('maximum context length') &&
       /exceed|too (?:long|large)|requested|maximum context length is [\d,]+ tokens/.test(msg)) ||
     (msg.includes('context window') && /exceed|too (?:long|large)|requested/.test(msg)) ||
+    // llama.cpp and Ollama size their window at startup (`-c` / `num_ctx`) and call it the
+    // "available context size" — a phrase no cloud provider uses, so it needs its own anchor.
+    // Requiring `exceed`/`too long` keeps ordinary prose about context size from matching.
+    (msg.includes('available context size') && /exceed|too (?:long|large)/.test(msg)) ||
     /prompt (?:is )?too long/.test(msg) ||
     msg.includes('input exceeds the context limit') ||
     (msg.includes('input is too long') && /model|context|token/.test(msg)) ||
