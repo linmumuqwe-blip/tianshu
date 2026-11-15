@@ -226,7 +226,7 @@ afterPack: scripts/packaging/after-pack.js
 afterSign: scripts/packaging/notarize.js
 artifactBuildCompleted: scripts/packaging/artifact-build-completed.js
 releaseInfo:
-  releaseNotes: |
+  releaseNotes: |-
     <!--LANG:en-->
     Tianshu 2.2.2 - Agent Approvals, Provider Fixes, and Polish
 

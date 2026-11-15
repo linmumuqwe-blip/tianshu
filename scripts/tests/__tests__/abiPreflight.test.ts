@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { ensureNodeAbi, isAbiMismatch, parseAbiMismatch, type AbiReport } from '../abiPreflight'
+import { ensureNodeAbi, isAbiMismatch, parseAbiMismatch, prebuildPath, type AbiReport } from '../abiPreflight'
 
 const REAL_ERROR = `Error: The module '\\\\?\\D:\\work\\tianshu\\node_modules\\.pnpm\\better-sqlite3@12.11.1\\node_modules\\better-sqlite3\\build\\Release\\better_sqlite3.node'
 was compiled against a different Node.js version using
@@ -12,6 +12,7 @@ const report = (over: Partial<AbiReport> = {}): AbiReport => ({
   missing: false,
   built: null,
   expected: 137,
+  prebuilt: false,
   diagnostics: '',
   ...over
 })
@@ -102,5 +103,34 @@ describe('ensureNodeAbi', () => {
 
     expect(result.missing).toBe(true)
     expect(rebuilds).toBe(0)
+  })
+
+  it('never spends a node-gyp run on a N-API prebuild', () => {
+    // The prebuilt binary is ABI-independent, so rebuilding cannot change the outcome — a
+    // rebuild there would only fail on machines without the C++ toolchain.
+    let rebuilds = 0
+    expect(() =>
+      ensureNodeAbi({
+        fix: true,
+        detect: () => report({ built: 149, prebuilt: true }),
+        rebuild: () => {
+          rebuilds += 1
+          return 0
+        }
+      })
+    ).toThrow(/prebuilt binary does not load[\s\S]*pnpm install --force/)
+    expect(rebuilds).toBe(0)
+  })
+})
+
+describe('prebuildPath', () => {
+  it('resolves the N-API prebuild this platform would load', () => {
+    const resolved = prebuildPath()
+    expect(resolved).not.toBeNull()
+    expect(resolved).toContain(`prebuilds${require('node:path').sep}${process.platform}-${process.arch}.node`)
+  })
+
+  it('returns null for a module directory that ships no prebuild', () => {
+    expect(prebuildPath(require('node:path').join(__dirname, 'no-such-module'))).toBeNull()
   })
 })

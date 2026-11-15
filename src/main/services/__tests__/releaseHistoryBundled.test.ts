@@ -1,11 +1,13 @@
 import fs from 'node:fs'
 
 import { describe, expect, it } from 'vitest'
+import { parse } from 'yaml'
 
 import { localizeReleaseNotes, parseReleaseHistory, validateCurrentReleaseHistory } from '@shared/utils/releaseNotes'
 
 const historyPath = 'resources/cherry-studio/release-history.json'
 const packageJsonPath = 'package.json'
+const builderConfigPath = 'electron-builder.yml'
 
 function readBundledHistory() {
   return parseReleaseHistory(fs.readFileSync(historyPath, 'utf8'))
@@ -37,5 +39,18 @@ describe('bundled release history', () => {
     // Every bullet in this fork's entry names a category so the renderer shows a chip instead of raw brackets.
     const bulletLines = chinese.split('\n').filter((line) => line.startsWith('- '))
     expect(categoryLines.length).toBe(bulletLines.length)
+  })
+
+  it('keeps electron-builder.yml releaseInfo.releaseNotes identical to the bundled entry', () => {
+    // The in-app "release notes" page renders releaseInfo.releaseNotes; the history list renders
+    // release-history.json. Drift ships a build whose notes describe a different version.
+    const { version } = JSON.parse(fs.readFileSync(packageJsonPath, 'utf8')) as { version: string }
+    const config = parse(fs.readFileSync(builderConfigPath, 'utf8')) as {
+      releaseInfo?: { releaseNotes?: unknown }
+    }
+    const entry = readBundledHistory().find((item) => item.version === version)
+
+    expect(typeof config.releaseInfo?.releaseNotes).toBe('string')
+    expect((config.releaseInfo?.releaseNotes as string).trim()).toBe((entry?.releaseNotes ?? '').trim())
   })
 })

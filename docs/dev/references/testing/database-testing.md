@@ -225,29 +225,27 @@ runtime does not repair an addon compiled with those headers: switch to the
 repository's pinned Node version and run `pnpm rebuild:node` before rerunning
 the affected tests.
 
-better-sqlite3 is a native module, and unlike the repo's other natives it is
-NOT N-API — so it is ABI-specific and must be compiled for whichever runtime
-loads it. A native `.node` has a single build slot / one ABI, and the app
-(Electron) and the tests (system Node) want different ABIs.
+better-sqlite3 used to be a NAN/V8 addon and therefore ABI-specific: the app
+(Electron) and the tests (system Node) wanted different builds, and switching
+between them meant a rebuild. Since 13.x the package ships **N-API prebuilts**
+in `prebuilds/<platform>-<arch>.node`, and its loader prefers them over
+`build/Release`, so one file serves both runtimes and no flip is needed.
 
-We keep the module at the **Node ABI** for tests — that's what `pnpm install`
-produces and what Vitest (running under system Node) needs. The `main` project
-loads the real native module, so `pnpm test:main` first runs `pnpm rebuild:node`
-(via its `pretest:main` hook) to guarantee the Node ABI, then runs the suite;
-`pnpm test` does the same via its `pretest` hook. The other Vitest projects
-never load better-sqlite3, so their ABI is irrelevant.
+`pnpm rebuild:node` / `pnpm rebuild:electron` still exist and are still called
+by the `pretest*` hooks and the app entry scripts, but
+`scripts/tests/rebuildNativeAddon.js` now detects the prebuilt and exits
+immediately — the rebuild (and its node-gyp / Visual Studio requirement) only
+runs when no prebuild exists for the platform. `pnpm abi:check` reports which
+artifact is in play and fails only on a genuine ABI mismatch.
 
-The Electron-app entry scripts (`dev`, `dev:watch`, `debug`, `start`) and
-packaging need the **Electron ABI** instead; each app entry script prepends
-`pnpm rebuild:electron` with `--force`. Switching between the app and DB tests
-therefore flips the ABI automatically through `pretest`/`pretest:main` and the
-app entry scripts.
+Packaging still rebuilds from source on purpose: `scripts/packaging/before-pack.js`
+copies the freshly compiled binding back over `prebuilds/<platform>-<arch>.node`
+so the shipped binary is the one built for the target Electron version.
 
 If you use an interactive runner (`pnpm test:watch`, `pnpm test:coverage`, a
-bare `vitest`, or an IDE's Vitest) right after `pnpm dev`, flip back first with
-`pnpm rebuild:node` (or run `pnpm test:main` once). Those commands do not all
-have a `pre*` hook. CI installs and tests under system Node, so it uses the Node
-ABI as well.
+bare `vitest`, or an IDE's Vitest) right after `pnpm dev`, nothing needs
+flipping any more — both runtimes load the same prebuilt file. CI installs and
+tests under system Node and is unaffected.
 
 ### FTS5 and NULL content
 

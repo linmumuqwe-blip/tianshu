@@ -50,6 +50,16 @@ if (typeof bundledReleaseNotes !== 'string' || !bundledReleaseNotes.trim()) {
 }
 validateCurrentReleaseHistory({ releaseNotes: bundledReleaseNotes, version: pkg.version }, bundledReleaseHistory)
 
+// The in-app notes page renders releaseInfo.releaseNotes while the history list renders
+// release-history.json, so the two copies drifting apart ships a build whose notes describe
+// a different version. `node scripts/release/sync-release-notes.js` keeps them identical.
+const historyNotesForVersion = bundledReleaseHistory.find(({ version }) => version === pkg.version)?.releaseNotes
+if (historyNotesForVersion !== undefined && historyNotesForVersion.trim() !== bundledReleaseNotes.trim()) {
+  throw new Error(
+    `electron-builder.yml releaseInfo.releaseNotes differs from the release-history.json entry for ${pkg.version}; run \`node scripts/release/sync-release-notes.js\``
+  )
+}
+
 const visualizerPlugin = (type: 'renderer' | 'main') => {
   return process.env[`VISUALIZER_${type.toUpperCase()}`] ? [visualizer({ open: true })] : []
 }
