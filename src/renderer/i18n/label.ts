@@ -14,7 +14,9 @@ const getLabelKey = (keyMap: Record<string, string>, key: string, fallback?: str
   if (labelKey) {
     return labelKey
   } else {
-    logger.error(`Missing key ${key}`)
+    // User-created providers have no entry in the keyMap, so a miss is expected and
+    // the raw name is shown instead. Keep the error channel for real gaps.
+    logger.debug(`Missing key ${key}`)
     return fallback ?? key
   }
 }

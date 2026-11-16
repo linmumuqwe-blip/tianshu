@@ -26,6 +26,9 @@ import { defaultLanguage } from '@shared/utils/languages'
 
 const logger = loggerService.withContext('I18N')
 
+/** Matches a UUID, which is how user-created providers, agents and assistants are keyed. */
+const RESOURCE_ID_PATTERN = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i
+
 // Lazy locale-pack loaders. Each dynamic import() is emitted as its own async
 // chunk, so a window entry bundles zero translation JSON up front — i18next pulls
 // the current language (and the en-US fallback) on demand inside initI18n().
@@ -116,6 +119,13 @@ const doInit = async (): Promise<void> => {
       },
       saveMissing: true,
       missingKeyHandler: (_1, _2, key) => {
+        // User-created providers, agents and assistants are identified by a UUID and
+        // have no bundled label, so looking one up always misses by design. Logging
+        // those at error level buried the real gaps under hundreds of lines.
+        if (RESOURCE_ID_PATTERN.test(key)) {
+          logger.debug(`Missing key for a user-created resource: ${key}`)
+          return
+        }
         logger.error(`Missing key: ${key}`)
       }
     })
