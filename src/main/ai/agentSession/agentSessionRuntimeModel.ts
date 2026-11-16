@@ -27,6 +27,19 @@ import type { RootMessageProjection } from './RootMessageProjection'
 // The session runtime's data model lives apart from the service so the state machine, the
 // connection lifecycle and the turn lifecycle can be read without the 3k-line implementation.
 
+/**
+ * The sink a live turn pushes into. Deliberately NOT `ReadableStreamDefaultController<UIMessageChunk>`:
+ * the DOM lib declares `enqueue(chunk?: T)`, so picking it would let a caller forward an absent chunk
+ * and enqueue `{ type: 'control', chunk: undefined }` onto the stream. `message` is the authoritative
+ * parts snapshot that agent (pi) sessions emit instead of incremental chunks.
+ */
+export type AgentSessionTurnController = {
+  enqueue: (chunk: UIMessageChunk) => void
+  error: (error?: unknown) => void
+  close: () => void
+  message: (parts: CherryUIMessage['parts']) => void
+}
+
 export type AgentSessionTurn = {
   taskIds: readonly string[]
   forkAnchor?: RuntimeForkAnchor
@@ -45,9 +58,7 @@ export type AgentSessionTurn = {
   knowledgeBaseIds: readonly string[]
   fastMode: boolean
   abortController: AbortController
-  controller?: Pick<ReadableStreamDefaultController<UIMessageChunk>, 'enqueue' | 'error' | 'close'> & {
-    message: (parts: CherryUIMessage['parts']) => void
-  }
+  controller?: AgentSessionTurnController
   activeToolIds: Set<string>
   projection?: RootMessageProjection
   parentId?: string

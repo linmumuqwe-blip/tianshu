@@ -50,7 +50,8 @@ describe('bundled release history', () => {
     }
     const entry = readBundledHistory().find((item) => item.version === version)
 
-    expect(typeof config.releaseInfo?.releaseNotes).toBe('string')
-    expect((config.releaseInfo?.releaseNotes as string).trim()).toBe((entry?.releaseNotes ?? '').trim())
+    const releaseNotes = config.releaseInfo?.releaseNotes
+    expect(typeof releaseNotes).toBe('string')
+    expect((releaseNotes as string).trim()).toBe((entry?.releaseNotes ?? '').trim())
   })
 })
