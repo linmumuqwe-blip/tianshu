@@ -46,6 +46,7 @@ import { skillHandlers } from './skill'
 import { systemHandlers } from './system'
 import { tabHandlers } from './tab'
 import { toolResultHandlers } from './toolResult'
+import { traceConsoleHandlers } from './traceConsole'
 import { translateHandlers } from './translate'
 import { trashHandlers } from './trash'
 import { voiceHandlers } from './voice'
@@ -110,6 +111,7 @@ export const ipcHandlers: IpcHandlersFor<IpcRequestSchemas> = {
   ...tabHandlers,
   ...translateHandlers,
   ...toolResultHandlers,
+  ...traceConsoleHandlers,
   ...trashHandlers,
   ...webSearchHandlers,
   ...webviewHandlers,

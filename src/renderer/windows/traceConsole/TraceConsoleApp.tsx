@@ -1,0 +1,327 @@
+import { ChevronDown, ChevronRight, Copy, Pin, PinOff, Trash2, X } from 'lucide-react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+
+import { useWindowInitData } from '@renderer/hooks/useWindowInitData'
+import { ipcApi, useIpcOn } from '@renderer/ipc'
+import { cn } from '@renderer/utils/style'
+import {
+  applyMessageProjectionUpdate,
+  type MessageProjectionUpdate,
+  type MessageProjectionView,
+  type TopicProjectionState
+} from '@shared/ai/messageProjection'
+import type { TraceConsoleInitData } from '@shared/types/traceConsole'
+
+import {
+  applyMessages,
+  EMPTY_TRACE_LOG,
+  pushErrorLine,
+  settleTraceLog,
+  type TraceLogBodyKey,
+  type TraceLogLabelKey,
+  type TraceLogLine,
+  type TraceLogState
+} from './traceLogModel'
+
+type ProjectionView = MessageProjectionView<TopicProjectionState>
+
+/** Fixed row labels, translated at render time — the model stays locale-free. */
+const LABEL_KEYS: Record<TraceLogLabelKey, string> = {
+  thinking: 'trace.console.row.thinking',
+  result: 'trace.console.row.result',
+  failed: 'trace.console.row.failed',
+  denied: 'trace.console.row.denied',
+  approval: 'trace.console.row.approval',
+  error: 'trace.console.row.error',
+  tool: ''
+}
+
+/** Fixed row bodies (empty output, denied, …) — spelled out so `t()` stays static. */
+const BODY_KEYS: Record<TraceLogBodyKey, string> = {
+  denied: 'trace.console.body.denied',
+  approval: 'trace.console.body.approval',
+  emptyOutput: 'trace.console.body.emptyOutput',
+  toolError: 'trace.console.body.toolError'
+}
+
+/**
+ * One row per log line. Reasoning rows render as prose, tool rows as a prompt line
+ * (`$ command`) plus the result underneath — the "code box" reading the user asked for.
+ */
+function LogRow({ line }: { line: TraceLogLine }) {
+  const { t, i18n } = useTranslation()
+  const [expanded, setExpanded] = useState(false)
+  const multiline = line.text.includes('\n')
+  const collapsible = multiline || line.text.length > 160
+
+  const prefix = line.kind === 'tool' ? '$' : line.kind === 'result' ? '›' : line.kind === 'error' ? '!' : '·'
+  const tone =
+    line.kind === 'tool'
+      ? 'text-sky-300'
+      : line.kind === 'result'
+        ? 'text-emerald-300/80'
+        : line.kind === 'error'
+          ? 'text-rose-400'
+          : 'text-zinc-400'
+
+  const label = line.labelKey === 'tool' ? line.label : t(LABEL_KEYS[line.labelKey])
+  const body = line.bodyKey ? t(BODY_KEYS[line.bodyKey]) : line.text
+
+  return (
+    <div className="group flex gap-2 py-[3px] leading-[1.55]">
+      <span className="w-[52px] shrink-0 select-none text-right text-[10px] tabular-nums text-zinc-600">
+        {new Date(line.at).toLocaleTimeString(i18n.language, { hour12: false })}
+      </span>
+      <span className={cn('w-3 shrink-0 select-none font-bold', tone)}>{prefix}</span>
+      <div className="min-w-0 flex-1">
+        <div className="flex items-start gap-2">
+          <span className={cn('shrink-0 text-[11px] font-semibold', tone)}>{label}</span>
+          {collapsible ? (
+            <button
+              type="button"
+              onClick={() => setExpanded((value) => !value)}
+              className="mt-[1px] shrink-0 text-zinc-600 opacity-0 transition-opacity hover:text-zinc-300 group-hover:opacity-100"
+              aria-label={expanded ? t('trace.console.action.collapse') : t('trace.console.action.expand')}>
+              {expanded ? <ChevronDown className="size-3" /> : <ChevronRight className="size-3" />}
+            </button>
+          ) : null}
+          <span
+            className={cn(
+              'min-w-0 whitespace-pre-wrap break-words',
+              line.kind === 'thinking' ? 'text-zinc-300' : 'text-zinc-200',
+              !expanded && collapsible && 'line-clamp-3'
+            )}>
+            {body}
+            {line.streaming ? <span className="ml-[2px] inline-block animate-pulse text-zinc-500">▌</span> : null}
+          </span>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function EmptyState({ hasTopic }: { hasTopic: boolean }) {
+  const { t } = useTranslation()
+  return (
+    <div className="flex h-full flex-col items-center justify-center gap-2 px-8 text-center text-zinc-600">
+      <span className="text-[11px]">
+        {hasTopic ? t('trace.console.empty.waiting') : t('trace.console.empty.unbound')}
+      </span>
+      <span className="text-[10px] leading-relaxed">
+        {hasTopic ? t('trace.console.empty.hint') : t('trace.console.empty.unboundHint')}
+      </span>
+    </div>
+  )
+}
+
+export default function TraceConsoleApp() {
+  const { t } = useTranslation()
+  const init = useWindowInitData<TraceConsoleInitData>()
+  const [log, setLog] = useState<TraceLogState>(EMPTY_TRACE_LOG)
+  const [view, setView] = useState<ProjectionView | null>(null)
+  const [pinned, setPinned] = useState(false)
+  const [follow, setFollow] = useState(true)
+
+  const scrollRef = useRef<HTMLDivElement>(null)
+  /** Latest projection view, so the event handler can fold patches without re-subscribing. */
+  const viewRef = useRef<ProjectionView | null>(null)
+  /** Re-runs the attach effect to fetch a fresh baseline when a patch cannot be applied. */
+  const [baselineEpoch, setBaselineEpoch] = useState(0)
+  const topicId = init?.topicId ?? null
+
+  const acceptView = useCallback((next: ProjectionView | null) => {
+    viewRef.current = next
+    setView(next)
+  }, [])
+
+  /**
+   * Attach to the conversation's message projection.
+   *
+   * Why not `ai.stream.attach`: an agent (pi) turn publishes its reasoning and tool calls
+   * as whole `parts` snapshots through the projection, not as `ai.stream.chunk` deltas —
+   * the only chunks it emits are `message-metadata`. The projection is also the one channel
+   * that works *before* a turn starts: `attach` here creates/joins the topic projection and
+   * subscribes, so a console opened ahead of time still sees the next turn, whereas a stream
+   * attach on a topic with no live stream registers no listener at all.
+   */
+  useEffect(() => {
+    if (!topicId) return
+    let cancelled = false
+    const subscriptionId = crypto.randomUUID()
+
+    setLog(EMPTY_TRACE_LOG)
+    acceptView(null)
+
+    const attach = () => {
+      void ipcApi
+        .request('ai.projection.attach', { target: { kind: 'topic', topicId }, subscriptionId })
+        .then((baseline) => {
+          if (cancelled) return
+          // The attach route is shared with child projections; a topic target always
+          // answers with a topic view, so anything else means the target drifted.
+          const topicView = baseline && baseline.kind === 'topic' ? baseline : null
+          acceptView(topicView)
+          if (topicView) setLog((current) => applyMessages(current, topicView.messages))
+        })
+        .catch((error: unknown) => {
+          if (cancelled) return
+          setLog((current) => pushErrorLine(current, error instanceof Error ? error.message : String(error)))
+        })
+    }
+
+    attach()
+
+    return () => {
+      cancelled = true
+      void ipcApi
+        .request('ai.projection.detach', { target: { kind: 'topic', topicId }, subscriptionId })
+        .catch(() => undefined)
+    }
+  }, [topicId, init?.stableId, baselineEpoch, acceptView])
+
+  useIpcOn('ai.projection.changed', (payload) => {
+    if (!topicId) return
+    const current = viewRef.current
+    // `applyMessageProjectionUpdate` returns undefined for a gap or a foreign kind — the
+    // only safe recovery is a new baseline, never a partial application.
+    if (!current) return
+    const next = applyMessageProjectionUpdate(current, payload.update as MessageProjectionUpdate<TopicProjectionState>)
+    if (!next) {
+      setBaselineEpoch((epoch) => epoch + 1)
+      return
+    }
+    acceptView(next)
+    setLog((state) => applyMessages(state, next.messages))
+  })
+
+  const status = useMemo<'idle' | 'attached' | 'done' | 'error'>(() => {
+    const executions = view?.executions ?? []
+    if (executions.some((execution) => execution.status === 'active')) return 'attached'
+    if (executions.length === 0) return 'idle'
+    return executions.some((execution) => execution.status === 'error' || execution.status === 'unresolved')
+      ? 'error'
+      : 'done'
+  }, [view])
+
+  // A finished run must not leave a row blinking forever.
+  useEffect(() => {
+    if (status !== 'done') return
+    setLog((current) => settleTraceLog(current))
+  }, [status])
+
+  // Stick to the bottom while the user has not scrolled away.
+  useLayoutEffect(() => {
+    if (!follow) return
+    const node = scrollRef.current
+    if (node) node.scrollTop = node.scrollHeight
+  }, [log.lines.length, follow])
+
+  const onScroll = useCallback(() => {
+    const node = scrollRef.current
+    if (!node) return
+    const atBottom = node.scrollHeight - node.scrollTop - node.clientHeight < 24
+    setFollow(atBottom)
+  }, [])
+
+  const lines = log.lines
+  const title = init?.title ?? null
+  const statusLabel =
+    status === 'attached'
+      ? t('trace.console.status.live')
+      : status === 'done'
+        ? t('trace.console.status.done')
+        : status === 'error'
+          ? t('trace.console.status.error')
+          : t('trace.console.status.idle')
+
+  return (
+    <div className="flex h-screen flex-col overflow-hidden bg-[#0b0e14] font-mono text-[12px] text-zinc-300">
+      {/* Frameless drag strip. `-webkit-app-region: drag` moves the window; the buttons
+          below re-enable pointer events with `no-drag`. */}
+      <div
+        className="flex h-9 shrink-0 items-center gap-2 border-b border-white/[0.06] bg-[#0e1119] px-3"
+        style={{ WebkitAppRegion: 'drag' } as React.CSSProperties}>
+        <span className="size-1.5 shrink-0 rounded-full bg-emerald-400/80" />
+        <span className="truncate text-[11px] font-semibold text-zinc-300">{t('trace.console.label')}</span>
+        {title ? <span className="truncate text-[10px] text-zinc-600">· {title}</span> : null}
+        <span className="ml-1 shrink-0 rounded bg-white/[0.06] px-1.5 py-[1px] text-[9px] text-zinc-500">
+          {statusLabel}
+        </span>
+
+        <div className="ml-auto flex items-center gap-1" style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}>
+          <button
+            type="button"
+            onClick={() => {
+              void navigator.clipboard.writeText(
+                lines.map((line) => `${line.label || line.labelKey}: ${line.text}`).join('\n')
+              )
+            }}
+            className="rounded p-1 text-zinc-500 hover:bg-white/[0.06] hover:text-zinc-200"
+            aria-label={t('trace.console.action.copyAll')}>
+            <Copy className="size-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={() => setLog(EMPTY_TRACE_LOG)}
+            className="rounded p-1 text-zinc-500 hover:bg-white/[0.06] hover:text-zinc-200"
+            aria-label={t('trace.console.action.clear')}>
+            <Trash2 className="size-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              const next = !pinned
+              setPinned(next)
+              void ipcApi.request('trace_console.set_pin', { isPinned: next }).catch(() => undefined)
+            }}
+            className={cn(
+              'rounded p-1 hover:bg-white/[0.06]',
+              pinned ? 'text-sky-300' : 'text-zinc-500 hover:text-zinc-200'
+            )}
+            aria-label={pinned ? t('trace.console.action.unpin') : t('trace.console.action.pin')}>
+            {pinned ? <PinOff className="size-3.5" /> : <Pin className="size-3.5" />}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              void ipcApi.request('trace_console.close').catch(() => undefined)
+            }}
+            className="rounded p-1 text-zinc-500 hover:bg-rose-500/20 hover:text-rose-300"
+            aria-label={t('trace.console.action.close')}>
+            <X className="size-3.5" />
+          </button>
+        </div>
+      </div>
+
+      <div ref={scrollRef} onScroll={onScroll} className="min-h-0 flex-1 overflow-y-auto px-3 py-2">
+        {lines.length === 0 ? (
+          <EmptyState hasTopic={!!topicId} />
+        ) : (
+          lines.map((line) => <LogRow key={line.id} line={line} />)
+        )}
+      </div>
+
+      <div className="flex h-6 shrink-0 items-center gap-3 border-t border-white/[0.06] bg-[#0e1119] px-3 text-[10px] text-zinc-600">
+        <span>{t('trace.console.footer.lines', { lines: lines.length })}</span>
+        {!follow ? (
+          <button
+            type="button"
+            onClick={() => {
+              setFollow(true)
+              const node = scrollRef.current
+              if (node) node.scrollTop = node.scrollHeight
+            }}
+            className="text-sky-400 hover:underline">
+            {t('trace.console.footer.jump')}
+          </button>
+        ) : (
+          <span>{t('trace.console.footer.follow')}</span>
+        )}
+        {init?.traceId ? (
+          <span className="ml-auto truncate">{t('trace.console.footer.trace', { id: init.traceId.slice(0, 8) })}</span>
+        ) : null}
+      </div>
+    </div>
+  )
+}

@@ -713,6 +713,59 @@ export const WINDOW_TYPE_REGISTRY: Partial<Record<WindowType, WindowTypeMetadata
       inactivityTimeout: 600,
       warmup: 'lazy'
     }
+  },
+
+  // Floating trace console — singleton, frameless, freely draggable log window.
+  //
+  // Managed by TraceConsoleService: the renderer asks for it with the active topic,
+  // the service opens (or reuses) this one window and pushes `{ topicId, traceId,
+  // title }` through initData. The renderer then attaches to the topic's live stream
+  // (`ai.stream.attach`) and renders reasoning + tool calls as one interleaved log.
+  //
+  // Deliberately NOT alwaysOnTop: the console is a companion to the chat window, so
+  // the user stacks them side by side and clicking the chat must not be blocked.
+  [WindowType.TraceConsole]: {
+    type: WindowType.TraceConsole,
+    lifecycle: 'singleton',
+    htmlPath: 'windows/traceConsole/index.html',
+    // preload omitted → defaults to 'preload.js' (full API preload, needed for
+    // ipcApi.request('ai.stream.attach') and the ipcApi.on chunk subscription).
+    showMode: 'manual',
+    // Remember where the user dragged it — this window's whole point is placement.
+    rememberBounds: true,
+    windowOptions: {
+      width: 720,
+      height: 520,
+      minWidth: 380,
+      minHeight: 240,
+      frame: false,
+      transparent: false,
+      useContentSize: true,
+      autoHideMenuBar: true,
+      resizable: true,
+      minimizable: true,
+      maximizable: true,
+      fullscreenable: false,
+      backgroundColor: '#0b0e14',
+      platformOverrides: {
+        mac: {
+          titleBarStyle: 'hidden',
+          trafficLightPosition: { x: 12, y: 12 }
+        }
+      },
+      webPreferences: {
+        contextIsolation: true,
+        nodeIntegration: false,
+        sandbox: false,
+        webSecurity: false,
+        // The console keeps appending while the user works in the chat window; without
+        // this Chromium throttles timers/rAF in the unfocused window and the log lags.
+        backgroundThrottling: false
+      }
+    },
+    behavior: {
+      macShowInDock: true
+    }
   }
 }
 

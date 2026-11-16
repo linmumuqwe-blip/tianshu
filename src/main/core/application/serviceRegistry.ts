@@ -85,6 +85,7 @@ import { ShortcutService } from '@main/services/ShortcutService'
 import { StorageMonitorService } from '@main/services/StorageMonitorService'
 import { SubWindowService } from '@main/services/SubWindowService'
 import { ThemeService } from '@main/services/ThemeService'
+import { TraceConsoleService } from '@main/services/TraceConsoleService'
 import { TrashService } from '@main/services/trash'
 import { TrayService } from '@main/services/TrayService'
 import { UsageBudgetNotificationService } from '@main/services/UsageBudgetNotificationService'
@@ -155,6 +156,7 @@ export const services = {
   SelectionAgentWindowService,
   ShortcutService,
   ThemeService,
+  TraceConsoleService,
   TraceStorageService,
   NodeTraceService,
   ClaudeCodeTraceBridgeService,

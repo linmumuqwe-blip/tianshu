@@ -1,0 +1,126 @@
+import { application } from '@application'
+import { loggerService } from '@logger'
+import { BaseService, DependsOn, Injectable, ServicePhase, Phase } from '@main/core/lifecycle'
+import { isMac } from '@main/core/platform'
+import type { WindowOptions } from '@main/core/window/types'
+import { WindowType } from '@main/core/window/types'
+import type { WindowId } from '@shared/ipc/types'
+import type { TraceConsoleInitData } from '@shared/types/traceConsole'
+
+const logger = loggerService.withContext('TraceConsoleService')
+
+/**
+ * Route-level payload — mirrors `traceConsoleRequestSchemas['trace_console.open']`.
+ * Declared here rather than imported from the zod schema module so this service does
+ * not pull zod values into the main import graph through the schema file.
+ */
+export interface TraceConsoleTarget {
+  topicId: string
+  traceId?: string
+  title?: string
+}
+
+/**
+ * Owns the floating trace console window.
+ *
+ * Scope is deliberately narrow: window lifecycle + handing the renderer its target
+ * conversation. The window itself subscribes to that conversation's message projection
+ * (`ai.projection.attach` → `ai.projection.changed`), so there is no log plumbing here —
+ * see the SCOPE GUARD in `@shared/ipc/schemas/traceConsole`.
+ *
+ * The projection is the only channel that carries an agent (pi) turn's reasoning and tool
+ * calls: those arrive as whole `parts` snapshots, not as `ai.stream.chunk` deltas (the only
+ * chunk such a turn emits is `message-metadata`). It is also the only channel that can be
+ * subscribed before a turn starts — a stream attach on a topic with no live stream registers
+ * no listener at all.
+ *
+ * Singleton semantics come from the registry entry (`lifecycle: 'singleton'`), so
+ * `wm.open` reuses the live instance and pushes fresh initData through
+ * `window.reused`, which the renderer watches to re-target without a remount.
+ */
+@Injectable('TraceConsoleService')
+@ServicePhase(Phase.WhenReady)
+@DependsOn(['WindowManager'])
+export class TraceConsoleService extends BaseService {
+  /** The console window currently tracking a conversation, if any. */
+  private windowId: WindowId | null = null
+
+  protected async onInit() {
+    const wm = application.get('WindowManager')
+    this.registerDisposable(
+      wm.onWindowCreatedByType(WindowType.TraceConsole, ({ window }) => {
+        window.on('closed', () => {
+          if (this.windowId && !wm.getWindow(this.windowId)) {
+            this.windowId = null
+          }
+        })
+      })
+    )
+  }
+
+  /**
+   * Open the console for `target`, or focus the existing instance and re-target it.
+   * Returns the window id so callers (and tests) can address the window.
+   */
+  public open(target: TraceConsoleTarget, senderId: WindowId | null = null): WindowId {
+    const wm = application.get('WindowManager')
+
+    const options: Partial<WindowOptions> = {
+      title: target.title ? `轨迹 · ${target.title}` : '轨迹控制台',
+      darkTheme: true,
+      // The console is always dark. Omitted on macOS because an explicit value can
+      // clobber the vibrancy-enabled default through the options merge path.
+      ...(!isMac && { backgroundColor: '#0b0e14' })
+    }
+
+    const windowId = wm.open(WindowType.TraceConsole, { initData: this.buildInitData(target), options })
+    this.windowId = windowId
+
+    const win = wm.getWindow(windowId)
+    if (win && !win.isDestroyed()) {
+      // showMode: 'manual' — the registry deliberately keeps wm.open from showing, so
+      // the renderer never presents a blank frame before initData lands.
+      if (!win.isVisible()) win.show()
+      win.focus()
+    }
+
+    logger.info('trace console opened', {
+      windowId,
+      topicId: target.topicId,
+      traceId: target.traceId,
+      senderId
+    })
+
+    return windowId
+  }
+
+  /** Close the console window. Safe to call when it is not open. */
+  public close(): void {
+    const windowId = this.windowId
+    this.windowId = null
+    if (!windowId) return
+    application.get('WindowManager').close(windowId)
+  }
+
+  /**
+   * Pin the console above other windows. Unlike SubWindowService this does not treat
+   * the caller as untrusted: the console is a normal user-owned window and pinning
+   * only affects the caller's own window, verified by type.
+   */
+  public setPinned(senderId: WindowId | null, pinned: boolean): void {
+    if (!senderId) return
+    const wm = application.get('WindowManager')
+    if (wm.getWindowType(senderId) !== WindowType.TraceConsole) return
+    wm.behavior.setAlwaysOnTop(senderId, pinned)
+  }
+
+  private buildInitData(target: TraceConsoleTarget): TraceConsoleInitData {
+    return {
+      stableId: `${target.topicId}:${target.traceId ?? ''}`,
+      topicId: target.topicId,
+      traceId: target.traceId,
+      title: target.title ?? null,
+      openedAt: Date.now()
+    }
+  }
+}

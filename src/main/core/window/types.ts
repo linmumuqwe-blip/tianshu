@@ -15,7 +15,13 @@ export enum WindowType {
   SelectionAgent = 'selectionAgent',
   SelectionCapsule = 'selectionCapsule',
   McpBrowser = 'mcpBrowser',
-  Screenshot = 'screenshot'
+  Screenshot = 'screenshot',
+  /**
+   * Floating "trace console" — an always-available, freely draggable desktop
+   * window that streams the live AI work output (reasoning + tool calls) for the
+   * active conversation as a single interleaved code-style log.
+   */
+  TraceConsole = 'traceConsole'
 }
 
 /** Valid WindowType values for runtime validation */
