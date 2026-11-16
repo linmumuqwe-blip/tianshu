@@ -1,4 +1,4 @@
-﻿import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs'
 import { realpath } from 'node:fs/promises'
 import { join } from 'node:path'
 
@@ -115,6 +115,18 @@ vi.mock('@main/utils/shellEnv', () => ({
 }))
 
 // Real Runtime, native Pi and SQLite; only provider/environment configuration is substituted.
+
+/**
+ * `expect.poll` ships with a 1s budget. That is fine for a single file, but the runtime tests below
+ * wait on real async pipelines; when the whole suite runs in parallel on a busy machine the first
+ * poll can miss (observed as "Matcher did not succeed in time"). Give them real headroom instead —
+ * a fast run still resolves on the first poll, so this costs nothing when the machine is idle.
+ */
+const POLL_TIMEOUT_MS = 20_000
+function poll<T>(actual: () => T, timeout: number = POLL_TIMEOUT_MS) {
+  return expect.poll(actual, { timeout, interval: 50 })
+}
+
 describe('desktop Pi Durable connection', () => {
   const dbh = setupTestDatabase()
   let directory: string
@@ -652,7 +664,7 @@ describe('desktop Pi Durable connection', () => {
       child.connection.send({ message: message('write fork') })
     ])
     const approvals = (events: AgentRuntimeEvent[]) => events.filter((event) => event.type === 'tool-approval-request')
-    await expect.poll(() => approvals(parent.events).length + approvals(child.events).length).toBe(2)
+    await poll(() => approvals(parent.events).length + approvals(child.events).length).toBe(2)
     const parentPrompt = script.calls.find((call) => call.model.provider === sourceId)?.systemPrompt
     const forkPrompt = script.calls.find((call) => call.model.provider === forkId)?.systemPrompt
     expect(parentPrompt).toContain('Parent instructions only')
@@ -837,7 +849,7 @@ describe('desktop Pi Durable connection', () => {
       })
       input = { ...input, sessionId: forkId, reasoningEffort: 'low', fastMode: false }
       const fork = await connect()
-      await expect.poll(() => recoveredEvents.some((event) => event.type === 'turn-complete')).toBe(true)
+      await poll(() => recoveredEvents.some((event) => event.type === 'turn-complete')).toBe(true)
       expect(text(recoveredEvents)).toContain(`${sourceInput.sessionId}:high:true`)
       expect(recovered!['runtime']).toBe(fork.connection['runtime'])
       await fork.connection.send({ message: message('independent fork input') })
@@ -975,9 +987,9 @@ describe('desktop Pi Durable connection', () => {
     return { connection, events, consuming, nativeInputs, handle }
   }
   async function done(events: AgentRuntimeEvent[], timeout?: number) {
-    await expect
-      .poll(() => events.some((event) => event.type === 'turn-complete' || event.type === 'error'), { timeout })
-      .toBe(true)
+    await poll(() => events.some((event) => event.type === 'turn-complete' || event.type === 'error'), timeout).toBe(
+      true
+    )
   }
   function projected(events: AgentRuntimeEvent[]) {
     const messages = new Map<
@@ -1202,7 +1214,7 @@ describe('desktop Pi Durable connection', () => {
     })
     const { connection, events } = await connect()
     await connection.send({ message: message('/goal Produce the requested output') })
-    await expect.poll(() => text(events)).toContain('GOAL_VERIFIED')
+    await poll(() => text(events)).toContain('GOAL_VERIFIED')
     expect(script.calls.filter((call) => call.systemPrompt.startsWith('Evaluate whether the objective'))).toHaveLength(
       1
     )
@@ -1249,14 +1261,14 @@ describe('desktop Pi Durable connection', () => {
     const { connection, events } = await connect()
     await connection.send({ message: message('write and ask') })
     const approvals = () => events.filter((event) => event.type === 'tool-approval-request')
-    await expect.poll(() => approvals().length).toBe(1)
+    await poll(() => approvals().length).toBe(1)
     expect(existsSync(join(directory, 'original.txt'))).toBe(false)
     expect(approvals()[0].request.toolCallId).toBe('write')
     toolApprovalRegistry.dispatch(approvals()[0].request.approvalId, {
       approved: true,
       updatedInput: { path: 'approved.txt', content: 'approved' }
     })
-    await expect.poll(() => approvals().length).toBe(2)
+    await poll(() => approvals().length).toBe(2)
     expect(approvals()[1].request).toMatchObject({ toolCallId: 'ask', toolName: 'AskUserQuestion' })
     toolApprovalRegistry.dispatch(approvals()[1].request.approvalId, {
       approved: true,
@@ -1301,7 +1313,7 @@ describe('desktop Pi Durable connection', () => {
     const { connection, events } = await connect()
     await connection.send({ message: message('ask then write') })
     const approvals = () => events.filter((event) => event.type === 'tool-approval-request')
-    await expect.poll(() => approvals().length).toBe(1)
+    await poll(() => approvals().length).toBe(1)
 
     snapshot.agent.configuration = { ...snapshot.agent.configuration, permission_mode: to }
     expect(await connection.reconcile({ modelId: input.modelId })).toBe('patched')
@@ -1311,7 +1323,7 @@ describe('desktop Pi Durable connection', () => {
     })
 
     if (asksForWrite) {
-      await expect.poll(() => approvals().length).toBe(2)
+      await poll(() => approvals().length).toBe(2)
       expect(approvals()[1].request).toMatchObject({ toolCallId: 'write' })
       expect(existsSync(join(directory, 'after-switch.txt'))).toBe(false)
       toolApprovalRegistry.dispatch(approvals()[1].request.approvalId, { approved: true })
@@ -1332,14 +1344,14 @@ describe('desktop Pi Durable connection', () => {
       events.flatMap((event) => (event.type === 'tool-approval-request' ? [event.request.approvalId] : []))
     const first = await connect()
     await first.connection.send({ message: message('write') })
-    await expect.poll(() => approvals(first.events)).toHaveLength(1)
+    await poll(() => approvals(first.events)).toHaveLength(1)
 
     await first.connection.close()
     subscription.dispose()
     expect(aborted).toEqual(approvals(first.events))
 
     const second = await connect()
-    await expect.poll(() => approvals(second.events)).toEqual(approvals(first.events))
+    await poll(() => approvals(second.events)).toEqual(approvals(first.events))
     expect(existsSync(join(directory, 'a.txt'))).toBe(false)
   })
 
@@ -1349,7 +1361,7 @@ describe('desktop Pi Durable connection', () => {
     const first = await connect()
     const user = message('first')
     await first.connection.send({ message: user })
-    await expect.poll(() => text(first.events).length).toBeGreaterThan(0)
+    await poll(() => text(first.events).length).toBeGreaterThan(0)
     expect(first.events.some((event) => event.type === 'turn-complete')).toBe(false)
     finish()
     await done(first.events)
@@ -1422,13 +1434,13 @@ describe('desktop Pi Durable connection', () => {
     const { connection, events, nativeInputs } = await connect()
     const first = message('first')
     await connection.send({ message: first })
-    await expect.poll(() => text(events)).toBe('first answer')
+    await poll(() => text(events)).toBe('first answer')
     finish()
     const late = message('late correction')
     expect(connection.redirect({ message: late })).toBe(true)
-    await expect
-      .poll(() => nativeInputs.some((state) => state.inputId === late.id && state.outcome === 'completed'))
-      .toBe(true)
+    await poll(() => nativeInputs.some((state) => state.inputId === late.id && state.outcome === 'completed')).toBe(
+      true
+    )
     expect(nativeInputs.some((state) => state.inputId === first.id && state.outcome === 'completed')).toBe(true)
     expect(injected).toBe(true)
     expect(text(events)).toBe('first answernext answer')
@@ -1473,9 +1485,7 @@ describe('desktop Pi Durable connection', () => {
     const { connection, events } = await connect()
     await connection.send({ message: message('delegate') })
     if (mode === 'default' || mode === 'auto') {
-      await expect
-        .poll(() => events.filter((event) => event.type === 'tool-approval-request').length, { timeout: 15_000 })
-        .toBe(1)
+      await poll(() => events.filter((event) => event.type === 'tool-approval-request').length, 15_000).toBe(1)
       expect(existsSync(marker)).toBe(false)
       expect(existsSync(prefixMarker)).toBe(false)
       const event = events.find((event) => event.type === 'tool-approval-request')!
@@ -1561,27 +1571,25 @@ describe('desktop Pi Durable connection', () => {
       expect(view!.snapshot().canSubmit).toBe(true)
       expect(text(events)).not.toContain('child first')
       held.open()
-      await expect.poll(() => JSON.stringify(view!.snapshot().messages)).toContain('child first answer')
-      await expect.poll(() => view!.snapshot().active).toBe(false)
+      await poll(() => JSON.stringify(view!.snapshot().messages)).toContain('child first answer')
+      await poll(() => view!.snapshot().active).toBe(false)
       const contextId = view!.snapshot().contextId
       const childIdentity = contexts.context(contextId).nativeThreadId
       await connection.messageChild(contextId, 'continue research')
-      await expect.poll(() => JSON.stringify(view!.snapshot().messages)).toContain('child continued answer')
+      await poll(() => JSON.stringify(view!.snapshot().messages)).toContain('child continued answer')
       expect(contexts.context(contextId).nativeThreadId).toBe(childIdentity)
       const childMessage = view!
         .snapshot()
         .messages.find((message) =>
           message.parts.some((part) => part.type === 'text' && part.text === 'child continued answer')
         )!
-      await expect
-        .poll(() =>
-          events.filter((event) => event.type === 'response-start' && event.responseId === 'child-response-2')
-        )
-        .toContainEqual({
-          type: 'response-start',
-          responseId: 'child-response-2',
-          messageId: childMessage.id
-        })
+      await poll(() =>
+        events.filter((event) => event.type === 'response-start' && event.responseId === 'child-response-2')
+      ).toContainEqual({
+        type: 'response-start',
+        responseId: 'child-response-2',
+        messageId: childMessage.id
+      })
       expect(child).not.toBe(root)
       expect(text(events)).not.toContain('child continued answer')
       expect(events.filter((event) => event.type === 'error')).toEqual([])
@@ -1604,7 +1612,7 @@ describe('desktop Pi Durable connection', () => {
       expect(JSON.stringify(restored?.snapshot().messages)).toContain('child continued answer')
       expect(text(reopened.events)).toBe('')
       await reopened.connection.messageChild(contextId, 'continue after reopen')
-      await expect.poll(() => JSON.stringify(restored!.snapshot().messages)).toContain('child answer after reopen')
+      await poll(() => JSON.stringify(restored!.snapshot().messages)).toContain('child answer after reopen')
       expect(script.calls[0].model.id).toBe(MODEL.id)
     }
   )
@@ -1671,10 +1679,10 @@ describe('desktop Pi Durable connection', () => {
           )
       })
       held.open()
-      await expect.poll(() => steering !== undefined).toBe(true)
+      await poll(() => steering !== undefined).toBe(true)
       expect(await steering).toBe(outcome === 'rejected' ? 'child is busy' : 'sent')
       if (outcome === 'acknowledged')
-        await expect.poll(() => JSON.stringify(view.snapshot().messages)).toContain('child continued answer')
+        await poll(() => JSON.stringify(view.snapshot().messages)).toContain('child continued answer')
       await connection.drainChildWrites()
       const saved = order(savedChildView(contexts.context(contextId)).messages)
       expect(saved.answer).toBeGreaterThanOrEqual(0)
@@ -1719,8 +1727,8 @@ describe('desktop Pi Durable connection', () => {
       for (const [index, call] of ['spawn', 'continue'].entries()) {
         await connection.send({ message: message(index === 0 ? 'delegate' : 'continue-child') })
         await childGates[index].reached
-        await expect.poll(pending).toMatchObject({ status: 'confirmed', value: { pending: [call] } })
-        await expect.poll(() => events.filter((event) => event.type === 'turn-complete').length).toBe(index * 2 + 1)
+        await poll(pending).toMatchObject({ status: 'confirmed', value: { pending: [call] } })
+        await poll(() => events.filter((event) => event.type === 'turn-complete').length).toBe(index * 2 + 1)
         const relation = batches
           .flatMap((batch) => batch.events)
           .flatMap((event) =>
@@ -1736,9 +1744,9 @@ describe('desktop Pi Durable connection', () => {
         const beforeNotification = batches.length
         childGates[index].open()
         await summaryGates[index].reached
-        await expect
-          .poll(() => events.findLast((event) => event.type === 'autonomous-turn-state' && event.state === 'started'))
-          .toMatchObject({ sourceToolCallIds: [call] })
+        await poll(() =>
+          events.findLast((event) => event.type === 'autonomous-turn-state' && event.state === 'started')
+        ).toMatchObject({ sourceToolCallIds: [call] })
         expect(
           batches
             .slice(beforeNotification)
@@ -1748,7 +1756,7 @@ describe('desktop Pi Durable connection', () => {
             )
         ).toBe(true)
         summaryGates[index].open()
-        await expect.poll(pending).toMatchObject({ status: 'confirmed', value: { active: false, pending: [] } })
+        await poll(pending).toMatchObject({ status: 'confirmed', value: { active: false, pending: [] } })
       }
       expect(events.filter((event) => event.type === 'error')).toEqual([])
     } finally {
@@ -1873,7 +1881,7 @@ describe('desktop Pi Durable connection', () => {
         .snapshot()
         .messages.flatMap((message) => message.parts)
         .find((part) => part.type === 'dynamic-tool')
-    await expect.poll(() => JSON.stringify(tool()?.output), { timeout: 10_000 }).toContain('TOOL-FIRST')
+    await poll(() => JSON.stringify(tool()?.output), 10_000).toContain('TOOL-FIRST')
     expect(view!.snapshot().active).toBe(true)
     expect(tool()).toMatchObject({
       toolCallId: 'child-shell',
@@ -1891,13 +1899,13 @@ describe('desktop Pi Durable connection', () => {
         .messages.find((message) =>
           message.parts.some((part) => part.type === 'text' && part.text.startsWith('child prefix'))
         )
-    await expect.poll(answer).toMatchObject({
+    await poll(answer).toMatchObject({
       metadata: { status: 'pending' },
       parts: expect.arrayContaining([{ type: 'text', text: 'child prefix', state: 'streaming' }])
     })
     const id = answer()!.id
     append()
-    await expect.poll(answer).toMatchObject({
+    await poll(answer).toMatchObject({
       id,
       metadata: { status: 'pending' },
       parts: expect.arrayContaining([{ type: 'text', text: 'child prefix suffix', state: 'streaming' }])
@@ -1906,7 +1914,7 @@ describe('desktop Pi Durable connection', () => {
     expect(JSON.stringify(tool()?.output)).toContain('TOOL-LAST')
     expect(tool()).toMatchObject({ preliminary: false })
     finish()
-    await expect.poll(() => view!.snapshot().active).toBe(false)
+    await poll(() => view!.snapshot().active).toBe(false)
     expect(answer()).toMatchObject({ id, metadata: { status: 'success' } })
     expect(text(events)).not.toContain('child prefix')
     expect(events.filter((event) => event.type === 'error')).toEqual([])
@@ -1943,7 +1951,7 @@ describe('desktop Pi Durable connection', () => {
     const { connection, events, nativeInputs } = await connect()
     const user = message('run a tool')
     await connection.send({ message: user })
-    await expect.poll(() => existsSync(join(directory, 'started.txt')), { timeout: 10_000 }).toBe(true)
+    await poll(() => existsSync(join(directory, 'started.txt')), 10_000).toBe(true)
     await connection.interrupt()
     await connection.close()
     expect(nativeInputs.some((state) => state.inputId === user.id && state.outcome === 'aborted')).toBe(true)

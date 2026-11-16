@@ -42,6 +42,17 @@ import type { ClaudeCodeProcessDiagnostics } from '../processExitDiagnostics'
 import { createClaudeCodeQueryOptions } from '../queryOptions'
 import type * as SettingsBuilder from '../settingsBuilder'
 
+/**
+ * `expect.poll` ships with a 1s budget. That is fine for a single file, but the runtime tests below
+ * wait on real async pipelines; when the whole suite runs in parallel on a busy machine the first
+ * poll can miss (observed as "Matcher did not succeed in time"). Give them real headroom instead —
+ * a fast run still resolves on the first poll, so this costs nothing when the machine is idle.
+ */
+const POLL_TIMEOUT_MS = 20_000
+function poll<T>(actual: () => T, timeout: number = POLL_TIMEOUT_MS) {
+  return expect.poll(actual, { timeout, interval: 50 })
+}
+
 vi.mock(
   '@cherrystudio/agent-runtime-claude-code',
   () => import('../../../../../../packages/agent-runtime-claude-code/src')
@@ -163,7 +174,7 @@ async function desktop(options: Parameters<typeof fixture>[0] = {}) {
         (event): event is Extract<AgentRuntimeEvent, { type: T }> =>
           event.type === type && predicate(event as Extract<AgentRuntimeEvent, { type: T }>)
       )
-    await expect.poll(() => find() ?? events.find((event) => event.type === 'error'), { timeout: 15000 }).toBeDefined()
+    await poll(() => find() ?? events.find((event) => event.type === 'error'), 15000).toBeDefined()
     expect(events.filter((event) => event.type === 'error')).toEqual([])
     return find()!
   }
@@ -262,7 +273,7 @@ it('keeps both real SDK background notifications in one persisted Main reply unt
   const children = requests.filter((value) => value !== parent)
   parent.reply.block({ type: 'text', text: 'Delegated reviews' })
   parent.reply.finish()
-  await expect.poll(() => test.nativeInputs.some((input) => input.outcome === 'completed')).toBe(true)
+  await poll(() => test.nativeInputs.some((input) => input.outcome === 'completed')).toBe(true)
   expect(service.isSessionBusy(test.sessionId)).toBe(true)
   let ended = false
   void reading.then(() => {
@@ -277,7 +288,7 @@ it('keeps both real SDK background notifications in one persisted Main reply unt
     notification.reply.block({ type: 'text', text: index === 0 ? 'First review received' : 'Final combined summary' })
     notification.reply.finish()
   }
-  await expect.poll(() => ended, { timeout: 15000 }).toBe(true)
+  await poll(() => ended, 15000).toBe(true)
   const result = await reading
   expect(result.threw).toBeUndefined()
   for (const listener of handle.listeners)
@@ -311,11 +322,9 @@ it('joins native steer to the shared answer while keeping foreground child histo
   const child = await test.request()
   const second = test.input('Use the revised requirement')
   expect(connection.redirect!({ ...second, systemReminder: true })).toBe(true)
-  await expect
-    .poll(() =>
-      test.nativeInputs.some((state) => state.inputId === second.message.id && state.facts.includes('dispatch-started'))
-    )
-    .toBe(true)
+  await poll(() =>
+    test.nativeInputs.some((state) => state.inputId === second.message.id && state.facts.includes('dispatch-started'))
+  ).toBe(true)
   child.reply.block({ type: 'text', text: 'Independent child answer' })
   child.reply.finish()
   const response = await test.request()
@@ -353,7 +362,7 @@ it('joins native steer to the shared answer while keeping foreground child histo
   expect(replies.map((state) => state.inputId)).toEqual(expect.arrayContaining([first.message.id, second.message.id]))
   const context = contexts.findChild(test.sessionId, 'toolu_desktop')!
   expect(context).toBeDefined()
-  await expect.poll(() => JSON.stringify(savedChildView(context).messages)).toContain('Independent child answer')
+  await poll(() => JSON.stringify(savedChildView(context).messages)).toContain('Independent child answer')
 
   const rootBodies = test.events
     .filter((event) => event.type === 'message-projection')
@@ -381,7 +390,7 @@ it('accepts steer across native completion and closes the actual subprocess', as
   const next = await test.request()
   next.reply.block({ type: 'text', text: 'Second answer' })
   next.reply.finish()
-  await expect.poll(() => test.events.filter((event) => event.type === 'turn-complete').length).toBe(2)
+  await poll(() => test.events.filter((event) => event.type === 'turn-complete').length).toBe(2)
   expect(test.events.filter((event) => event.type === 'steer-boundary')).toHaveLength(1)
   await connection.closeForEdit!()
   expect(test.children.every((child) => child.exitCode !== null || child.signalCode !== null)).toBe(true)
@@ -436,7 +445,7 @@ it.each(['backup', 'close'] as const)(
       const notification = await test.request()
       notification.reply.block({ type: 'text', text: 'Child completion received' })
       notification.reply.finish()
-      await expect.poll(() => entered).toBe(true)
+      await poll(() => entered).toBe(true)
       if (mode === 'close') {
         closing = Promise.resolve(connection.close()).then(() => {
           closed = true
@@ -453,7 +462,7 @@ it.each(['backup', 'close'] as const)(
     if (mode === 'backup')
       expect(test.children.some((child) => child.exitCode === null && child.signalCode === null)).toBe(true)
     const context = contexts.findChild(test.sessionId, 'toolu_background_desktop')!
-    await expect.poll(() => JSON.stringify(savedChildView(context).messages)).toContain('Late child block two')
+    await poll(() => JSON.stringify(savedChildView(context).messages)).toContain('Late child block two')
     const childResponses = test.events
       .filter((event) => event.type === 'response-start')
       .filter((event) => event.messageId)
@@ -475,7 +484,7 @@ it.each(['backup', 'close'] as const)(
     expect(dbh.sqlite.prepare('SELECT total_changes() AS count').get()).toEqual(changes)
     await connection.close()
     const reopened = await test.connect()
-    await expect.poll(async () => Boolean(await reopened.childProjection!('toolu_background_desktop'))).toBe(true)
+    await poll(async () => Boolean(await reopened.childProjection!('toolu_background_desktop'))).toBe(true)
     const projection = await reopened.childProjection!('toolu_background_desktop')
     expect(projection!.snapshot().canSubmit).toBe(false)
     expect(projection!.snapshot().messages).toEqual(saved)
@@ -552,7 +561,7 @@ it('restores nested children under their immediate parent after an attachment fa
   const outer = contexts.findChild(test.sessionId, 'toolu_outer')!
   const inner = contexts.findChild(test.sessionId, 'toolu_inner')!
   expect(inner.parentContextId).toBe(outer.id)
-  await expect.poll(() => JSON.stringify(savedChildView(inner).messages)).toContain('Grandchild answer')
+  await poll(() => JSON.stringify(savedChildView(inner).messages)).toContain('Grandchild answer')
   expect(
     savedChildView(outer).messages.flatMap((message) => message.parts.filter((part) => part.type === 'text'))
   ).not.toContainEqual(expect.objectContaining({ text: 'Grandchild answer' }))
@@ -571,7 +580,7 @@ it('restores nested children under their immediate parent after an attachment fa
     })
   try {
     const reopened = await test.connect()
-    await expect.poll(() => failed).toBe(true)
+    await poll(() => failed).toBe(true)
     expect(savedChildView(contexts.context(inner.id)).messages).toEqual(saved)
     const projections = await Promise.all([
       reopened.childProjection!('toolu_inner'),
@@ -615,7 +624,7 @@ it.skipIf(process.platform === 'win32')(
     kept.reply.block({ type: 'text', text: 'Sibling survived' })
     kept.reply.finish()
     const context = contexts.findChild(test.sessionId, 'toolu_keep')!
-    await expect.poll(() => JSON.stringify(savedChildView(context).messages)).toContain('Sibling survived')
+    await poll(() => JSON.stringify(savedChildView(context).messages)).toContain('Sibling survived')
     expect(test.events.filter((event) => event.type === 'error')).toEqual([])
   },
   30000
@@ -634,26 +643,26 @@ it('binds repeated native resets after Main captures a prewarm branch head, reta
   if (original.type !== 'message-projection') throw new Error('Missing initial context')
   const context = contexts.context(original.projection.contextId)
   await connection.send(test.input('/clear'))
-  await expect.poll(() => test.events.filter((event) => event.type === 'turn-complete').length).toBe(2)
+  await poll(() => test.events.filter((event) => event.type === 'turn-complete').length).toBe(2)
   await connection.send(test.input('After clear'))
   const next = await test.request()
   expect(JSON.stringify(next.body.messages)).not.toContain('Before clear')
   next.reply.block({ type: 'text', text: 'New answer' })
   next.reply.finish()
-  await expect.poll(() => test.events.filter((event) => event.type === 'turn-complete').length).toBe(3)
+  await poll(() => test.events.filter((event) => event.type === 'turn-complete').length).toBe(3)
   const latest = test.events.findLast((event) => event.type === 'message-projection')!
   if (latest.type !== 'message-projection') throw new Error('Missing new context')
   expect(latest.projection.contextId).not.toBe(context.id)
   expect(contexts.context(context.id).nativeThreadId).toBe(context.nativeThreadId)
   expect(contexts.context(latest.projection.contextId).nativeThreadId).not.toBe(context.nativeThreadId)
   await connection.send(test.input('/clear'))
-  await expect.poll(() => test.events.filter((event) => event.type === 'turn-complete').length).toBe(4)
+  await poll(() => test.events.filter((event) => event.type === 'turn-complete').length).toBe(4)
   await connection.send(test.input('After second clear'))
   const last = await test.request()
   expect(JSON.stringify(last.body.messages)).not.toContain('After clear')
   last.reply.block({ type: 'text', text: 'Second new answer' })
   last.reply.finish()
-  await expect.poll(() => test.events.filter((event) => event.type === 'turn-complete').length).toBe(5)
+  await poll(() => test.events.filter((event) => event.type === 'turn-complete').length).toBe(5)
   expect(
     sessionContexts(test.sessionId)
       .map((value) => value.nativeThreadId)
@@ -883,12 +892,10 @@ it('recovers current content and one terminal result after observer overflow, th
     for (let index = 0; index < 130; index++) request.reply.block({ type: 'text', text: `Block ${index}. ` })
     request.reply.block({ type: 'text', text: 'Final recovered answer' })
     request.reply.finish()
-    await expect
-      .poll(
-        () => test.nativeInputs.some((input) => input.inputId === first.message.id && input.outcome === 'completed'),
-        { timeout: 15000 }
-      )
-      .toBe(true)
+    await poll(
+      () => test.nativeInputs.some((input) => input.inputId === first.message.id && input.outcome === 'completed'),
+      15000
+    ).toBe(true)
     // More lifecycle updates can arrive after the result while this observer is still blocked.
     for (let index = 0; index < 101; index++)
       observed.feed!.publish([{ type: 'activity.changed', activity: { state: 'idle' } }])
@@ -1024,7 +1031,7 @@ it.each(['unmappable child', 'root compaction'] as const)(
       },
       () => {}
     )
-    await expect.poll(() => wire.inputs.length).toBe(1)
+    await poll(() => wire.inputs.length).toBe(1)
     const sessionId = sessionContexts(test.sessionId).find((context) => context.nativeThreadId)!.nativeThreadId!
     const inputId = wire.inputs[0].uuid!
     const text = (value: string) => ({ type: 'text' as const, text: value, citations: null })
@@ -1070,17 +1077,15 @@ it.each(['unmappable child', 'root compaction'] as const)(
         'context-usage',
         (event) => event.result.status === 'unknown' && event.result.error.code === 'compacted'
       )
-      await expect
-        .poll(() =>
-          test.events
-            .slice(beforeBoundary)
-            .some(
-              (event) =>
-                event.type === 'message-projection' &&
-                JSON.stringify(event.projection.messages).includes('Earlier root content')
-            )
-        )
-        .toBe(true)
+      await poll(() =>
+        test.events
+          .slice(beforeBoundary)
+          .some(
+            (event) =>
+              event.type === 'message-projection' &&
+              JSON.stringify(event.projection.messages).includes('Earlier root content')
+          )
+      ).toBe(true)
     }
     const continuation = assistantMessage(sessionId, [text('Main continues')], { user_message_uuid: inputId })
     wire.send(continuation)
@@ -1092,7 +1097,7 @@ it.each(['unmappable child', 'root compaction'] as const)(
       )
     )
     expect(projected.projection.live).toContain(continuation.uuid)
-    await expect.poll(() => current).toContain('Main continues')
+    await poll(() => current).toContain('Main continues')
     expect(service.isSessionBusy(test.sessionId)).toBe(true)
     if (scenario === 'unmappable child')
       wire.send(assistantMessage(sessionId, [text('Main finishes')], { user_message_uuid: inputId }))
@@ -1161,7 +1166,7 @@ it.each(['current-answer', 'history-only', 'user-only'])(
     const context = sessionContexts(test.sessionId).find((context) => context.nativeThreadId)!
     if (historyOnly) {
       await connection.send(test.input('Previous input'))
-      await expect.poll(() => wire.inputs.length).toBe(1)
+      await poll(() => wire.inputs.length).toBe(1)
       wire.send(
         assistantMessage(
           context.nativeThreadId!,
@@ -1201,7 +1206,7 @@ it.each(['current-answer', 'history-only', 'user-only'])(
       test.events.length = 0
     }
     await connection.send(test.input(source === 'user-only' ? 'Current user prompt'.repeat(60) : 'Current input'))
-    await expect.poll(() => wire.inputs.length).toBe(historyOnly ? 2 : 1)
+    await poll(() => wire.inputs.length).toBe(historyOnly ? 2 : 1)
     const current = assistantMessage(
       context.nativeThreadId!,
       [
@@ -1242,11 +1247,9 @@ it.each(['current-answer', 'history-only', 'user-only'])(
         .join('\n') + '\n'
     )
     wire.fail(new SyntaxError('Unexpected end of JSON input'))
-    await expect
-      .poll(() => test.events.some((event) => event.type === 'turn-complete' || event.type === 'error'), {
-        timeout: 15000
-      })
-      .toBe(true)
+    await poll(() => test.events.some((event) => event.type === 'turn-complete' || event.type === 'error'), 15000).toBe(
+      true
+    )
     if (source !== 'current-answer') expect(test.events.filter((event) => event.type === 'error')).toHaveLength(1)
     else expect(test.events.filter((event) => event.type === 'error')).toEqual([])
     expect(test.events.filter((event) => event.type === 'turn-complete')).toHaveLength(
@@ -1262,7 +1265,7 @@ it('maps native SDK usage to product token totals once per response', async () =
   const test = await desktop({ spawnClaudeCodeProcess: () => wire.process })
   const connection = await test.connect()
   await connection.send(test.input('Report usage'))
-  await expect.poll(() => wire.inputs.length).toBe(1)
+  await poll(() => wire.inputs.length).toBe(1)
   const context = sessionContexts(test.sessionId).find((context) => context.nativeThreadId)!
   const assistant = assistantMessage(context.nativeThreadId!, [{ type: 'text', text: 'Done', citations: null }])
   assistant.message.usage = {
@@ -1309,7 +1312,7 @@ it('publishes the native resume identity before a failed first result', async ()
   const connection = await test.connect()
   const context = sessionContexts(test.sessionId).find((context) => context.nativeThreadId)!
   await connection.send(test.input('First input fails'))
-  await expect.poll(() => wire.inputs.length).toBe(1)
+  await poll(() => wire.inputs.length).toBe(1)
   wire.send({
     type: 'result',
     subtype: 'error_during_execution',
@@ -1338,11 +1341,9 @@ it('publishes the native resume identity before a failed first result', async ()
       speed: 'standard'
     }
   })
-  await expect
-    .poll(() => test.events.find((event) => event.type === 'error'))
-    .toMatchObject({
-      error: { message: 'Native failure' }
-    })
+  await poll(() => test.events.find((event) => event.type === 'error')).toMatchObject({
+    error: { message: 'Native failure' }
+  })
   const resume = test.events.findIndex(
     (event) => event.type === 'resume-token' && event.token === context.nativeThreadId
   )
@@ -1417,12 +1418,10 @@ it('interrupts an active native request before retiring its owner and permits a 
   await connection.send(test.input('Start a response that will be stopped'))
   const request = await test.request()
   request.reply.block({ type: 'text', text: 'Content before stop' })
-  await expect.poll(() => JSON.stringify(test.events)).toContain('Content before stop')
+  await poll(() => JSON.stringify(test.events)).toContain('Content before stop')
 
   await connection.interrupt!()
-  await expect
-    .poll(() => test.events.some((event) => event.type === 'error' || event.type === 'turn-complete'))
-    .toBe(true)
+  await poll(() => test.events.some((event) => event.type === 'error' || event.type === 'turn-complete')).toBe(true)
   await connection.close()
   expect(test.children.every((child) => child.exitCode !== null || child.signalCode !== null)).toBe(true)
   expect(JSON.stringify(test.events)).toContain('Content before stop')
