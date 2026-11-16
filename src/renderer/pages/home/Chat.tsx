@@ -38,6 +38,7 @@ import { formatErrorMessageWithPrefix } from '@renderer/utils/error'
 import ChatContent from './ChatContent'
 import ChatNavbar from './components/ChatNavbar'
 import { TopicRightPane, useTopicBranchLiveStateSetter } from './components/TopicRightPane'
+import TraceConsoleButton from './components/TraceConsoleButton'
 import type { AddNewTopicPayload } from './types'
 
 const CitationsPanel = React.lazy(() => import('@renderer/components/chat/citations/CitationsPanel'))
@@ -325,6 +326,7 @@ const Chat: FC<Props> = (props) => {
         showConversation ? (
           <>
             {props.resourcePaneCount && <ResourcePaneCountButton {...props.resourcePaneCount} />}
+            <TraceConsoleButton topicId={activeTopic?.id} traceId={activeTopic?.traceId} title={activeTopic?.name} />
             <TopicRightPane.Shortcuts
               browserEnabled={
                 !!assistantContext.assistant && assistantContext.assistant.settings.enableBrowser !== false
