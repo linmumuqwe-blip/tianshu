@@ -2,6 +2,7 @@ import { ChevronDown, ChevronRight, Copy, Pin, PinOff, Trash2, X } from 'lucide-
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { Tooltip } from '@cherrystudio/ui'
 import { useWindowInitData } from '@renderer/hooks/useWindowInitData'
 import { ipcApi, useIpcOn } from '@renderer/ipc'
 import { cn } from '@renderer/utils/style'
@@ -252,47 +253,59 @@ export default function TraceConsoleApp() {
         </span>
 
         <div className="ml-auto flex items-center gap-1" style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}>
-          <button
-            type="button"
-            onClick={() => {
-              void navigator.clipboard.writeText(
-                lines.map((line) => `${line.label || line.labelKey}: ${line.text}`).join('\n')
-              )
-            }}
-            className="rounded p-1 text-zinc-500 hover:bg-white/[0.06] hover:text-zinc-200"
-            aria-label={t('trace.console.action.copyAll')}>
-            <Copy className="size-3.5" />
-          </button>
-          <button
-            type="button"
-            onClick={() => setLog(EMPTY_TRACE_LOG)}
-            className="rounded p-1 text-zinc-500 hover:bg-white/[0.06] hover:text-zinc-200"
-            aria-label={t('trace.console.action.clear')}>
-            <Trash2 className="size-3.5" />
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              const next = !pinned
-              setPinned(next)
-              void ipcApi.request('trace_console.set_pin', { isPinned: next }).catch(() => undefined)
-            }}
-            className={cn(
-              'rounded p-1 hover:bg-white/[0.06]',
-              pinned ? 'text-sky-300' : 'text-zinc-500 hover:text-zinc-200'
-            )}
-            aria-label={pinned ? t('trace.console.action.unpin') : t('trace.console.action.pin')}>
-            {pinned ? <PinOff className="size-3.5" /> : <Pin className="size-3.5" />}
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              void ipcApi.request('trace_console.close').catch(() => undefined)
-            }}
-            className="rounded p-1 text-zinc-500 hover:bg-rose-500/20 hover:text-rose-300"
-            aria-label={t('trace.console.action.close')}>
-            <X className="size-3.5" />
-          </button>
+          <Tooltip content={t('trace.console.action.copyAll')} placement="bottom" delay={400} asChild>
+            <button
+              type="button"
+              onClick={() => {
+                void navigator.clipboard.writeText(
+                  lines.map((line) => `${line.label || line.labelKey}: ${line.text}`).join('\n')
+                )
+              }}
+              className="rounded p-1 text-zinc-500 hover:bg-white/[0.06] hover:text-zinc-200"
+              aria-label={t('trace.console.action.copyAll')}>
+              <Copy className="size-3.5" />
+            </button>
+          </Tooltip>
+          <Tooltip content={t('trace.console.action.clear')} placement="bottom" delay={400} asChild>
+            <button
+              type="button"
+              onClick={() => setLog(EMPTY_TRACE_LOG)}
+              className="rounded p-1 text-zinc-500 hover:bg-white/[0.06] hover:text-zinc-200"
+              aria-label={t('trace.console.action.clear')}>
+              <Trash2 className="size-3.5" />
+            </button>
+          </Tooltip>
+          <Tooltip
+            content={pinned ? t('trace.console.action.unpin') : t('trace.console.action.pin')}
+            placement="bottom"
+            delay={400}
+            asChild>
+            <button
+              type="button"
+              onClick={() => {
+                const next = !pinned
+                setPinned(next)
+                void ipcApi.request('trace_console.set_pin', { isPinned: next }).catch(() => undefined)
+              }}
+              className={cn(
+                'rounded p-1 hover:bg-white/[0.06]',
+                pinned ? 'text-sky-300' : 'text-zinc-500 hover:text-zinc-200'
+              )}
+              aria-label={pinned ? t('trace.console.action.unpin') : t('trace.console.action.pin')}>
+              {pinned ? <PinOff className="size-3.5" /> : <Pin className="size-3.5" />}
+            </button>
+          </Tooltip>
+          <Tooltip content={t('trace.console.action.close')} placement="bottom" delay={400} asChild>
+            <button
+              type="button"
+              onClick={() => {
+                void ipcApi.request('trace_console.close').catch(() => undefined)
+              }}
+              className="rounded p-1 text-zinc-500 hover:bg-rose-500/20 hover:text-rose-300"
+              aria-label={t('trace.console.action.close')}>
+              <X className="size-3.5" />
+            </button>
+          </Tooltip>
         </div>
       </div>
 
