@@ -235,8 +235,10 @@ export default function TraceConsoleApp() {
           ? t('trace.console.status.error')
           : t('trace.console.status.idle')
 
+  // `w-full` is required: the global `#root` (styles/index.css) is a row flex container, so a
+  // plain `flex flex-col` child shrinks to its content width instead of filling the window.
   return (
-    <div className="flex h-screen flex-col overflow-hidden bg-[#0b0e14] font-mono text-[12px] text-zinc-300">
+    <div className="flex h-screen w-full flex-col overflow-hidden bg-[#0b0e14] font-mono text-[12px] text-zinc-300">
       {/* Frameless drag strip. `-webkit-app-region: drag` moves the window; the buttons
           below re-enable pointer events with `no-drag`. */}
       <div
