@@ -285,7 +285,8 @@ releaseInfo:
     - [Privacy] The notification centre no longer polls the upstream announcement feed. Private builds stop the outbound call and skip messages written for a different product.
     - [Brand] The architecture-mismatch dialog in the installer no longer links to the upstream site or opens a browser; the print stylesheet font face and the single-instance log line use the fork name.
 
-    - [Version] Versions follow upstream major.minor with a fork patch: v2.2.2-tianshu.17.
+    - [Providers] The upstream CherryAI / Cherry Cloud managed providers and their default model are removed on upgrade, together with the default preferences and agent bindings that pointed at them, so a private build never falls back to a model it cannot authenticate.
+    - [Version] Versions follow upstream major.minor with a fork patch: v2.2.2-tianshu.18.
 
     <!--LANG:zh-CN-->
     天枢 2.2.2 - 智能体审批、服务商修复与波兰语支持
@@ -342,6 +343,7 @@ releaseInfo:
     - [隐私] 通知中心的「官方公告」停止轮询上游 `api.cherry-ai.com`：私有构建下不再外联，也不会把写给上游产品的公告推给天枢用户。
     - [品牌] 安装器架构不匹配的提示框去掉上游网址与自动打开浏览器的行为；打印样式字体面、单实例日志里的旧产品名一并改为天枢。
 
-    - [版本] 跟随上游 major.minor、本体递增 patch：v2.2.2-tianshu.17。
+    - [服务商] 清掉上游播种的 CherryAI / Cherry Cloud 托管服务商与其默认模型，以及指向它们的默认偏好和智能体绑定；私有构建不再出现这两个服务商，「对话」不会再回落到无法鉴权的模型而报 client secret 未配置。
+    - [版本] 跟随上游 major.minor、本体递增 patch：v2.2.2-tianshu.18。
 
     <!--LANG:END-->

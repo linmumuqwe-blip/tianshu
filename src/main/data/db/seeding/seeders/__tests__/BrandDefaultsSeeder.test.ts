@@ -1,15 +1,33 @@
 import { setupTestDatabase } from '@test-helpers/db'
 import { and, eq } from 'drizzle-orm'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import { agentTable } from '@data/db/schemas/agent'
 import { assistantTable } from '@data/db/schemas/assistant'
+import { knowledgeBaseTable } from '@data/db/schemas/knowledge'
 import { preferenceTable } from '@data/db/schemas/preference'
+import { userModelTable } from '@data/db/schemas/userModel'
+import { userProviderTable } from '@data/db/schemas/userProvider'
 import { BrandDefaultsSeeder } from '@data/db/seeding/seeders/BrandDefaultsSeeder'
-import { CherryAiDefaultModelSeeder } from '@data/db/seeding/seeders/cherryaiDefaultModelSeeder'
 import { generateOrderKeyBetween } from '@data/services/utils/orderKey'
-import { CHERRYAI_DEFAULT_UNIQUE_MODEL_ID } from '@shared/data/presets/cherryai'
+import {
+  CHERRY_CLOUD_PROVIDER_ID,
+  CHERRYAI_DEFAULT_MODEL_ID,
+  CHERRYAI_DEFAULT_UNIQUE_MODEL_ID,
+  CHERRYAI_PROVIDER_ID
+} from '@shared/data/presets/cherryai'
 import { DEFAULT_ASSISTANT_SETTINGS } from '@shared/data/types/assistant'
+
+/**
+ * The seeder behaves differently in a private build (rows removed) than against an upstream-bound
+ * profile (rows only detached). The flag is read once per run through this hoisted switch so a single
+ * suite can exercise both paths.
+ */
+const buildFlags = vi.hoisted(() => ({ privateBuild: false }))
+vi.mock('@shared/utils/privateBuild', () => ({
+  PRIVATE_BUILD: false,
+  isUpstreamNetworkDisabled: () => buildFlags.privateBuild
+}))
 
 const insertAssistant = (dbh: ReturnType<typeof setupTestDatabase>, name: string, modelId: string | null = null) =>
   dbh.db.insert(assistantTable).values({
@@ -34,11 +52,35 @@ describe('BrandDefaultsSeeder', () => {
       configuration
     })
 
-  // The CherryAI model row is the FK target that upstream-bound assistants reference.
-  const seedCherryAiModel = () => new CherryAiDefaultModelSeeder().run(dbh.db)
+  // The managed CherryAI rows are the FK targets an upstream-bound profile carries. They are written
+  // here directly because the fork no longer ships a seeder that creates them.
+  const seedCherryAiProviderAndModel = (providerId: string = CHERRYAI_PROVIDER_ID) => {
+    dbh.db
+      .insert(userProviderTable)
+      .values({
+        providerId,
+        name: 'CherryAI',
+        isEnabled: true,
+        orderKey: generateOrderKeyBetween(null, null)
+      })
+      .onConflictDoNothing()
+      .run()
+    dbh.db
+      .insert(userModelTable)
+      .values({
+        id: providerId === CHERRYAI_PROVIDER_ID ? CHERRYAI_DEFAULT_UNIQUE_MODEL_ID : `${providerId}::qwen`,
+        providerId,
+        modelId: CHERRYAI_DEFAULT_MODEL_ID,
+        presetModelId: CHERRYAI_DEFAULT_MODEL_ID,
+        isEnabled: true,
+        orderKey: generateOrderKeyBetween(null, null)
+      })
+      .onConflictDoNothing()
+      .run()
+  }
 
   it('rebrands the stock Chinese assistant and unbinds the CherryAI model', async () => {
-    seedCherryAiModel()
+    seedCherryAiProviderAndModel()
     await insertAssistant(dbh, 'Cherry 助手', CHERRYAI_DEFAULT_UNIQUE_MODEL_ID)
 
     new BrandDefaultsSeeder().run(dbh.db)
@@ -57,7 +99,7 @@ describe('BrandDefaultsSeeder', () => {
   })
 
   it('leaves a user-renamed assistant name untouched but still detaches the CherryAI model', async () => {
-    seedCherryAiModel()
+    seedCherryAiProviderAndModel()
     await insertAssistant(dbh, '我的助手', CHERRYAI_DEFAULT_UNIQUE_MODEL_ID)
 
     new BrandDefaultsSeeder().run(dbh.db)
@@ -128,5 +170,138 @@ describe('BrandDefaultsSeeder', () => {
       .from(preferenceTable)
       .where(and(eq(preferenceTable.scope, 'default'), eq(preferenceTable.key, 'ui.sidebar_shortcut')))
     expect(sidebar).toBeDefined()
+  })
+
+  describe('in a private build', () => {
+    const clearCherryAiRows = () => {
+      dbh.db.delete(userModelTable).where(eq(userModelTable.providerId, CHERRYAI_PROVIDER_ID)).run()
+      dbh.db.delete(userModelTable).where(eq(userModelTable.providerId, CHERRY_CLOUD_PROVIDER_ID)).run()
+      dbh.db.delete(userProviderTable).where(eq(userProviderTable.providerId, CHERRYAI_PROVIDER_ID)).run()
+      dbh.db.delete(userProviderTable).where(eq(userProviderTable.providerId, CHERRY_CLOUD_PROVIDER_ID)).run()
+      dbh.db
+        .delete(preferenceTable)
+        .where(and(eq(preferenceTable.scope, 'default')))
+        .run()
+    }
+
+    it('removes the managed Cherry providers, their models, and every binding left pointing at them', async () => {
+      buildFlags.privateBuild = true
+      try {
+        clearCherryAiRows()
+        seedCherryAiProviderAndModel(CHERRYAI_PROVIDER_ID)
+        seedCherryAiProviderAndModel(CHERRY_CLOUD_PROVIDER_ID)
+        dbh.db
+          .insert(agentTable)
+          .values({
+            id: 'aaaa1111-2222-4333-8444-555566667777',
+            type: 'claude-code',
+            name: 'bound agent',
+            instructions: '',
+            orderKey: 'a0',
+            configuration: {},
+            model: CHERRYAI_DEFAULT_UNIQUE_MODEL_ID
+          })
+          .run()
+        dbh.db
+          .insert(preferenceTable)
+          .values({ scope: 'default', key: 'chat.default_model_id', value: CHERRYAI_DEFAULT_UNIQUE_MODEL_ID })
+          .run()
+        // A second managed family, to cover the prefix filter (the JSON column stores a *quoted*
+        // string, which a SQL `LIKE 'cherryai%'` would never match).
+        dbh.db
+          .insert(preferenceTable)
+          .values({ scope: 'default', key: 'feature.quick_assistant.model_id', value: 'cherryai-subscription::sonnet' })
+          .run()
+        // A knowledge base pinned to a managed model: `embedding_model_id` has no ON DELETE action,
+        // so removing the model without unbinding would abort the whole transaction.
+        dbh.db
+          .insert(knowledgeBaseTable)
+          .values({
+            id: 'bbbb1111-2222-4333-8444-555566667777',
+            name: 'pinned base',
+            orderKey: generateOrderKeyBetween(null, null),
+            status: 'completed',
+            chunkSize: 1000,
+            chunkOverlap: 0,
+            embeddingModelId: CHERRYAI_DEFAULT_UNIQUE_MODEL_ID,
+            dimensions: 1024,
+            rerankModelId: CHERRYAI_DEFAULT_UNIQUE_MODEL_ID
+          })
+          .run()
+
+        new BrandDefaultsSeeder().run(dbh.db)
+
+        const providers = await dbh.db.select().from(userProviderTable)
+        expect(providers.map((row) => row.providerId)).not.toContain(CHERRYAI_PROVIDER_ID)
+        expect(providers.map((row) => row.providerId)).not.toContain(CHERRY_CLOUD_PROVIDER_ID)
+
+        const models = await dbh.db.select().from(userModelTable)
+        expect(models.map((row) => row.id)).not.toContain(CHERRYAI_DEFAULT_UNIQUE_MODEL_ID)
+
+        const [agent] = await dbh.db
+          .select()
+          .from(agentTable)
+          .where(eq(agentTable.id, 'aaaa1111-2222-4333-8444-555566667777'))
+        expect(agent?.model).toBeNull()
+
+        const [preference] = await dbh.db
+          .select()
+          .from(preferenceTable)
+          .where(and(eq(preferenceTable.scope, 'default'), eq(preferenceTable.key, 'chat.default_model_id')))
+        expect(preference?.value).toBeNull()
+
+        const [quickPreference] = await dbh.db
+          .select()
+          .from(preferenceTable)
+          .where(and(eq(preferenceTable.scope, 'default'), eq(preferenceTable.key, 'feature.quick_assistant.model_id')))
+        expect(quickPreference?.value).toBeNull()
+
+        const [base] = await dbh.db
+          .select()
+          .from(knowledgeBaseTable)
+          .where(eq(knowledgeBaseTable.id, 'bbbb1111-2222-4333-8444-555566667777'))
+        expect(base?.embeddingModelId).toBeNull()
+        expect(base?.dimensions).toBeNull()
+        expect(base?.rerankModelId).toBeNull()
+      } finally {
+        buildFlags.privateBuild = false
+      }
+    })
+
+    it('keeps untouched providers and models', async () => {
+      buildFlags.privateBuild = true
+      try {
+        clearCherryAiRows()
+        dbh.db
+          .insert(userProviderTable)
+          .values({
+            providerId: 'deepseek',
+            name: 'deepseek',
+            isEnabled: true,
+            orderKey: generateOrderKeyBetween(null, null)
+          })
+          .onConflictDoNothing()
+          .run()
+        dbh.db
+          .insert(userModelTable)
+          .values({
+            id: 'deepseek::deepseek-chat',
+            providerId: 'deepseek',
+            modelId: 'deepseek-chat',
+            presetModelId: 'deepseek-chat',
+            isEnabled: true,
+            orderKey: generateOrderKeyBetween(null, null)
+          })
+          .onConflictDoNothing()
+          .run()
+
+        new BrandDefaultsSeeder().run(dbh.db)
+
+        const models = await dbh.db.select().from(userModelTable)
+        expect(models.map((row) => row.id)).toContain('deepseek::deepseek-chat')
+      } finally {
+        buildFlags.privateBuild = false
+      }
+    })
   })
 })

@@ -5,7 +5,6 @@ import { describe, expect, it } from 'vitest'
 import { appStateTable } from '@data/db/schemas/appState'
 import { preferenceTable } from '@data/db/schemas/preference'
 import { seeders } from '@data/db/seeding/seederRegistry'
-import { CherryAiDefaultModelSeeder } from '@data/db/seeding/seeders/cherryaiDefaultModelSeeder'
 import { ExternalSkillExportUpgradeSeeder } from '@data/db/seeding/seeders/ExternalSkillExportUpgradeSeeder'
 import { PreferenceSeeder } from '@data/db/seeding/seeders/preferenceSeeder'
 import { SeedRunner } from '@data/db/seeding/SeedRunner'
@@ -14,11 +13,10 @@ const key = 'agent.skills.external_export.enabled'
 
 describe('ExternalSkillExportUpgradeSeeder', () => {
   const dbh = setupTestDatabase()
+  // The fork's registry seeds no managed CherryAI provider/model, so the ordering guarantee this
+  // suite covers is only "before the default preference seed".
   const selected = seeders.filter(
-    (seeder) =>
-      seeder instanceof ExternalSkillExportUpgradeSeeder ||
-      seeder instanceof CherryAiDefaultModelSeeder ||
-      seeder instanceof PreferenceSeeder
+    (seeder) => seeder instanceof ExternalSkillExportUpgradeSeeder || seeder instanceof PreferenceSeeder
   )
   const value = () =>
     dbh.db
@@ -27,10 +25,9 @@ describe('ExternalSkillExportUpgradeSeeder', () => {
       .where(and(eq(preferenceTable.scope, 'default'), eq(preferenceTable.key, key)))
       .get()?.value
 
-  it('runs before model and preference defaults', () => {
+  it('runs before the default preference seed', () => {
     expect(selected.map((seeder) => seeder.constructor.name)).toEqual([
       'ExternalSkillExportUpgradeSeeder',
-      'CherryAiDefaultModelSeeder',
       'PreferenceSeeder'
     ])
   })
