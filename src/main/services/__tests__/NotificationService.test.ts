@@ -71,6 +71,12 @@ vi.mock('@application', async () => {
   const { mockApplicationFactory } = await import('@test-mocks/main/application')
   return mockApplicationFactory()
 })
+// These tests describe the upstream feed behaviour, so the private-build gate has to stay open
+// for them; the shipped build keeps it closed and never polls the announcement feed.
+vi.mock('@shared/utils/privateBuild', () => ({
+  PRIVATE_BUILD: false,
+  isUpstreamNetworkDisabled: () => false
+}))
 vi.mock('@data/services/AgentSessionService', () => ({
   agentSessionService: { getById: mocks.agentSessionGetById }
 }))

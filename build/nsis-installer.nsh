@@ -110,19 +110,12 @@
   ; Check architecture compatibility first
   Call checkArchitectureCompatibility
   ${If} $0 != "1"
-    StrCpy $4 "https://cherryai.com/"
-    ${If} $LANGUAGE == ${LANG_SIMPCHINESE}
-    ${OrIf} $LANGUAGE == ${LANG_TRADCHINESE}
-      StrCpy $4 "https://cherryai.com.cn/"
-    ${EndIf}
     MessageBox MB_ICONEXCLAMATION "\
       Architecture Mismatch$\r$\n$\r$\n\
       This installer is not compatible with your system architecture.$\r$\n\
       Your system: $1$\r$\n\
       App architecture: $3$\r$\n$\r$\n\
-      Please download the correct version from:$\r$\n\
-      $4"
-    ExecShell "open" "$4"
+      Please get the build that matches your system architecture from wherever you obtained this installer."
     Abort
   ${EndIf}
 
@@ -174,4 +167,16 @@
     Pop $2
     Pop $1
     Pop $0
+!macroend
+
+; Windows caches an executable's icon per file path, so replacing Tianshu.exe with
+; a build that ships a new icon keeps showing the old bitmap until the icon cache is
+; rebuilt (sign out / rebuild iconcache). Pointing the shortcuts at the standalone
+; icon.ico that ships next to the app gives the shell a different icon source, which
+; it resolves immediately - no cache invalidation needed on the user's machine.
+!macro customInstall
+  ${If} ${FileExists} "$INSTDIR\resources\icon.ico"
+    CreateShortCut "$DESKTOP\${PRODUCT_NAME}.lnk" "$INSTDIR\${APP_EXECUTABLE_FILENAME}" "" "$INSTDIR\resources\icon.ico" 0 SW_SHOWNORMAL "" "${PRODUCT_NAME}"
+    CreateShortCut "$SMPROGRAMS\${PRODUCT_NAME}.lnk" "$INSTDIR\${APP_EXECUTABLE_FILENAME}" "" "$INSTDIR\resources\icon.ico" 0 SW_SHOWNORMAL "" "${PRODUCT_NAME}"
+  ${EndIf}
 !macroend

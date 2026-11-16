@@ -4,6 +4,7 @@ import * as z from 'zod'
 import { application } from '@application'
 import { loggerService } from '@logger'
 import { BaseService, DependsOn, Injectable, Phase, ServicePhase } from '@main/core/lifecycle'
+import { isUpstreamNetworkDisabled } from '@shared/utils/privateBuild'
 
 const logger = loggerService.withContext('OfficialAnnouncementService')
 const SCHEDULE_ID = 'official-announcement:poll'
@@ -68,6 +69,9 @@ export class OfficialAnnouncementService extends BaseService {
   private configure(delayMs = 5000): void {
     this.cancel()
     if (!this.ready || !application.get('PreferenceService').get('app.notification.center.official.enabled')) return
+    // Private build: the announcement feed is hosted by the upstream project, so polling it would
+    // both reach an upstream service and surface messages written for a different product.
+    if (isUpstreamNetworkDisabled()) return
     this.hasChecked = false
     this.controller = new AbortController()
     this.observeFocus(this.controller)

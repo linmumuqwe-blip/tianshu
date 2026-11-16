@@ -116,6 +116,8 @@ asarUnpack:
 extraResources:
   - from: "resources/cherry-studio/release-history.json"
     to: "release-history.json"
+  - from: "build/icon.ico"
+    to: "icon.ico"
   - from: "src/main/ai/voice/localAdapters/NOTICE.txt"
     to: "voice-audio/NOTICE.txt"
   - from: "migrations/sqlite-drizzle"
@@ -279,8 +281,11 @@ releaseInfo:
     - [Tests] Fixed the teardown of the Markdown performance case so a 30 s highlight-worker wait can no longer trip the 10 s hook budget.
     - [Assistant] Frozen default-assistant avatars in past messages now render the product mark instead of the old emoji.
     - [Packaging] Corrected the macOS speech helper packaging path (`packages/system-speech` → `native/system-speech`) to match the repository.
+    - [Install] Shortcuts now point at the bundled `resources/icon.ico`. Windows caches an executable icon per file path, so overwriting a same-named exe kept the old bitmap alive; changing the icon source makes the shell re-resolve it immediately, with no sign-out required.
+    - [Privacy] The notification centre no longer polls the upstream announcement feed. Private builds stop the outbound call and skip messages written for a different product.
+    - [Brand] The architecture-mismatch dialog in the installer no longer links to the upstream site or opens a browser; the print stylesheet font face and the single-instance log line use the fork name.
 
-    - [Version] Versions follow upstream major.minor with a fork patch: v2.2.2-tianshu.16.
+    - [Version] Versions follow upstream major.minor with a fork patch: v2.2.2-tianshu.17.
 
     <!--LANG:zh-CN-->
     天枢 2.2.2 - 智能体审批、服务商修复与波兰语支持
@@ -333,7 +338,10 @@ releaseInfo:
     - [测试] 修复 Markdown 性能用例的收尾逻辑，不再因高亮 worker 的 30 秒等待导致 10 秒钩子超时误报。
     - [助手] 历史消息里冻结的默认助手头像改用天枢图标，不再显示旧 emoji。
     - [打包] 修正 macOS 语音助手 helper 的打包路径（`packages/system-speech` → `native/system-speech`），与仓库实际目录一致。
+    - [安装] 快捷方式改指向随包的 `resources/icon.ico`：Windows 按可执行文件路径缓存图标，覆盖安装同名 exe 后旧图标会一直留着；图标来源变了，Shell 立刻重新解析，不需要注销重登。
+    - [隐私] 通知中心的「官方公告」停止轮询上游 `api.cherry-ai.com`：私有构建下不再外联，也不会把写给上游产品的公告推给天枢用户。
+    - [品牌] 安装器架构不匹配的提示框去掉上游网址与自动打开浏览器的行为；打印样式字体面、单实例日志里的旧产品名一并改为天枢。
 
-    - [版本] 跟随上游 major.minor、本体递增 patch：v2.2.2-tianshu.16。
+    - [版本] 跟随上游 major.minor、本体递增 patch：v2.2.2-tianshu.17。
 
     <!--LANG:END-->
