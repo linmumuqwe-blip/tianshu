@@ -2,6 +2,8 @@
 
 每一版一个目录：`releases/<version>-tianshu.<n>/`
 
+例外：`releases/2.2.1/` 是引入 fork 编号之前的版本，只作为回滚备份保留（无 `更新说明.md`）。
+
 | 文件 | 进仓库 | 说明 |
 |---|---|---|
 | `天枢-<version>-win-x64-setup.exe` | ✗ | NSIS 安装器（静默安装：`/S /D=D:\Tianshu`） |
