@@ -39,6 +39,9 @@ files:
   - "!patches"
   # `补丁/` holds this fork's `git format-patch` exports — review material, not runtime payload.
   - "!补丁"
+  # `releases/<version>-<build>/` archives previously shipped installers (~570 MB) for review.
+  # Those .exe files are output, never input: without this the whole archive lands in app.asar.
+  - "!releases"
   - "!test-results"
   - "!**/node_modules/**/*.cpp"
   - "!**/node_modules/node-addon-api/**"
