@@ -1,4 +1,5 @@
 import { getToolName, isToolUIPart } from 'ai'
+import type { TFunction } from 'i18next'
 
 import type { CherryMessagePart, CherryUIMessage } from '@shared/data/types/message'
 
@@ -34,6 +35,15 @@ export interface TraceLogLine {
 
 export interface TraceLogState {
   lines: TraceLogLine[]
+  /**
+   * Ids retired by a clear.
+   *
+   * The console does not consume deltas: every projection flush hands it the current
+   * message list and the log is re-folded from that whole list. Without this watermark a
+   * cleared log is refilled by the very next flush (~80ms), so the clear button only ever
+   * appeared to work once the turn had ended.
+   */
+  hidden?: ReadonlySet<string>
 }
 
 export const EMPTY_TRACE_LOG: TraceLogState = { lines: [] }
@@ -143,8 +153,11 @@ export function summarizeToolOutput(payload: unknown): string {
  *
  * `at` is preserved on update: a row's timestamp records when it first appeared, so
  * re-folding a snapshot must not make the whole log look like it happened at once.
+ *
+ * A row the user cleared is skipped outright rather than re-created — see `hidden`.
  */
 function upsert(state: TraceLogState, id: string, patch: Omit<TraceLogLine, 'id' | 'at'>, at: number): TraceLogState {
+  if (state.hidden?.has(id)) return state
   const index = state.lines.findIndex((line) => line.id === id)
   if (index >= 0) {
     const current = state.lines[index]
@@ -160,12 +173,12 @@ function upsert(state: TraceLogState, id: string, patch: Omit<TraceLogLine, 'id'
       return state
     const lines = state.lines.slice()
     lines[index] = { ...current, ...patch, text }
-    return { lines }
+    return { ...state, lines }
   }
 
   const lines = [...state.lines, { id, at, ...patch, text: truncate(patch.text) }]
   const dropped = Math.max(0, lines.length - MAX_TRACE_LOG_LINES)
-  return { lines: dropped > 0 ? lines.slice(dropped) : lines }
+  return { ...state, lines: dropped > 0 ? lines.slice(dropped) : lines }
 }
 
 /** Append a synthetic error row (projection-level failures have no part to attach to). */
@@ -297,5 +310,68 @@ export function applyMessages(
 /** Close every streaming row — the run ended, so no row keeps its caret. */
 export function settleTraceLog(state: TraceLogState): TraceLogState {
   if (!state.lines.some((line) => line.streaming)) return state
-  return { lines: state.lines.map((line) => (line.streaming ? { ...line, streaming: false } : line)) }
+  return { ...state, lines: state.lines.map((line) => (line.streaming ? { ...line, streaming: false } : line)) }
+}
+
+/**
+ * Clear the visible log, remembering what it showed.
+ *
+ * The rows are not merely dropped from the array: the projection keeps re-publishing the
+ * whole message list, so every cleared id is retired as well, otherwise the next coalesced
+ * flush would fold them straight back in. Rows that arrive afterwards (a new tool call, a
+ * new reasoning block) have ids of their own and still append normally. A row that was
+ * mid-stream when the user cleared stays retired, which is the point of pressing clear.
+ */
+export function clearTraceLog(state: TraceLogState): TraceLogState {
+  if (state.lines.length === 0) return state
+  const hidden = new Set(state.hidden)
+  for (const line of state.lines) hidden.add(line.id)
+  return { lines: [], hidden }
+}
+
+/** Fixed row labels, translated at render time — the model itself stays locale-free. */
+export const TRACE_LOG_LABEL_KEYS: Record<TraceLogLabelKey, string> = {
+  thinking: 'trace.console.row.thinking',
+  result: 'trace.console.row.result',
+  failed: 'trace.console.row.failed',
+  denied: 'trace.console.row.denied',
+  approval: 'trace.console.row.approval',
+  error: 'trace.console.row.error',
+  // Tool rows carry the tool name; there is no key to look up.
+  tool: ''
+}
+
+/** Fixed row bodies (empty output, denied, …). */
+export const TRACE_LOG_BODY_KEYS: Record<TraceLogBodyKey, string> = {
+  denied: 'trace.console.body.denied',
+  approval: 'trace.console.body.approval',
+  emptyOutput: 'trace.console.body.emptyOutput',
+  toolError: 'trace.console.body.toolError'
+}
+
+/** The label a row renders — shared by the list and the clipboard so both always agree. */
+export function resolveTraceLogLabel(line: TraceLogLine, t: TFunction): string {
+  return line.labelKey === 'tool' ? line.label : t(TRACE_LOG_LABEL_KEYS[line.labelKey])
+}
+
+/** The body a row renders: the translated phrase when `bodyKey` is set, else its text. */
+export function resolveTraceLogBody(line: TraceLogLine, t: TFunction): string {
+  return line.bodyKey ? t(TRACE_LOG_BODY_KEYS[line.bodyKey]) : line.text
+}
+
+/**
+ * Serialise the log for the clipboard.
+ *
+ * Built from the same resolvers the list uses: copying used to take `label || labelKey`
+ * and the raw `text`, which emitted untranslated keys (`thinking:`), English tool names
+ * for translated rows, and nothing at all for the fixed-phrase rows whose `text` is empty.
+ */
+export function formatTraceLogForClipboard(
+  lines: readonly TraceLogLine[],
+  t: TFunction,
+  formatTime: (at: number) => string
+): string {
+  return lines
+    .map((line) => `${formatTime(line.at)} ${resolveTraceLogLabel(line, t)}: ${resolveTraceLogBody(line, t)}`)
+    .join('\n')
 }

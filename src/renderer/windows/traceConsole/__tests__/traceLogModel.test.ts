@@ -1,10 +1,13 @@
+import type { TFunction } from 'i18next'
 import { describe, expect, it } from 'vitest'
 
 import type { CherryMessagePart, CherryUIMessage } from '@shared/data/types/message'
 
 import {
   applyMessages,
+  clearTraceLog,
   EMPTY_TRACE_LOG,
+  formatTraceLogForClipboard,
   MAX_TRACE_LOG_LINES,
   MAX_TRACE_LOG_LINE_CHARS,
   pushErrorLine,
@@ -275,5 +278,101 @@ describe('pushErrorLine', () => {
   it('appends after existing rows', () => {
     const state = pushErrorLine(fold([reasoning('thinking')]), 'boom', 7_000)
     expect(state.lines.map((line) => line.kind)).toEqual(['thinking', 'error'])
+  })
+})
+
+describe('clearTraceLog', () => {
+  it('empties the log and retires the ids it was showing', () => {
+    const cleared = clearTraceLog(fold([reasoning('one'), reasoning('two')]))
+    expect(cleared.lines).toHaveLength(0)
+    expect(cleared.hidden?.has('reasoning:m1:0')).toBe(true)
+    expect(cleared.hidden?.has('reasoning:m1:1')).toBe(true)
+  })
+
+  it('survives the next re-fold of the same messages (regression)', () => {
+    // The projection republishes the whole message list on every coalesced flush, so a
+    // clear that only emptied the array was refilled ~80ms later and looked broken.
+    const parts = [reasoning('one'), tool('call_1', { command: 'pwd' }, 'input-available')]
+    const cleared = clearTraceLog(fold(parts))
+    expect(applyMessages(cleared, [message('m1', parts)], 2_000).lines).toHaveLength(0)
+  })
+
+  it('still appends rows that first appear after the clear', () => {
+    const cleared = clearTraceLog(fold([reasoning('one')]))
+    const next = applyMessages(cleared, [message('m1', [reasoning('one'), reasoning('two')])], 2_000)
+    expect(next.lines.map((line) => line.id)).toEqual(['reasoning:m1:1'])
+  })
+
+  it('lets a cleared tool call still report its later result', () => {
+    const cleared = clearTraceLog(fold([tool('call_1', { command: 'pwd' }, 'input-available')]))
+    const next = applyMessages(
+      cleared,
+      [message('m1', [tool('call_1', { command: 'pwd' }, 'output-available', { output: '/d/work' })])],
+      2_000
+    )
+    expect(next.lines.map((line) => line.id)).toEqual(['result:call_1'])
+  })
+
+  it('keeps the clear mark across settling and synthetic errors', () => {
+    const cleared = clearTraceLog(fold([reasoning('one', 'streaming')]))
+    const state = pushErrorLine(settleTraceLog(cleared), 'boom', 3_000)
+    const refolded = applyMessages(state, [message('m1', [reasoning('one')])], 4_000)
+    expect(refolded.lines.map((line) => line.kind)).toEqual(['error'])
+  })
+
+  it('is a no-op on an already empty log', () => {
+    expect(clearTraceLog(EMPTY_TRACE_LOG)).toBe(EMPTY_TRACE_LOG)
+  })
+})
+
+/** Translator stub: echoes the fixed Chinese strings the console ships. */
+const ZH: Record<string, string> = {
+  'trace.console.row.thinking': '思考',
+  'trace.console.row.result': '结果',
+  'trace.console.row.failed': '失败',
+  'trace.console.row.denied': '已拒绝',
+  'trace.console.row.approval': '待批准',
+  'trace.console.row.error': '错误',
+  'trace.console.body.denied': '工具调用被拒绝',
+  'trace.console.body.approval': '等待批准后才会执行',
+  'trace.console.body.emptyOutput': '(无输出)',
+  'trace.console.body.toolError': '工具调用出错'
+}
+const t = ((key: string) => ZH[key] ?? key) as unknown as TFunction
+const cloneTime = (at: number) => `T${at}`
+
+describe('formatTraceLogForClipboard', () => {
+  it('copies what the list shows, not raw label keys', () => {
+    const lines = fold(
+      [
+        reasoning('Let me look.'),
+        tool('call_1', { command: 'pwd' }, 'output-available', { output: undefined }),
+        tool('call_2', { command: 'rm -rf /' }, 'output-denied')
+      ],
+      1_000
+    ).lines
+
+    expect(formatTraceLogForClipboard(lines, t, cloneTime).split('\n')).toEqual([
+      'T1000 思考: Let me look.',
+      'T1000 bash: pwd',
+      // The fixed-phrase rows carry no text; copying used to emit an empty body here.
+      'T1000 结果: (无输出)',
+      'T1000 bash: rm -rf /',
+      'T1000 已拒绝: 工具调用被拒绝'
+    ])
+  })
+
+  it('keeps a multi-line body intact and prefixes every row with its time', () => {
+    const lines = fold(
+      [reasoning('line one\nline two'), tool('call_1', { command: 'ls' }, 'output-error', { errorText: 'boom' })],
+      5_000
+    ).lines
+    expect(formatTraceLogForClipboard(lines, t, cloneTime)).toBe(
+      'T5000 思考: line one\nline two\nT5000 bash: ls\nT5000 失败: boom'
+    )
+  })
+
+  it('returns an empty string for an empty log', () => {
+    expect(formatTraceLogForClipboard([], t, cloneTime)).toBe('')
   })
 })

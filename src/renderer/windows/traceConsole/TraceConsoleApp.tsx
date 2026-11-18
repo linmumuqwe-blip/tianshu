@@ -16,42 +16,25 @@ import type { TraceConsoleInitData } from '@shared/types/traceConsole'
 
 import {
   applyMessages,
+  clearTraceLog,
   EMPTY_TRACE_LOG,
+  formatTraceLogForClipboard,
   pushErrorLine,
+  resolveTraceLogBody,
+  resolveTraceLogLabel,
   settleTraceLog,
-  type TraceLogBodyKey,
-  type TraceLogLabelKey,
   type TraceLogLine,
   type TraceLogState
 } from './traceLogModel'
 
 type ProjectionView = MessageProjectionView<TopicProjectionState>
 
-/** Fixed row labels, translated at render time — the model stays locale-free. */
-const LABEL_KEYS: Record<TraceLogLabelKey, string> = {
-  thinking: 'trace.console.row.thinking',
-  result: 'trace.console.row.result',
-  failed: 'trace.console.row.failed',
-  denied: 'trace.console.row.denied',
-  approval: 'trace.console.row.approval',
-  error: 'trace.console.row.error',
-  tool: ''
-}
-
-/** Fixed row bodies (empty output, denied, …) — spelled out so `t()` stays static. */
-const BODY_KEYS: Record<TraceLogBodyKey, string> = {
-  denied: 'trace.console.body.denied',
-  approval: 'trace.console.body.approval',
-  emptyOutput: 'trace.console.body.emptyOutput',
-  toolError: 'trace.console.body.toolError'
-}
-
 /**
  * One row per log line. Reasoning rows render as prose, tool rows as a prompt line
  * (`$ command`) plus the result underneath — the "code box" reading the user asked for.
  */
-function LogRow({ line }: { line: TraceLogLine }) {
-  const { t, i18n } = useTranslation()
+function LogRow({ line, formatTime }: { line: TraceLogLine; formatTime: (at: number) => string }) {
+  const { t } = useTranslation()
   const [expanded, setExpanded] = useState(false)
   const multiline = line.text.includes('\n')
   const collapsible = multiline || line.text.length > 160
@@ -66,13 +49,13 @@ function LogRow({ line }: { line: TraceLogLine }) {
           ? 'text-rose-400'
           : 'text-zinc-400'
 
-  const label = line.labelKey === 'tool' ? line.label : t(LABEL_KEYS[line.labelKey])
-  const body = line.bodyKey ? t(BODY_KEYS[line.bodyKey]) : line.text
+  const label = resolveTraceLogLabel(line, t)
+  const body = resolveTraceLogBody(line, t)
 
   return (
     <div className="group flex gap-2 py-[3px] leading-[1.55]">
       <span className="w-[52px] shrink-0 select-none text-right text-[10px] tabular-nums text-zinc-600">
-        {new Date(line.at).toLocaleTimeString(i18n.language, { hour12: false })}
+        {formatTime(line.at)}
       </span>
       <span className={cn('w-3 shrink-0 select-none font-bold', tone)}>{prefix}</span>
       <div className="min-w-0 flex-1">
@@ -117,7 +100,7 @@ function EmptyState({ hasTopic }: { hasTopic: boolean }) {
 }
 
 export default function TraceConsoleApp() {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const init = useWindowInitData<TraceConsoleInitData>()
   const [log, setLog] = useState<TraceLogState>(EMPTY_TRACE_LOG)
   const [view, setView] = useState<ProjectionView | null>(null)
@@ -127,9 +110,21 @@ export default function TraceConsoleApp() {
   const scrollRef = useRef<HTMLDivElement>(null)
   /** Latest projection view, so the event handler can fold patches without re-subscribing. */
   const viewRef = useRef<ProjectionView | null>(null)
+  /** The live subscription. `ai.projection.changed` is window-wide, so events must be matched. */
+  const subscriptionRef = useRef<string | null>(null)
+  /** Target the log belongs to — a baseline re-fetch must not wipe rows or the clear mark. */
+  const targetRef = useRef<string | null>(null)
   /** Re-runs the attach effect to fetch a fresh baseline when a patch cannot be applied. */
   const [baselineEpoch, setBaselineEpoch] = useState(0)
   const topicId = init?.topicId ?? null
+  const targetKey = init?.stableId ?? null
+  const language = i18n.language
+
+  /** One formatter for the list and the clipboard, so the copy matches what is on screen. */
+  const formatTime = useCallback(
+    (at: number) => new Date(at).toLocaleTimeString(language, { hour12: false }),
+    [language]
+  )
 
   const acceptView = useCallback((next: ProjectionView | null) => {
     viewRef.current = next
@@ -150,9 +145,16 @@ export default function TraceConsoleApp() {
     if (!topicId) return
     let cancelled = false
     const subscriptionId = crypto.randomUUID()
+    subscriptionRef.current = subscriptionId
 
-    setLog(EMPTY_TRACE_LOG)
-    acceptView(null)
+    // Only a *new* target starts empty. Re-attaching after a revision gap must keep the
+    // rows (and the clear mark) the user already has — that recovery is invisible otherwise.
+    if (targetRef.current !== targetKey) {
+      targetRef.current = targetKey
+      setLog(EMPTY_TRACE_LOG)
+      acceptView(null)
+      setFollow(true)
+    }
 
     const attach = () => {
       void ipcApi
@@ -175,19 +177,27 @@ export default function TraceConsoleApp() {
 
     return () => {
       cancelled = true
+      if (subscriptionRef.current === subscriptionId) subscriptionRef.current = null
       void ipcApi
         .request('ai.projection.detach', { target: { kind: 'topic', topicId }, subscriptionId })
         .catch(() => undefined)
     }
-  }, [topicId, init?.stableId, baselineEpoch, acceptView])
+  }, [topicId, targetKey, baselineEpoch, acceptView])
 
   useIpcOn('ai.projection.changed', (payload) => {
     if (!topicId) return
+    // Re-targeting leaves a window where the retired subscription is still delivering.
+    // Folding its patch onto the new view would land on a revision it does not belong to,
+    // which reads as the log randomly resetting itself.
+    if (payload.subscriptionId !== subscriptionRef.current) return
+    const update = payload.update as MessageProjectionUpdate
+    // `applyMessageProjectionUpdate` checks kind and revision but not the topic, so a
+    // same-shaped update for another conversation would otherwise be folded in.
+    if (update.kind !== 'topic' || update.topicId !== topicId) return
     const current = viewRef.current
-    // `applyMessageProjectionUpdate` returns undefined for a gap or a foreign kind — the
-    // only safe recovery is a new baseline, never a partial application.
+    // A gap or a foreign kind can only be recovered from a new baseline, never partially.
     if (!current) return
-    const next = applyMessageProjectionUpdate(current, payload.update as MessageProjectionUpdate<TopicProjectionState>)
+    const next = applyMessageProjectionUpdate(current, update as MessageProjectionUpdate<TopicProjectionState>)
     if (!next) {
       setBaselineEpoch((epoch) => epoch + 1)
       return
@@ -212,11 +222,15 @@ export default function TraceConsoleApp() {
   }, [status])
 
   // Stick to the bottom while the user has not scrolled away.
+  //
+  // The trigger is the state object, not `lines.length`: a reasoning row grows in place
+  // while it streams without ever adding a row, so counting rows left the view pinned
+  // above the very text it was supposed to follow.
   useLayoutEffect(() => {
     if (!follow) return
     const node = scrollRef.current
     if (node) node.scrollTop = node.scrollHeight
-  }, [log.lines.length, follow])
+  }, [log, follow])
 
   const onScroll = useCallback(() => {
     const node = scrollRef.current
@@ -257,9 +271,7 @@ export default function TraceConsoleApp() {
             <button
               type="button"
               onClick={() => {
-                void navigator.clipboard.writeText(
-                  lines.map((line) => `${line.label || line.labelKey}: ${line.text}`).join('\n')
-                )
+                void navigator.clipboard.writeText(formatTraceLogForClipboard(lines, t, formatTime))
               }}
               className="rounded p-1 text-zinc-500 hover:bg-white/[0.06] hover:text-zinc-200"
               aria-label={t('trace.console.action.copyAll')}>
@@ -269,7 +281,10 @@ export default function TraceConsoleApp() {
           <Tooltip content={t('trace.console.action.clear')} placement="bottom" delay={400} asChild>
             <button
               type="button"
-              onClick={() => setLog(EMPTY_TRACE_LOG)}
+              onClick={() => {
+                setLog(clearTraceLog)
+                setFollow(true)
+              }}
               className="rounded p-1 text-zinc-500 hover:bg-white/[0.06] hover:text-zinc-200"
               aria-label={t('trace.console.action.clear')}>
               <Trash2 className="size-3.5" />
@@ -313,7 +328,7 @@ export default function TraceConsoleApp() {
         {lines.length === 0 ? (
           <EmptyState hasTopic={!!topicId} />
         ) : (
-          lines.map((line) => <LogRow key={line.id} line={line} />)
+          lines.map((line) => <LogRow key={line.id} line={line} formatTime={formatTime} />)
         )}
       </div>
 
