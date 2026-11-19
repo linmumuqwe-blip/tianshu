@@ -233,19 +233,19 @@ artifactBuildCompleted: scripts/packaging/artifact-build-completed.js
 releaseInfo:
   releaseNotes: |-
     <!--LANG:en-->
-    Tianshu 2.2.5 - More Progress in the Console
+    Tianshu 2.2.15 - Skill market entry
 
-    🀄 Tianshu fork - build 22 (this build)
+    🀄 Tianshu fork - build 32 (this build)
 
-    - [Trace console] Six more long-running operations now report into the console: MCP package uploads, skill installs (from a URL and from the marketplace), mini-app installs, PDF translation, backup and restore, and user-data relocation. Each gets a ▸ row with its lifecycle (start / ✓ / ✕) and, where the flow can measure itself, a live percentage.
-    - [Trace console] PDF translation reports its pipeline stage and overall percentage; backup and restore mirror the stage and percentage their dialog shows; relocation reports copied/total bytes.
+    - [Skills] The skills page header has a "Skill market" button that opens the marketplace on its skills catalog, matching the connector market entry on the MCP page.
+    - [Marketplace] The selected resource type now lives in the URL (`?view=skill|agent|mcp`), so a link can open the marketplace on any tab and switching tabs keeps the address shareable.
 
     <!--LANG:zh-CN-->
-    天枢 2.2.5 - 更多进度进入控制台
+    天枢 2.2.15 - 技能市场入口
 
-    🀄 天枢定制（本版为第 22 次构建）
+    🀄 天枢定制（本版为第 32 次构建）
 
-    - [轨迹控制台] 又有六类耗时操作接入控制台：MCP 包上传、技能安装（网址与市场）、小应用安装、PDF 翻译、备份与恢复、用户数据迁移。每项都会得到一行 ▸ 记录，包含生命周期（开始 / ✓ / ✕），能自行度量的流程还会显示实时百分比。
-    - [轨迹控制台] PDF 翻译汇报流水线阶段与总进度；备份与恢复同步其弹窗里的阶段和百分比；数据迁移汇报已复制/总字节数。
+    - [技能] 技能页头部新增「技能市场」按钮，直接打开市场页的技能分类，与 MCP 页的「连接器市场」保持一致。
+    - [市场] 当前资源类型写进 URL（`?view=skill|agent|mcp`），既能从外部链接直接打开指定分类，切换分类后地址也可复制分享。
 
     <!--LANG:END-->

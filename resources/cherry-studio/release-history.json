@@ -1,5 +1,45 @@
 [
   {
+    "version": "2.2.15",
+    "releaseNotes": "<!--LANG:en-->\nTianshu 2.2.15 - Skill market entry\n\n🀄 Tianshu fork - build 32 (this build)\n\n- [Skills] The skills page header has a \"Skill market\" button that opens the marketplace on its skills catalog, matching the connector market entry on the MCP page.\n- [Marketplace] The selected resource type now lives in the URL (`?view=skill|agent|mcp`), so a link can open the marketplace on any tab and switching tabs keeps the address shareable.\n\n<!--LANG:zh-CN-->\n天枢 2.2.15 - 技能市场入口\n\n🀄 天枢定制（本版为第 32 次构建）\n\n- [技能] 技能页头部新增「技能市场」按钮，直接打开市场页的技能分类，与 MCP 页的「连接器市场」保持一致。\n- [市场] 当前资源类型写进 URL（`?view=skill|agent|mcp`），既能从外部链接直接打开指定分类，切换分类后地址也可复制分享。\n\n<!--LANG:END-->"
+  },
+  {
+    "version": "2.2.14",
+    "releaseNotes": "<!--LANG:en-->\nTianshu 2.2.14 - Connector market entry\n\n🀄 Tianshu fork - build 31 (this build)\n\n- [MCP] The MCP settings header has a \"Connector market\" button that opens the marketplace on its curated MCP list. Until now that page was only reachable from the Launchpad, so the builtin connector catalog was effectively hidden.\n\n<!--LANG:zh-CN-->\n天枢 2.2.14 - 连接器市场入口\n\n🀄 天枢定制（本版为第 31 次构建）\n\n- [MCP] MCP 设置页顶部新增「连接器市场」按钮，直接打开市场页的 MCP 精选列表。此前这个页面只能从启动台进入，内置连接器目录实际上是被藏起来的。\n\n<!--LANG:END-->"
+  },
+  {
+    "version": "2.2.13",
+    "releaseNotes": "<!--LANG:en-->\nTianshu 2.2.13 - Built-in connectors drop the cherry prefix\n\n🀄 Tianshu fork - build 30 (this build)\n\n- [MCP] Built-in connector ids no longer carry the upstream scope: `@cherry/fetch` is now `fetch`, `@cherry/filesystem` is `filesystem`, `@cherry/sequentialthinking` is `sequential-thinking`, and so on. Rows installed by an earlier build are renamed in place on first launch, keeping their switches, configuration and approval lists.\n- [MCP] The tool ids derived from those names change with them (`mcp__cherryFetch__…` becomes `mcp__fetch__…`). An agent that stored the old ids must re-select its MCP tools once; the display names and behaviour are unchanged.\n\n<!--LANG:zh-CN-->\n天枢 2.2.13 - 内置连接器去掉 cherry 前缀\n\n🀄 天枢定制（本版为第 30 次构建）\n\n- [MCP] 内置连接器的 ID 不再带上游前缀：`@cherry/fetch` → `fetch`，`@cherry/filesystem` → `filesystem`，`@cherry/sequentialthinking` → `sequential-thinking`，其余同理。旧版本装过的行会在首次启动时就地改名，启用状态、配置和批准名单都保留。\n- [MCP] 由这些名字派生的工具 ID 也随之改变（`mcp__cherryFetch__…` → `mcp__fetch__…`）。之前保存过旧工具 ID 的智能体需要重新勾选一次 MCP 工具；显示名与功能不变。\n\n<!--LANG:END-->"
+  },
+  {
+    "version": "2.2.12",
+    "releaseNotes": "<!--LANG:en-->\nTianshu 2.2.12 - Readable connector names\n\n🀄 Tianshu fork - build 29 (this build)\n\n- [MCP] Built-in connectors now show a Chinese display name, a one-line description and an icon: fetch reads Web fetch, sequentialthinking reads Step-by-step reasoning, filesystem reads File access, git reads Git repository and memory reads Long-term memory. The stored id stays @cherry/* so tool allowlists, approvals and the in-process implementations keep working; hover a card to see the raw id.\n\n<!--LANG:zh-CN-->\n天枢 2.2.12 - 连接器显示名\n\n🀄 天枢定制（本版为第 29 次构建）\n\n- [MCP] 内置连接器改为显示中文名 + 一句话说明 + 图标：fetch 显示为「网页抓取」、sequentialthinking 为「分步推理」、filesystem 为「文件读写」、git 为「Git 仓库」、memory 为「长期记忆」。底层 ID 仍是 @cherry/*，工具白名单、批准记录与进程内实现都不受影响；鼠标悬停可以看到原始 ID。\n\n<!--LANG:END-->"
+  },
+  {
+    "version": "2.2.11",
+    "releaseNotes": "<!--LANG:en-->\nTianshu 2.2.11 - Compact connector cards\n\n🀄 Tianshu fork - build 28 (this build)\n\n- [MCP] Connector cards no longer reserve an empty description block or repeat the transport type at the bottom: a built-in server without a description renders as a compact two-row card, and the footer only appears when the server has a documentation link.\n\n<!--LANG:zh-CN-->\n天枢 2.2.11 - 连接器卡片收紧\n\n🀄 天枢定制（本版为第 28 次构建）\n\n- [MCP] 连接器卡片不再预留空白描述块、也不在底部重复传输类型：没有描述的内置服务器就是紧凑的两行卡片，只有服务带文档链接时才出现底部行。\n\n<!--LANG:END-->"
+  },
+  {
+    "version": "2.2.10",
+    "releaseNotes": "<!--LANG:en-->\nTianshu 2.2.10 - Connector cards match the skill cards\n\n🀄 Tianshu fork - build 27 (this build)\n\n- [MCP] The type badge (\"Built-in\", \"STDIO\", \"SSE\"...) now sits next to the name and version instead of on its own row, and the body line falls back to the start command or base URL when a server has no description, so connector cards line up with skill cards.\n\n<!--LANG:zh-CN-->\n天枢 2.2.10 - 连接器卡片对齐技能卡片\n\n🀄 天枢定制（本版为第 27 次构建）\n\n- [MCP] 类型徽标（内置 / STDIO / SSE…）并入标题行，和名称、版本排在一起；服务没有描述时，正文行改用启动命令或地址兜底，这样连接器卡片的高度和信息节奏就和技能卡片一致了。\n\n<!--LANG:END-->"
+  },
+  {
+    "version": "2.2.9",
+    "releaseNotes": "<!--LANG:en-->\nTianshu 2.2.9 - Connector grid fits the page\n\n🀄 Tianshu fork - build 26 (this build)\n\n- [MCP] The connector grid now spans the full settings width, so three cards fit per row instead of two, and the grid column size adapts to the available width.\n- [MCP] Cards without a description no longer reserve an empty description block, and the footer sits directly under the header instead of behind a divider.\n\n<!--LANG:zh-CN-->\n天枢 2.2.9 - 连接器网格铺满整行\n\n🀄 天枢定制（本版为第 26 次构建）\n\n- [MCP] 连接器网格放宽到设置区的完整宽度，一行三张卡（不再只排两列），列宽按可用宽度自适应。\n- [MCP] 没有描述的服务不再留出空白描述块，卡片底部直接接在头部下面，不再隔一条分隔线。\n\n<!--LANG:END-->"
+  },
+  {
+    "version": "2.2.8",
+    "releaseNotes": "<!--LANG:en-->\nTianshu 2.2.8 - Connectors join the card grid\n\n🀄 Tianshu fork - build 25 (this build)\n\n- [MCP] MCP servers now render as the same three-column card grid as skills: a rounded icon tile (logo when the server has one), name with version badge, type badge and description, and the enable switch in the card header. Dragging to reorder still works.\n- [MCP] Cards fall back to a single column on narrow windows, matching the skills page.\n\n<!--LANG:zh-CN-->\n天枢 2.2.8 - 连接器也改成卡片网格\n\n🀄 天枢定制（本版为第 25 次构建）\n\n- [MCP] MCP 服务器改成和技能页一致的三列卡片网格：圆角图标块（有 logo 用 logo，没有就用插头图标）、名称 + 版本徽标、类型徽标与描述，启用开关放在卡片右上角；拖拽排序仍然可用。\n- [MCP] 窄窗口自动降为单列，与技能页保持一致。\n\n<!--LANG:END-->"
+  },
+  {
+    "version": "2.2.7",
+    "releaseNotes": "<!--LANG:en-->\nTianshu 2.2.7 - Marketplace-style skills and connectors\n\n🀄 Tianshu fork - build 24 (this build)\n\n- [Skills] The skills page now uses a three-column card grid: icon, name and version, two lines of description, then a footer with the global switch and Try now. It falls back to two or one column on narrow windows, and the layout button still collapses it to a single column.\n- [MCP] MCP servers render as standalone rounded cards with a larger logo and a hover border/shadow instead of table rows separated by dividers.\n\n<!--LANG:zh-CN-->\n天枢 2.2.7 - 技能与连接器的卡片化界面\n\n🀄 天枢定制（本版为第 24 次构建）\n\n- [技能] 技能页改为三列卡片网格：图标 + 名称与版本 + 两行描述，底部是全局启用开关与「立即试用」；窄窗口自动降为两列或单列，右上角布局按钮仍可收成单列。\n- [MCP] MCP 服务器改成独立圆角卡片（图标放大、悬停描边与阴影），不再是用分隔线串起来的表格行。\n\n<!--LANG:END-->"
+  },
+  {
+    "version": "2.2.6",
+    "releaseNotes": "<!--LANG:en-->\nTianshu 2.2.6 - Clearer Skill Installs\n\n🀄 Tianshu fork - build 23 (this build)\n\n- [Skills] Installing from a GitHub link now names the row after the skill, not the repository: a monorepo such as anthropics/skills used to show every entry as \"skills\". A SKILL.md at the repository root still falls back to the repository name.\n- [Skills] The GitHub link field now restates the parsed target (owner/repo › skill) underneath, so a URL long enough to scroll inside the field no longer looks truncated. The value itself was never cut — this only makes the target readable at a glance.\n\n<!--LANG:zh-CN-->\n天枢 2.2.6 - 技能安装更清楚\n\n🀄 天枢定制（本版为第 23 次构建）\n\n- [技能] 从 GitHub 链接安装时，结果行改用技能名而非仓库名：像 anthropics/skills 这种单仓多技能的仓库，以前每条都显示成 \"skills\"；SKILL.md 位于仓库根时仍回退为仓库名。\n- [技能] GitHub 链接输入框下方新增一行解析结果（owner/repo › 技能名）：长链接在输入框里会横向滚动，看起来像被截断，其实值一直完整——这行提示让目标一眼可读。\n\n<!--LANG:END-->"
+  },
+  {
     "version": "2.2.5",
     "releaseNotes": "<!--LANG:en-->\nTianshu 2.2.5 - More Progress in the Console\n\n🀄 Tianshu fork - build 22 (this build)\n\n- [Trace console] Six more long-running operations now report into the console: MCP package uploads, skill installs (from a URL and from the marketplace), mini-app installs, PDF translation, backup and restore, and user-data relocation. Each gets a ▸ row with its lifecycle (start / ✓ / ✕) and, where the flow can measure itself, a live percentage.\n- [Trace console] PDF translation reports its pipeline stage and overall percentage; backup and restore mirror the stage and percentage their dialog shows; relocation reports copied/total bytes.\n\n<!--LANG:zh-CN-->\n天枢 2.2.5 - 更多进度进入控制台\n\n🀄 天枢定制（本版为第 22 次构建）\n\n- [轨迹控制台] 又有六类耗时操作接入控制台：MCP 包上传、技能安装（网址与市场）、小应用安装、PDF 翻译、备份与恢复、用户数据迁移。每项都会得到一行 ▸ 记录，包含生命周期（开始 / ✓ / ✕），能自行度量的流程还会显示实时百分比。\n- [轨迹控制台] PDF 翻译汇报流水线阶段与总进度；备份与恢复同步其弹窗里的阶段和百分比；数据迁移汇报已复制/总字节数。\n\n<!--LANG:END-->"
   },

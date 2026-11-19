@@ -1,6 +1,6 @@
 {
   "name": "tianshu",
-  "version": "2.2.5",
+  "version": "2.2.15",
   "private": true,
   "description": "天枢 - 私人 AI 工作台",
   "homepage": "",
@@ -109,6 +109,7 @@
     "rebuild:node": "node scripts/tests/rebuildNativeAddon.js node",
     "release-notes:check": "node scripts/release/sync-release-notes.js --check",
     "release-notes:sync": "node scripts/release/sync-release-notes.js",
+    "release:prune": "node scripts/release/prune-old-builds.js",
     "skills:check": "tsx scripts/skills-check.ts",
     "skills:sync": "tsx scripts/skills-sync.ts",
     "smoke:utility-process": "tsx scripts/utility-process-smoke/run.ts",
