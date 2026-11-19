@@ -1,5 +1,9 @@
 [
   {
+    "version": "2.2.5",
+    "releaseNotes": "<!--LANG:en-->\nTianshu 2.2.5 - More Progress in the Console\n\n🀄 Tianshu fork - build 22 (this build)\n\n- [Trace console] Six more long-running operations now report into the console: MCP package uploads, skill installs (from a URL and from the marketplace), mini-app installs, PDF translation, backup and restore, and user-data relocation. Each gets a ▸ row with its lifecycle (start / ✓ / ✕) and, where the flow can measure itself, a live percentage.\n- [Trace console] PDF translation reports its pipeline stage and overall percentage; backup and restore mirror the stage and percentage their dialog shows; relocation reports copied/total bytes.\n\n<!--LANG:zh-CN-->\n天枢 2.2.5 - 更多进度进入控制台\n\n🀄 天枢定制（本版为第 22 次构建）\n\n- [轨迹控制台] 又有六类耗时操作接入控制台：MCP 包上传、技能安装（网址与市场）、小应用安装、PDF 翻译、备份与恢复、用户数据迁移。每项都会得到一行 ▸ 记录，包含生命周期（开始 / ✓ / ✕），能自行度量的流程还会显示实时百分比。\n- [轨迹控制台] PDF 翻译汇报流水线阶段与总进度；备份与恢复同步其弹窗里的阶段和百分比；数据迁移汇报已复制/总字节数。\n\n<!--LANG:END-->"
+  },
+  {
     "version": "2.2.4",
     "releaseNotes": "<!--LANG:en-->\nTianshu 2.2.4 - Trace Console Progress\n\n🀄 Tianshu fork - build 21 (this build)\n\n- [Trace console] Downloads and installs now appear as live rows: app updates report percent, transferred/total and speed; local model bundles report their weighted download progress; tool and runtime installs report start, done and failure. Rows are keyed by operation id, so a download that reports hundreds of times still occupies one line and updates in place.\n- [Trace console] A finished or failed operation closes its row (✓ / ✕) instead of leaving it at the last percentage, and clearing the log retires that row so the next update cannot bring it back.\n\n<!--LANG:zh-CN-->\n天枢 2.2.4 - 轨迹控制台进度\n\n🀄 天枢定制（本版为第 21 次构建）\n\n- [轨迹控制台] 下载与安装现在会以实时行显示：应用更新汇报百分比、已下载/总量与速度；本地模型包汇报加权下载进度；工具与运行时安装汇报开始、完成与失败。行按操作 id 归并，因此一个汇报上百次的下载仍只占一行并原地更新。\n- [轨迹控制台] 操作结束或失败会关闭该行（✓ / ✕），不会停在最后一个百分比；清空日志后该行会被退休，下一次更新不会把它复活。\n\n<!--LANG:END-->"
   },
