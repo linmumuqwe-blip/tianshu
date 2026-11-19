@@ -194,12 +194,18 @@ export function buildGithubSkillResult(rawUrl: string): SkillSearchResult | null
 
   const { owner, repo, refNamespace, refAndPath, descriptorFileName } = location
   const path = encodeGithubPath(refAndPath.join('/'))
+  // `refAndPath` starts with the branch, so anything after it is the skill's own directory.
+  // A descriptor at the repository root has nothing after the branch and falls back to the repo
+  // name — which is the only label available in that case.
+  const skillDirectory = refAndPath.length > 1 ? refAndPath[refAndPath.length - 1] : repo
   const canonicalUrl = refNamespace
     ? `https://raw.githubusercontent.com/${owner}/${repo}/refs/${refNamespace}/${path}/${descriptorFileName}`
     : `https://github.com/${owner}/${repo}/blob/${path}/${descriptorFileName}`
   return {
     slug: `${owner}/${repo}/${refNamespace ? `refs/${refNamespace}/` : ''}${refAndPath.join('/')}`,
-    name: repo,
+    // The card names what will actually be installed. Showing the repository ("skills" for
+    // anthropics/skills) made every skill in such a monorepo look identical.
+    name: skillDirectory,
     description: null,
     author: owner,
     stars: 0,

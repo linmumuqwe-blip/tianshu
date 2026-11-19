@@ -34,9 +34,9 @@ const marketplaceRoute = getRouteApi('/app/marketplace')
 export default function MarketplacePage() {
   const { t, i18n } = useTranslation()
   const navigate = useNavigate()
-  const { mcpView, mcpProvider } = marketplaceRoute.useSearch()
-  const [selectedType, setSelectedType] = useState<MarketplaceView>('all')
-  const resourceType = mcpView || mcpProvider ? 'mcp' : selectedType
+  const { mcpView, mcpProvider, view } = marketplaceRoute.useSearch()
+  const [selectedType, setSelectedType] = useState<MarketplaceView>(view ?? 'all')
+  const resourceType = mcpView || mcpProvider ? 'mcp' : (view ?? selectedType)
   const [sourceId, setSourceId] = useState<string | null>(null)
   const [queries, setQueries] = useState<Record<MarketplaceView, string>>({
     all: '',
@@ -51,7 +51,7 @@ export default function MarketplacePage() {
     setSelectedType(type)
     void navigate({
       to: '/app/marketplace',
-      search: type === 'mcp' ? { mcpView: moreMcpSources ? 'sources' : 'curated' } : {},
+      search: type === 'mcp' ? { mcpView: moreMcpSources ? 'sources' : 'curated' } : { view: type },
       replace: true
     })
   }

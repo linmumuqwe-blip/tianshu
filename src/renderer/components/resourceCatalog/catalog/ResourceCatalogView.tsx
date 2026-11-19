@@ -31,6 +31,8 @@ export type ResourceCatalogViewProps = {
   toolbarFooter?: ReactNode
   allowColumnToggle?: boolean
   filterResource?: (resource: ResourceItem) => boolean
+  /** Opens the marketplace on its skills catalog. */
+  onOpenSkillMarket?: () => void
 }
 
 export function ResourceCatalogView({
@@ -45,7 +47,8 @@ export function ResourceCatalogView({
   description,
   toolbarFooter,
   allowColumnToggle,
-  filterResource
+  filterResource,
+  onOpenSkillMarket
 }: ResourceCatalogViewProps) {
   const { t } = useTranslation()
   const { resourceError, refetch, gridProps, dialogs } = useResourceCatalogController(resourceType, {
@@ -113,6 +116,7 @@ export function ResourceCatalogView({
             toolbarFooter={toolbarFooter}
             allowColumnToggle={allowColumnToggle}
             onOpenSystemSkills={resourceType === 'skill' ? gridProps.onOpenSystemSkills : undefined}
+            onOpenSkillMarket={resourceType === 'skill' ? onOpenSkillMarket : undefined}
             toolbarLeading={toolbarLeading}
             variant={variant}
             title={title}

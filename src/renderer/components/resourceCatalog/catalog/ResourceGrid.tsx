@@ -13,6 +13,7 @@ import {
   Plus,
   Rows2,
   Search,
+  Store,
   Tag,
   Trash2
 } from 'lucide-react'
@@ -95,11 +96,13 @@ interface Props {
   description?: ReactNode
   toolbarFooter?: ReactNode
   allowColumnToggle?: boolean
+  /** Opens the marketplace on its skills catalog; the page is otherwise only reachable from the launchpad. */
+  onOpenSkillMarket?: () => void
 }
 
 function getGridColumnCount(width: number) {
-  if (width >= 1024) return 3
-  if (width >= 640) return 2
+  if (width >= 1040) return 3
+  if (width >= 760) return 2
   return 1
 }
 
@@ -174,48 +177,58 @@ interface SkillAddActionsProps {
   onSearchMarketplace: () => void
   onSearchSystem?: () => void
   onImportLocal: () => void
+  onOpenSkillMarket?: () => void
 }
 
 function SkillAddActions({
   onCreateWithAgent,
   onSearchMarketplace,
   onSearchSystem,
-  onImportLocal
+  onImportLocal,
+  onOpenSkillMarket
 }: SkillAddActionsProps) {
   const { t } = useTranslation()
 
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button variant="default" size="sm" className="shrink-0">
-          <Plus size={12} className="lucide-custom" />
-          <span>{t('library.skill_add.add')}</span>
-          <ChevronDown size={12} className="text-primary-foreground" />
+    <>
+      {onOpenSkillMarket ? (
+        <Button variant="outline" size="sm" className="shrink-0" onClick={onOpenSkillMarket}>
+          <Store size={12} className="lucide-custom" />
+          <span>{t('settings.skills.skillMarket')}</span>
         </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="min-w-40">
-        {onCreateWithAgent ? (
-          <DropdownMenuItem onSelect={onCreateWithAgent} className="gap-2">
-            <Bot size={13} />
-            <span>{t('library.skill_add.create_with_agent')}</span>
+      ) : null}
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button variant="default" size="sm" className="shrink-0">
+            <Plus size={12} className="lucide-custom" />
+            <span>{t('library.skill_add.add')}</span>
+            <ChevronDown size={12} className="text-primary-foreground" />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="min-w-40">
+          {onCreateWithAgent ? (
+            <DropdownMenuItem onSelect={onCreateWithAgent} className="gap-2">
+              <Bot size={13} />
+              <span>{t('library.skill_add.create_with_agent')}</span>
+            </DropdownMenuItem>
+          ) : null}
+          <DropdownMenuItem onSelect={onSearchMarketplace} className="gap-2">
+            <Search size={13} />
+            <span>{t('library.skill_add.online_search')}</span>
           </DropdownMenuItem>
-        ) : null}
-        <DropdownMenuItem onSelect={onSearchMarketplace} className="gap-2">
-          <Search size={13} />
-          <span>{t('library.skill_add.online_search')}</span>
-        </DropdownMenuItem>
-        {onSearchSystem ? (
-          <DropdownMenuItem onSelect={onSearchSystem} className="gap-2">
-            <FolderSearch size={13} />
-            <span>{t('library.skill_add.system_search')}</span>
+          {onSearchSystem ? (
+            <DropdownMenuItem onSelect={onSearchSystem} className="gap-2">
+              <FolderSearch size={13} />
+              <span>{t('library.skill_add.system_search')}</span>
+            </DropdownMenuItem>
+          ) : null}
+          <DropdownMenuItem onSelect={onImportLocal} className="gap-2">
+            <Import size={13} />
+            <span>{t('library.skill_add.local_import')}</span>
           </DropdownMenuItem>
-        ) : null}
-        <DropdownMenuItem onSelect={onImportLocal} className="gap-2">
-          <Import size={13} />
-          <span>{t('library.skill_add.local_import')}</span>
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </>
   )
 }
 
@@ -235,6 +248,7 @@ export const ResourceGrid: FC<Props> = ({
   onExportAssistants,
   onOpenAssistantLibrary,
   onOpenSkillMarketplace,
+  onOpenSkillMarket,
   onOpenSystemSkills,
   onCreateSkillWithAgent,
   onLaunchSkill,
@@ -259,7 +273,7 @@ export const ResourceGrid: FC<Props> = ({
   const scrollRef = useRef<HTMLDivElement>(null)
   const contentRef = useRef<HTMLDivElement>(null)
   const responsiveColumnCount = useGridColumnCount(contentRef)
-  const [preferredColumns, setPreferredColumns] = useState<1 | 2>(1)
+  const [preferredColumns, setPreferredColumns] = useState<1 | 2 | 3>(3)
   const columnCount = isSettings
     ? Math.min(allowColumnToggle ? preferredColumns : 1, responsiveColumnCount)
     : responsiveColumnCount
@@ -370,6 +384,7 @@ export const ResourceGrid: FC<Props> = ({
         onSearchMarketplace={onOpenSkillMarketplace}
         onSearchSystem={onOpenSystemSkills}
         onImportLocal={() => onCreate('skill')}
+        onOpenSkillMarket={onOpenSkillMarket}
       />
     ) : (
       <Button
@@ -396,7 +411,7 @@ export const ResourceGrid: FC<Props> = ({
       <div
         className={cn(
           'flex shrink-0 flex-col',
-          isSettings ? 'mx-auto w-[calc(100%-3rem)] max-w-3xl' : 'border-b border-border-subtle'
+          isSettings ? 'mx-auto w-[calc(100%-3rem)] max-w-6xl' : 'border-b border-border-subtle'
         )}>
         {isSettings ? (
           <div className="flex min-w-0 items-center justify-between gap-4">
@@ -445,7 +460,7 @@ export const ResourceGrid: FC<Props> = ({
                     aria-label={layoutLabel}
                     title={layoutLabel}
                     disabled={responsiveColumnCount < 2}
-                    onClick={() => setPreferredColumns(columnCount === 1 ? 2 : 1)}>
+                    onClick={() => setPreferredColumns(columnCount === 1 ? 3 : 1)}>
                     {columnCount === 1 ? <Rows2 size={20} aria-hidden /> : <LayoutGrid size={20} aria-hidden />}
                   </Button>
                 )}
@@ -574,7 +589,7 @@ export const ResourceGrid: FC<Props> = ({
         viewportProps={{ ref: scrollRef }}
         className="min-h-0 flex-1"
         contentProps={{ className: isSettings ? 'px-6 pt-4 pb-6' : 'px-5 py-4' }}>
-        <div ref={contentRef} className={cn(isSettings && 'mx-auto w-full max-w-3xl')}>
+        <div ref={contentRef} className={cn(isSettings && 'mx-auto w-full max-w-6xl')}>
           {isLoading ? (
             <ResourceGridLoadingState columnCount={columnCount} resourceType={activeResourceType} />
           ) : resources.length === 0 ? (

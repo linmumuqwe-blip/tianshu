@@ -371,6 +371,40 @@ describe('SkillMarketplaceDialog', () => {
       })
     })
 
+    it('names a nested skill after its directory instead of the repository', async () => {
+      renderDialog()
+
+      await selectGithubAndType('https://github.com/anthropics/skills/blob/main/skills/frontend-design/SKILL.md')
+
+      expect(screen.getByText('frontend-design')).toBeInTheDocument()
+      expect(screen.queryByText('skills')).not.toBeInTheDocument()
+    })
+
+    it('keeps a pasted URL intact instead of dropping its scheme and host', async () => {
+      const user = userEvent.setup()
+      renderDialog()
+      await user.selectOptions(sourceSelect(), 'github')
+      const url = 'https://github.com/anthropics/skills/blob/main/skills/frontend-design/SKILL.md'
+      const input = screen.getByPlaceholderText('library.skill_marketplace.github_url_placeholder')
+
+      await user.click(input)
+      await user.paste(url)
+
+      // Long values scroll out of view in the field, but the value itself must stay whole —
+      // a truncated value would be parsed as an invalid URL and offer no install button.
+      expect(input).toHaveValue(url)
+    })
+
+    it('restates the parsed target under the field so a scrolled value stays readable', async () => {
+      renderDialog()
+
+      await selectGithubAndType('https://github.com/anthropics/skills/blob/main/skills/frontend-design/SKILL.md')
+
+      expect(screen.getByTestId('skill-marketplace-github-target')).toHaveTextContent(
+        'anthropics/skills › frontend-design'
+      )
+    })
+
     it('reports an unsupported GitHub URL format instead of offering an install', async () => {
       renderDialog()
 

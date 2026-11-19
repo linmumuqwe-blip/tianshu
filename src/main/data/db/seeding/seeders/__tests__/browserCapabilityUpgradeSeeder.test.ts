@@ -18,12 +18,12 @@ describe('browser capability upgrade', () => {
       .values([
         {
           id: 'builtin',
-          name: '@cherry/browser',
+          name: 'browser',
           type: 'inMemory',
           isActive: true,
           disabledAutoApproveTools: ['click']
         },
-        { id: 'remote', name: '@cherry/browser', type: 'streamableHttp', isActive: true }
+        { id: 'remote', name: 'browser', type: 'streamableHttp', isActive: true }
       ])
       .run()
     db.insert(assistantTable)

@@ -147,8 +147,17 @@ describe('buildGithubSkillResult', () => {
 
     expect(fromRaw?.installSource).toBe('github:https://github.com/owner/repo/blob/main/skills/foo/SKILL.md')
     expect(fromRaw).toEqual(fromBlob)
-    expect(fromRaw?.name).toBe('repo')
+    // The row names the skill that will be installed, not the repository that hosts it: a
+    // monorepo such as anthropics/skills holds dozens of skills and every row read "skills".
+    expect(fromRaw?.name).toBe('foo')
     expect(fromRaw?.sourceRegistry).toBe('github')
+  })
+
+  it('falls back to the repository name for a descriptor at the repository root', () => {
+    const result = buildGithubSkillResult('https://github.com/owner/repo/blob/main/SKILL.md')
+
+    expect(result?.name).toBe('repo')
+    expect(result?.installSource).toBe('github:https://github.com/owner/repo/blob/main/SKILL.md')
   })
 
   it('preserves a lowercase descriptor filename in the canonical install source', () => {

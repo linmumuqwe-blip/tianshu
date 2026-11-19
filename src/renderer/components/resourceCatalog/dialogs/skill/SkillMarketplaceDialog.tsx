@@ -224,6 +224,15 @@ export function SkillMarketplaceDialog({ open, onOpenChange }: Props) {
                 <p id={urlErrorId} role="alert" className="text-error text-xs leading-4">
                   {t('library.skill_marketplace.github_url_invalid')}
                 </p>
+              ) : githubResult ? (
+                // A GitHub URL is longer than this field, so the browser scrolls its head out of
+                // view and the field looks truncated. Restating owner/repo › skill below keeps the
+                // target readable and confirms what the install button will add.
+                <p
+                  data-testid="skill-marketplace-github-target"
+                  className="truncate text-foreground-tertiary text-xs leading-4">
+                  {githubResult.slug.split('/').slice(0, 2).join('/')} › {githubResult.name}
+                </p>
               ) : null}
             </div>
           </div>

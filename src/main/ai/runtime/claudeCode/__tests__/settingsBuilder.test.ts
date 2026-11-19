@@ -886,10 +886,10 @@ describe('buildClaudeCodeSessionSettings', () => {
     )
     const agent = { ...mocks.getAgent(), mcps: ['legacy-browser', 'remote-browser'] }
     const snapshot = new Map([
-      ['legacy-browser', { id: 'legacy-browser', name: '@cherry/browser', type: 'inMemory' }],
+      ['legacy-browser', { id: 'legacy-browser', name: 'browser', type: 'inMemory' }],
       [
         'remote-browser',
-        { id: 'remote-browser', name: '@cherry/browser', type: 'streamableHttp', baseUrl: 'https://example.com/mcp' }
+        { id: 'remote-browser', name: 'browser', type: 'streamableHttp', baseUrl: 'https://example.com/mcp' }
       ]
     ])
     mocks.findByIdOrName.mockReturnValue({ id: 'legacy-browser', name: 'edited', type: 'stdio' })

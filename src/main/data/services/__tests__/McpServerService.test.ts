@@ -294,7 +294,7 @@ describe('McpServerService', () => {
 
     it('accepts an enabled QVeris server without an API key (OAuth sign-in by default)', () => {
       const created = mcpServerService.create({
-        name: '@cherry/qveris',
+        name: 'qveris',
         type: 'inMemory',
         env: { QVERIS_API_KEY: '' },
         isActive: true
@@ -369,7 +369,7 @@ describe('McpServerService', () => {
     })
 
     it('enables QVeris without an API key since OAuth sign-in is a valid configuration', async () => {
-      await seedServer({ name: '@cherry/qveris', type: 'inMemory', env: { QVERIS_API_KEY: '' }, isActive: false })
+      await seedServer({ name: 'qveris', type: 'inMemory', env: { QVERIS_API_KEY: '' }, isActive: false })
 
       expect(mcpServerService.update('srv-1', { isActive: true }).isActive).toBe(true)
     })

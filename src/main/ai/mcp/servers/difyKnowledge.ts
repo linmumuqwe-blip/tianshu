@@ -43,7 +43,7 @@ const SearchKnowledgeArgsSchema = z.object({
 export function createDifyKnowledgeServer(difyKey: string, args: string[]): McpServer {
   if (args.length === 0) throw new Error('DifyKnowledgeServer requires at least one argument')
   const apiHost = args[0]
-  const server = new McpServer({ name: '@cherry/dify-knowledge-server', version: '0.1.0' })
+  const server = new McpServer({ name: 'dify-knowledge-server', version: '0.1.0' })
 
   server.registerTool('list_knowledges', { description: 'List all knowledges' }, () =>
     performListKnowledges(difyKey, apiHost)

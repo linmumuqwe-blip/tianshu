@@ -1,5 +1,5 @@
 import { getRouteApi, useNavigate } from '@tanstack/react-router'
-import { Check, ChevronDown, Filter, Plus } from 'lucide-react'
+import { Check, ChevronDown, Filter, Plus, Store } from 'lucide-react'
 import type { FC } from 'react'
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -271,7 +271,7 @@ const McpServersList: FC = () => {
 
   return (
     <div className="flex min-h-0 w-full min-w-0 flex-1 flex-col gap-2 overflow-hidden px-6 pt-4 pb-6">
-      <div className="mx-auto flex min-h-0 w-full max-w-3xl flex-1 flex-col">
+      <div className="mx-auto flex min-h-0 w-full max-w-6xl flex-1 flex-col">
         <div className="mb-1 flex min-w-0 shrink-0 items-center justify-between gap-4 border-b border-border-subtle pb-3">
           <div className="min-w-0">
             <div className="flex min-w-0 items-center gap-1.5">
@@ -321,6 +321,14 @@ const McpServersList: FC = () => {
           </div>
           <div className="flex shrink-0 items-center gap-2">
             <EnvironmentDependencies mini />
+            <Button
+              variant="outline"
+              size="sm"
+              className="shrink-0"
+              onClick={() => void navigate({ to: '/app/marketplace', search: { mcpView: 'curated' } })}>
+              <Store size={12} className="lucide-custom" />
+              <span>{t('settings.mcp.connectorMarket')}</span>
+            </Button>
             <DropdownMenu open={isAddMenuOpen} onOpenChange={setIsAddMenuOpen}>
               <DropdownMenuTrigger asChild>
                 <Button variant="default" size="sm" className="shrink-0">
@@ -359,11 +367,11 @@ const McpServersList: FC = () => {
                     items={filteredMcpServers}
                     itemKey="id"
                     onSortEnd={onSortEnd}
-                    layout="list"
+                    layout="grid"
                     horizontal={false}
-                    listStyle={{ gap: 0 }}
+                    listStyle={{ gap: 12, gridTemplateColumns: 'repeat(auto-fill, minmax(330px, 1fr))' }}
                     itemStyle={{ transition: 'none' }}
-                    gap={0}
+                    gap={12}
                     restrictions={{ scrollableAncestor: true }}
                     useDragOverlay
                     showGhost

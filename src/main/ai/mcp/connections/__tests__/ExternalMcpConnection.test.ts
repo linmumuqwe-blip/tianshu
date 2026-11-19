@@ -120,7 +120,7 @@ describe('ExternalMcpConnection transport fallback policy', () => {
   it('uses an explicitly configured API key instead of OAuth for QVeris', () => {
     const qveris: McpServer = {
       id: 'qveris-builtin',
-      name: '@cherry/qveris',
+      name: 'qveris',
       installSource: 'builtin',
       headers: { Authorization: 'Bearer fixture' },
       isActive: true
@@ -149,7 +149,7 @@ describe('ExternalMcpConnection transport fallback policy', () => {
     const authIssuer = 'https://auth.qveris.ai'
     const qverisServer: McpServer = {
       id: 'qveris-1',
-      name: '@cherry/qveris',
+      name: 'qveris',
       installSource: 'builtin',
       type: 'streamableHttp',
       baseUrl: qverisUrl,

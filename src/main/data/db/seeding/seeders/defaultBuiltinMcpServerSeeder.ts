@@ -13,18 +13,44 @@ import { hashObject } from '../hashObject'
 const GIT_WRITE_TOOLS = ['git_commit', 'git_branch_create'] as const
 
 /**
+ * Builtin ids used before the fork dropped the `@cherry/` prefix.
+ *
+ * Rows installed by an earlier build keep their old name, which would both fail the in-process
+ * dispatch (`hasInMemoryImplementation` matches the new ids) and make the seeder insert a second
+ * row under the new name. Renaming in place preserves the row id, its switches and its approval
+ * list; only the derived tool-id slug changes.
+ */
+const LEGACY_NAME_MAP: Record<string, string> = {
+  '@cherry/flomo': BuiltinMcpServerNames.flomo,
+  '@cherry/qveris': BuiltinMcpServerNames.qveris,
+  '@cherry/mcp-auto-install': BuiltinMcpServerNames.mcpAutoInstall,
+  '@cherry/memory': BuiltinMcpServerNames.memory,
+  '@cherry/sequentialthinking': BuiltinMcpServerNames.sequentialThinking,
+  '@cherry/brave-search': BuiltinMcpServerNames.braveSearch,
+  '@cherry/fetch': BuiltinMcpServerNames.fetch,
+  '@cherry/filesystem': BuiltinMcpServerNames.filesystem,
+  '@cherry/dify-knowledge': BuiltinMcpServerNames.difyKnowledge,
+  '@cherry/python': BuiltinMcpServerNames.python,
+  '@cherry/didi-mcp': BuiltinMcpServerNames.didiMcp,
+  '@cherry/browser': BuiltinMcpServerNames.browser,
+  '@cherry/nowledge-mem': BuiltinMcpServerNames.nowledgeMem,
+  '@cherry/git': BuiltinMcpServerNames.git,
+  '@cherry/hub': BuiltinMcpServerNames.hub
+}
+
+/**
  * Builtin MCP servers this fork ships pre-installed.
  *
  * A fresh profile otherwise starts with an empty MCP list, so the builtin servers that need no
  * configuration would stay invisible until the user found the builtin catalog. All five are
  * in-process (no npx/uv child process):
  *
- * - `@cherry/fetch` fetches a URL and converts it to text.
- * - `@cherry/sequentialthinking` provides an explicit step-by-step reasoning tool.
- * - `@cherry/filesystem` is seeded WITHOUT args, so the factory falls back to `<userData>/Workspace`
+ * - `fetch` fetches a URL and converts it to text.
+ * - `sequential-thinking` provides an explicit step-by-step reasoning tool.
+ * - `filesystem` is seeded WITHOUT args, so the factory falls back to `<userData>/Workspace`
  *   instead of granting access to the user's home or a whole drive.
- * - `@cherry/git` is read-only by default; its two write tools always ask for approval.
- * - `@cherry/memory` gets an absolute MEMORY_FILE_PATH under the app config directory, so it works
+ * - `git` is read-only by default; its two write tools always ask for approval.
+ * - `memory` gets an absolute MEMORY_FILE_PATH under the app config directory, so it works
  *   without the placeholder the preset declares for manual installs.
  *
  * Servers that need credentials (`brave-search`, `dify-knowledge`, `qveris`), a language runtime
@@ -69,11 +95,33 @@ export class DefaultBuiltinMcpServerSeeder implements ISeeder {
     // The memory path is resolved in `run()`: paths are not registered yet when seeders are constructed.
     memoryFileVersion: 'app-owned-memory-file',
     // Bumped when the placeholder cleanup for already-installed memory rows must run again.
-    memoryPlaceholderFix: 'v2'
+    memoryPlaceholderFix: 'v2',
+    // Bumped when builtin ids are renamed, so the in-place rename below runs once per profile.
+    builtinIdNaming: 'clean-v1'
   })
 
   run(db: DbType): void {
     db.transaction((tx) => {
+      // Rename rows installed under the old prefixed ids before seeding. Renaming in place keeps the
+      // row id, its switches and its approval list; re-seeding under the new name would duplicate it.
+      for (const [legacyName, nextName] of Object.entries(LEGACY_NAME_MAP)) {
+        const legacyRow = tx
+          .select({ id: mcpServerTable.id })
+          .from(mcpServerTable)
+          .where(eq(mcpServerTable.name, legacyName))
+          .get()
+        if (!legacyRow) continue
+        const nextRow = tx
+          .select({ id: mcpServerTable.id })
+          .from(mcpServerTable)
+          .where(eq(mcpServerTable.name, nextName))
+          .get()
+        // Both exist when the renamed server was already installed from the catalog: keep the
+        // legacy row untouched instead of merging two different configurations.
+        if (nextRow) continue
+        tx.update(mcpServerTable).set({ name: nextName }).where(eq(mcpServerTable.id, legacyRow.id)).run()
+      }
+
       // Rows created before the write tools existed have no approval guard yet; install it once.
       tx.update(mcpServerTable)
         .set({ disabledAutoApproveTools: [...GIT_WRITE_TOOLS] })

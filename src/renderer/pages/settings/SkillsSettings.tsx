@@ -99,6 +99,7 @@ export function SkillsSettings() {
             onLaunchSkill={launchSkill}
             filterResource={filterResource}
             allowColumnToggle
+            onOpenSkillMarket={() => void navigate({ to: '/app/marketplace', search: { view: 'skill' } })}
             toolbarLeading={
               <label className="flex cursor-pointer items-center gap-2 text-xs whitespace-nowrap text-muted-foreground">
                 <span>{enabledOnlyLabel}</span>

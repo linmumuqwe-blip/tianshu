@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -145,6 +145,18 @@ describe('McpServersList protocol install', () => {
     )
   })
 
+  it('opens the connector marketplace from the settings header', () => {
+    render(<McpServersList />)
+    const button = screen.getByRole('button', { name: /settings\.mcp\.connectorMarket/ })
+
+    expect(button).toBeEnabled()
+    // Radix keeps `pointer-events: none` on the body while a portal is mounted, which makes
+    // user-event refuse the click even though the button is interactive for a real pointer.
+    fireEvent.click(button)
+
+    expect(mocks.navigate).toHaveBeenCalledWith({ to: '/app/marketplace', search: { mcpView: 'curated' } })
+  })
+
   it('restores a pending request after remount and removes it only after cancellation', async () => {
     const user = userEvent.setup()
     const view = render(<McpServersList />)
@@ -271,7 +283,7 @@ describe('MCP JSON export', () => {
   it('disables export for builtins only and exports the complete list when search hides every row', async () => {
     const user = userEvent.setup()
     const save = vi.spyOn(window.api.file, 'save').mockResolvedValue(null)
-    mocks.servers = [{ id: 'builtin', name: '@cherry/filesystem', type: 'stdio', isActive: true }]
+    mocks.servers = [{ id: 'builtin', name: 'filesystem', type: 'stdio', isActive: true }]
     const view = render(<McpServersList />)
     await user.click(screen.getByRole('button', { name: 'Add' }))
     expect(screen.getByRole('menuitem', { name: 'Export as JSON' })).toHaveAttribute('aria-disabled', 'true')

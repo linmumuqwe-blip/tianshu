@@ -147,7 +147,7 @@ it('keeps resource and MCP source choices in sync with the route when reopened',
   const navigation = within(await screen.findByRole('navigation'))
 
   await user.click(navigation.getByRole('button', { name: /^Skill / }))
-  await waitFor(() => expect(router.state.location.search).toEqual({}))
+  await waitFor(() => expect(router.state.location.search).toEqual({ view: 'skill' }))
   await act(async () => {
     await router.navigate({ to: '/app/marketplace', search: { mcpView: 'sources' } })
   })

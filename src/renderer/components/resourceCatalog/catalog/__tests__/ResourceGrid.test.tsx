@@ -505,6 +505,16 @@ function getResourceCardProps(overrides: Partial<ComponentProps<typeof ResourceC
 }
 
 describe('ResourceGrid empty state copy', () => {
+  it('opens the skill market from the skills settings header', async () => {
+    const user = userEvent.setup()
+    const onOpenSkillMarket = vi.fn()
+    renderResourceGrid({ activeResourceType: 'skill', variant: 'settings', onOpenSkillMarket })
+
+    await user.click(screen.getByRole('button', { name: 'settings.skills.skillMarket' }))
+
+    expect(onOpenSkillMarket).toHaveBeenCalledOnce()
+  })
+
   it('keeps search in the library toolbar and places a local search beside the settings title', () => {
     const { unmount } = renderResourceGrid()
 
@@ -555,11 +565,12 @@ describe('ResourceGrid empty state copy', () => {
     try {
       renderResourceGrid({ activeResourceType: 'skill', isLoading: true, variant: 'settings', allowColumnToggle: true })
       const grid = screen.getByTestId('resource-grid-loading')
-      const toggle = screen.getByRole('button', { name: 'common.layout.two_columns' })
-      expect(toggle).toHaveAccessibleName('common.layout.two_columns')
-      await user.click(toggle)
+      // Settings grids default to three columns, capped by the measured width (900px => two).
+      const toggle = screen.getByRole('button', { name: 'common.layout.single_column' })
       expect(grid).toHaveStyle({ gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' })
-      expect(toggle).toHaveAccessibleName('common.layout.single_column')
+      await user.click(toggle)
+      expect(grid).toHaveStyle({ gridTemplateColumns: 'repeat(1, minmax(0, 1fr))' })
+      expect(toggle).toHaveAccessibleName('common.layout.two_columns')
       width = 500
       fireEvent(window, new Event('resize'))
       await waitFor(() => expect(grid).toHaveStyle({ gridTemplateColumns: 'repeat(1, minmax(0, 1fr))' }))
@@ -567,9 +578,9 @@ describe('ResourceGrid empty state copy', () => {
       expect(toggle).toBeDisabled()
       width = 900
       fireEvent(window, new Event('resize'))
-      await waitFor(() => expect(grid).toHaveStyle({ gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' }))
+      await waitFor(() => expect(grid).toHaveStyle({ gridTemplateColumns: 'repeat(1, minmax(0, 1fr))' }))
       expect(toggle).toBeEnabled()
-      expect(toggle).toHaveAccessibleName('common.layout.single_column')
+      expect(toggle).toHaveAccessibleName('common.layout.two_columns')
     } finally {
       clientWidthSpy.mockRestore()
       vi.unstubAllGlobals()

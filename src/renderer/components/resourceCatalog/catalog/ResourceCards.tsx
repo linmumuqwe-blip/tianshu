@@ -84,6 +84,21 @@ export function ResourceCard({
   onLaunchSkill
 }: ResourceCardProps) {
   const { t } = useTranslation()
+
+  if (variant === 'settings' && r.type === 'skill' && columnCount > 1) {
+    return (
+      <SkillSettingsCard
+        resource={r}
+        allGroups={allGroups}
+        onDelete={onDelete}
+        onDuplicate={onDuplicate}
+        onEdit={onEdit}
+        onExport={onExport}
+        onLaunchSkill={onLaunchSkill}
+      />
+    )
+  }
+
   const cfg = RESOURCE_TYPE_META[r.type]
   const isSettings = variant === 'settings'
   const isSkillGrid = isSettings && r.type === 'skill' && columnCount === 2
@@ -209,6 +224,87 @@ export function ResourceCard({
             )}
           </div>
         </div>
+      </div>
+    </div>
+  )
+}
+
+/**
+ * Grid card for the skills settings page: icon and title on top, two lines of description, then a
+ * footer with the global switch and the try-now action. The marketplace-style layout keeps a whole
+ * skill's identity readable inside a narrow column, which the wide list row could not do at three
+ * columns.
+ */
+function SkillSettingsCard({
+  resource: r,
+  allGroups,
+  onDelete,
+  onDuplicate,
+  onEdit,
+  onExport,
+  onLaunchSkill
+}: Omit<ResourceCardProps, 'variant' | 'columnCount'>) {
+  const { t } = useTranslation()
+  const cfg = RESOURCE_TYPE_META[r.type]
+  const TypeIcon = cfg.icon
+  const skillVersion = r.type === 'skill' ? r.raw.version?.trim() : undefined
+
+  return (
+    <div
+      role="button"
+      tabIndex={0}
+      aria-label={r.name}
+      onClick={() => onEdit(r)}
+      onKeyDown={(e) => activateCardOnKeyDown(e, () => onEdit(r))}
+      className="group relative flex cursor-pointer flex-col rounded-xl border border-border bg-card p-4 transition-[border-color,box-shadow] hover:border-border-strong hover:shadow-sm focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+      style={{ backgroundColor: 'var(--settings-group-background, var(--card))' }}>
+      <div className="flex items-start gap-3">
+        <div className={cn('flex size-10 shrink-0 items-center justify-center rounded-[10px] text-base', cfg.color)}>
+          <TypeIcon size={20} aria-hidden className="lucide-custom" />
+        </div>
+        <div className="min-w-0 flex-1">
+          <div className="flex min-w-0 items-center gap-1.5">
+            <Tooltip title={r.name} asChild>
+              <h4 className="min-w-0 truncate text-sm leading-5 font-medium text-foreground">{r.name}</h4>
+            </Tooltip>
+            {skillVersion ? (
+              <Badge
+                variant="secondary"
+                className="text-muted-foreground shrink-0 border-0 bg-secondary px-1.5 py-px text-xs font-normal">
+                {skillVersion}
+              </Badge>
+            ) : null}
+          </div>
+          {r.type === 'skill' ? (
+            <div className="mt-1 flex min-w-0 items-center gap-1.5">
+              <SkillSourceBadge source={r.raw.source} sourceUrl={r.raw.sourceUrl} />
+            </div>
+          ) : null}
+        </div>
+        <div onClick={(e) => e.stopPropagation()}>
+          <ResourceCardMenu
+            resource={r}
+            onDuplicate={onDuplicate}
+            onDelete={onDelete}
+            onExport={onExport}
+            allGroups={allGroups}
+            triggerClassName="text-muted-foreground hover:text-foreground"
+          />
+        </div>
+      </div>
+      <Tooltip title={r.description} asChild>
+        <p className="text-muted-foreground mt-2 line-clamp-2 min-h-8 text-xs leading-4">{r.description}</p>
+      </Tooltip>
+      <div
+        className="mt-3 flex items-center justify-between gap-2 border-border-subtle border-t pt-2.5"
+        onClick={(e) => e.stopPropagation()}>
+        {r.type === 'skill' ? <SkillGlobalToggle resource={r} /> : <span />}
+        {onLaunchSkill ? (
+          <Button variant="ghost" size="sm" onClick={() => onLaunchSkill(r)} className="gap-1.5">
+            <Play size={12} aria-hidden />
+            {t('settings.skills.tryNow')}
+          </Button>
+        ) : null}
       </div>
     </div>
   )

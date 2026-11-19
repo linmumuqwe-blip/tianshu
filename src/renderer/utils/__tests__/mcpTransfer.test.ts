@@ -120,7 +120,7 @@ describe('MCP export transfer', () => {
       JSON.parse(
         serializeMcpServersForExport([
           builtin,
-          server('@cherry/filesystem', { type: 'stdio' }),
+          server('filesystem', { type: 'stdio' }),
           server('same', { type: 'inMemory' }),
           server('same', { command: 'node' })
         ])
