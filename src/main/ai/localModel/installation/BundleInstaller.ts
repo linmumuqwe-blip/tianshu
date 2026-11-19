@@ -1,6 +1,7 @@
 import fs from 'node:fs'
 
 import { loggerService } from '@logger'
+import { reportTraceProgress } from '@main/services/TraceConsoleProgressBridge'
 import type {
   LocalModelDownloadResult,
   LocalModelErrorCode,
@@ -184,6 +185,17 @@ export class BundleInstaller {
     }
 
     if (this.attempt?.controller === controller) this.attempt.phase = 'draining'
+    // Close the console row with the same outcome the settings panel shows, so it cannot
+    // sit at 97% forever after a failure or a cancel.
+    reportTraceProgress({
+      id: `local-model:${this.bundle.id}`,
+      kind: 'download',
+      label: this.bundle.id,
+      phase: outcome.kind === 'error' ? 'error' : 'done',
+      ...(outcome.kind === 'error'
+        ? { detail: outcome.error instanceof Error ? outcome.error.message : String(outcome.error) }
+        : { fraction: 1 })
+    })
     releaseReservations?.()
     this.lastDownloadFailed = outcome.kind === 'error'
     if (outcome.kind === 'error' || outcome.result === 'cancelled') {
@@ -224,6 +236,15 @@ export class BundleInstaller {
       const percent = Math.round((100 * fraction) / totalWeight)
       if (this.attempt?.controller.signal === signal) this.attempt.percent = percent
       this.publishStatus({ status: 'downloading', percent })
+      // Mirror the same number into the trace console so a download started from Settings
+      // is visible there too — the console is the one place that shows live app activity.
+      reportTraceProgress({
+        id: `local-model:${this.bundle.id}`,
+        kind: 'download',
+        label: this.bundle.id,
+        phase: 'progress',
+        fraction: Math.min(1, fraction / totalWeight)
+      })
     }
 
     for (const id of this.bundle.requires) {

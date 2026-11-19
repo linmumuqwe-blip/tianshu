@@ -18,3 +18,34 @@ export interface TraceConsoleInitData {
   title: string | null
   openedAt: number
 }
+
+/** What a progress row is about. */
+export type TraceConsoleProgressKind = 'download' | 'install'
+
+/** Lifecycle of one progress row. */
+export type TraceConsoleProgressPhase = 'start' | 'progress' | 'done' | 'error'
+
+/**
+ * One download/install progress update pushed to the console.
+ *
+ * These are not AI-turn events: a model download or a tool install runs on its own
+ * schedule, so the console folds them into the same log — it then answers "what is the
+ * app doing right now" without the user watching another panel.
+ *
+ * `label` is shown verbatim (a bundle id, a tool name, a version) so this payload stays
+ * locale-free; the renderer adds only numbers and symbols around it.
+ */
+export interface TraceConsoleProgressEvent {
+  /** Groups the start/progress/done updates of one operation; the row id derives from it. */
+  id: string
+  kind: TraceConsoleProgressKind
+  label: string
+  phase: TraceConsoleProgressPhase
+  /** 0–1, when the producer knows the total size. */
+  fraction?: number
+  receivedBytes?: number
+  totalBytes?: number
+  bytesPerSecond?: number
+  /** Failure text, or a phase note such as `verifying`. */
+  detail?: string
+}

@@ -44,7 +44,7 @@ import { skillRequestSchemas } from './skill'
 import { type SystemEventSchemas, systemRequestSchemas } from './system'
 import { type TabEventSchemas, tabRequestSchemas } from './tab'
 import { toolResultRequestSchemas } from './toolResult'
-import { traceConsoleRequestSchemas } from './traceConsole'
+import { type TraceConsoleEventSchemas, traceConsoleRequestSchemas } from './traceConsole'
 import { type TranslateEventSchemas, translateRequestSchemas } from './translate'
 import { trashRequestSchemas } from './trash'
 import { type VoiceEventSchemas, voiceRequestSchemas } from './voice'
@@ -143,6 +143,7 @@ export type IpcEventSchemas = AiEventSchemas &
   SelectionEventSchemas &
   SystemEventSchemas &
   TabEventSchemas &
+  TraceConsoleEventSchemas &
   TranslateEventSchemas &
   VoiceEventSchemas &
   WebSearchEventSchemas &

@@ -16,6 +16,7 @@ import { isWin } from '@main/core/platform'
 import { WindowType } from '@main/core/window/types'
 import { getAppLanguage } from '@main/i18n'
 import { regionService } from '@main/services/RegionService'
+import { reportTraceProgress } from '@main/services/TraceConsoleProgressBridge'
 import { getAppEdition } from '@main/utils/appEdition'
 import { generateUserAgent, getClientId } from '@main/utils/systemInfo'
 import type { RetryPolicy } from '@shared/data/api/schemas/jobs'
@@ -24,6 +25,7 @@ import { IpcError, IpcErrorCode } from '@shared/ipc/errors/IpcError'
 import type { AppUpdaterNotAvailablePayload } from '@shared/ipc/schemas/app'
 import type { OutputFor } from '@shared/ipc/types'
 import type { AppEdition } from '@shared/types/appEdition'
+import type { TraceConsoleProgressEvent } from '@shared/types/traceConsole'
 import { APP_NAME } from '@shared/utils/constants'
 import { isUpstreamNetworkDisabled } from '@shared/utils/privateBuild'
 import {
@@ -103,6 +105,14 @@ const CHECK_RETRY_POLICY: RetryPolicy = {
 export class AppUpdaterService extends BaseService {
   private cancellationToken: CancellationToken = new CancellationToken()
   private updateCheckResult: UpdateCheckResult | null = null
+
+  /**
+   * Console progress row state for the current update download.
+   *
+   * `version` is captured when the update is offered so the row can name it; `started`
+   * keeps a plain check failure from painting a red row for a download that never ran.
+   */
+  private traceDownload: { version: string | null; started: boolean } | null = null
   // Consecutive scheduled-check failures, drives backoff; reset on success.
   private updateCheckFailures = 0
 
@@ -157,12 +167,18 @@ export class AppUpdaterService extends BaseService {
     const onError = (error: Error) => {
       logger.error('update error', error)
       application.get('IpcApiService').broadcastToType(WindowType.Main, 'app.updater.error', error)
+      // A failed check must not paint a red row; only a download that actually started can.
+      if (this.traceDownload?.started) {
+        this.reportDownloadProgress({ phase: 'error', detail: error.message })
+      }
+      this.traceDownload = null
     }
     autoUpdater.on('error', onError)
     this.registerDisposable(() => autoUpdater.removeListener('error', onError))
 
     const onUpdateAvailable = (releaseInfo: UpdateInfo) => {
       logger.info('update available', releaseInfo)
+      this.traceDownload = { version: releaseInfo.version ?? null, started: false }
       const processedReleaseInfo = this.processReleaseInfo(releaseInfo)
       application.get('IpcApiService').broadcastToType(WindowType.Main, 'app.updater.available', processedReleaseInfo)
     }
@@ -184,6 +200,15 @@ export class AppUpdaterService extends BaseService {
 
     const onDownloadProgress = (progress: ProgressInfo) => {
       application.get('IpcApiService').broadcastToType(WindowType.Main, 'app.updater.download_progress', progress)
+      if (!this.traceDownload) this.traceDownload = { version: null, started: false }
+      this.traceDownload.started = true
+      this.reportDownloadProgress({
+        phase: 'progress',
+        fraction: progress.percent / 100,
+        receivedBytes: progress.transferred,
+        totalBytes: progress.total,
+        bytesPerSecond: progress.bytesPerSecond
+      })
     }
     autoUpdater.on('download-progress', onDownloadProgress)
     this.registerDisposable(() => autoUpdater.removeListener('download-progress', onDownloadProgress))
@@ -191,10 +216,27 @@ export class AppUpdaterService extends BaseService {
     const onUpdateDownloaded = (releaseInfo: UpdateInfo) => {
       const processedReleaseInfo = this.processReleaseInfo(releaseInfo)
       application.get('IpcApiService').broadcastToType(WindowType.Main, 'app.updater.downloaded', processedReleaseInfo)
+      this.reportDownloadProgress({ phase: 'done', fraction: 1 })
+      this.traceDownload = null
       logger.info('update downloaded', processedReleaseInfo)
     }
     autoUpdater.on('update-downloaded', onUpdateDownloaded)
     this.registerDisposable(() => autoUpdater.removeListener('update-downloaded', onUpdateDownloaded))
+  }
+
+  /** Mirror one app-update download step into the trace console (a no-op when it is closed). */
+  private reportDownloadProgress(
+    step: Pick<
+      TraceConsoleProgressEvent,
+      'phase' | 'fraction' | 'receivedBytes' | 'totalBytes' | 'bytesPerSecond' | 'detail'
+    >
+  ): void {
+    reportTraceProgress({
+      id: 'app-update',
+      kind: 'download',
+      label: this.traceDownload?.version ? `v${this.traceDownload.version}` : 'update',
+      ...step
+    })
   }
 
   private async getUpdateRequest() {

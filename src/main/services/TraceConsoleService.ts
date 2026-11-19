@@ -5,7 +5,7 @@ import { isMac } from '@main/core/platform'
 import type { WindowOptions } from '@main/core/window/types'
 import { WindowType } from '@main/core/window/types'
 import type { WindowId } from '@shared/ipc/types'
-import type { TraceConsoleInitData } from '@shared/types/traceConsole'
+import type { TraceConsoleInitData, TraceConsoleProgressEvent } from '@shared/types/traceConsole'
 
 const logger = loggerService.withContext('TraceConsoleService')
 
@@ -44,6 +44,13 @@ export interface TraceConsoleTarget {
 export class TraceConsoleService extends BaseService {
   /** The console window currently tracking a conversation, if any. */
   private windowId: WindowId | null = null
+
+  /**
+   * Last update per progress id, for coalescing. A model download reports hundreds of
+   * times a second and every hop is a cross-process send, so sub-1% updates that arrive
+   * within a quarter second of the previous one are dropped here rather than in the window.
+   */
+  private readonly progressWatermarks = new Map<string, { at: number; fraction?: number }>()
 
   protected async onInit() {
     const wm = application.get('WindowManager')
@@ -98,8 +105,35 @@ export class TraceConsoleService extends BaseService {
   public close(): void {
     const windowId = this.windowId
     this.windowId = null
+    this.progressWatermarks.clear()
     if (!windowId) return
     application.get('WindowManager').close(windowId)
+  }
+
+  /**
+   * Push one download/install progress update to the console window.
+   *
+   * A no-op when the console is closed: producers call this unconditionally and must not
+   * pay for formatting or IPC when nobody is watching. `start`/`done`/`error` always pass
+   * the coalescer so a row can never be left mid-flight.
+   */
+  public reportProgress(event: TraceConsoleProgressEvent): void {
+    const windowId = this.windowId
+    if (!windowId) return
+    const win = application.get('WindowManager').getWindow(windowId)
+    if (!win || win.isDestroyed()) return
+
+    const now = Date.now()
+    const previous = this.progressWatermarks.get(event.id)
+    if (event.phase === 'progress' && previous) {
+      const moved = Math.abs((event.fraction ?? 0) - (previous.fraction ?? 0))
+      if (moved < 0.01 && now - previous.at < 250) return
+    }
+
+    if (event.phase === 'done' || event.phase === 'error') this.progressWatermarks.delete(event.id)
+    else this.progressWatermarks.set(event.id, { at: now, fraction: event.fraction })
+
+    application.get('IpcApiService').send(windowId, 'trace_console.progress', event)
   }
 
   /**

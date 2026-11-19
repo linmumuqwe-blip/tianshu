@@ -1,6 +1,7 @@
 import * as z from 'zod'
 
 import { TraceIdSchema } from '@shared/data/types/trace'
+import type { TraceConsoleProgressEvent } from '@shared/types/traceConsole'
 
 import { defineRoute } from '../define'
 
@@ -53,7 +54,13 @@ export const traceConsoleRequestSchemas = {
 }
 
 /**
- * No events of its own: the console consumes `ai.projection.changed` from the `ai`
- * domain, plus `window.reused` for re-targeting. Nothing needs to be registered in
- * `IpcEventSchemas`.
+ * The console's only event of its own: download/install progress.
+ *
+ * AI work still arrives through `ai.projection.changed`, but a model download or a tool
+ * install is not part of a turn — it needs its own channel. Main pushes directed updates
+ * to the console window (`IpcApiService.send`), coalesced by `TraceConsoleService`, and
+ * the window folds them into the same log as progress rows.
  */
+export type TraceConsoleEventSchemas = {
+  'trace_console.progress': TraceConsoleProgressEvent
+}

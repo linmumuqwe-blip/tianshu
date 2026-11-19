@@ -14,6 +14,7 @@ import { loggerService } from '@logger'
 import { BaseService, Injectable, Phase, ServicePhase } from '@main/core/lifecycle'
 import { isWin } from '@main/core/platform'
 import { regionService } from '@main/services/RegionService'
+import { reportTraceProgress } from '@main/services/TraceConsoleProgressBridge'
 import {
   dedupePathSegments,
   getBinaryIsolatedHomeEnv,
@@ -1733,6 +1734,7 @@ export class BinaryManager extends BaseService {
   private setOperation(name: string, operation: BinaryOperation | null) {
     const cacheService = application.get('CacheService')
     const operations = { ...cacheService.get<BinaryOperations>(BINARY_OPERATIONS_CACHE_KEY) }
+    const previous = operations[name]
     if (operation) {
       operations[name] = operation
     } else {
@@ -1740,6 +1742,23 @@ export class BinaryManager extends BaseService {
     }
     cacheService.set(BINARY_OPERATIONS_CACHE_KEY, operations)
     this.broadcastAvailabilityChanged()
+
+    // Mirror install transitions into the trace console. `null` is also how a *successful*
+    // install clears the marker, so the terminal row is only emitted when the entry was
+    // actually installing — a queued tool has nothing to close.
+    if (operation?.status === 'installing') {
+      reportTraceProgress({ id: `tool:${name}`, kind: 'install', label: name, phase: 'start' })
+    } else if (!operation && previous?.status === 'installing') {
+      reportTraceProgress({ id: `tool:${name}`, kind: 'install', label: name, phase: 'done' })
+    } else if (operation?.status === 'failed' && operation.action === 'install' && previous?.status === 'installing') {
+      reportTraceProgress({
+        id: `tool:${name}`,
+        kind: 'install',
+        label: name,
+        phase: 'error',
+        detail: operation.error
+      })
+    }
   }
 
   // Abandoned markers must not override live availability; queued mutations still count as active.

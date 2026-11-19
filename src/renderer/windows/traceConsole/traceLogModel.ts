@@ -2,15 +2,17 @@ import { getToolName, isToolUIPart } from 'ai'
 import type { TFunction } from 'i18next'
 
 import type { CherryMessagePart, CherryUIMessage } from '@shared/data/types/message'
+import type { TraceConsoleProgressEvent } from '@shared/types/traceConsole'
 
 /** One rendered row in the console. */
-export type TraceLogKind = 'thinking' | 'tool' | 'result' | 'error'
+export type TraceLogKind = 'thinking' | 'tool' | 'result' | 'error' | 'progress'
 
 /**
- * Row label identity. Tool rows carry the tool name instead of a fixed label, so the UI
- * can render `Bash` / `read` as-is while every other label goes through i18n.
+ * Row label identity. Tool and progress rows carry their own text instead of a fixed
+ * label, so the UI can render `Bash` / a bundle id as-is while every other label goes
+ * through i18n.
  */
-export type TraceLogLabelKey = 'thinking' | 'result' | 'failed' | 'denied' | 'approval' | 'error' | 'tool'
+export type TraceLogLabelKey = 'thinking' | 'result' | 'failed' | 'denied' | 'approval' | 'error' | 'tool' | 'progress'
 
 /** Fixed body phrases — the UI translates these; `text` is ignored when set. */
 export type TraceLogBodyKey = 'denied' | 'approval' | 'emptyOutput' | 'toolError'
@@ -31,6 +33,8 @@ export interface TraceLogLine {
   bodyKey: TraceLogBodyKey | null
   /** Still receiving text — the row shows a caret. */
   streaming: boolean
+  /** Leading glyph override; progress rows show ↓ / ⚙ / ✓ / ✕ instead of the kind's prefix. */
+  icon?: string
 }
 
 export interface TraceLogState {
@@ -168,7 +172,8 @@ function upsert(state: TraceLogState, id: string, patch: Omit<TraceLogLine, 'id'
       current.label === patch.label &&
       current.text === text &&
       current.bodyKey === patch.bodyKey &&
-      current.streaming === patch.streaming
+      current.streaming === patch.streaming &&
+      current.icon === patch.icon
     )
       return state
     const lines = state.lines.slice()
@@ -329,6 +334,61 @@ export function clearTraceLog(state: TraceLogState): TraceLogState {
   return { lines: [], hidden }
 }
 
+/** Human-readable byte count; one decimal below 100 keeps the numbers readable. */
+function formatBytes(bytes: number): string {
+  const units = ['B', 'KB', 'MB', 'GB', 'TB'] as const
+  let value = Math.max(0, bytes)
+  let unit = 0
+  while (value >= 1024 && unit < units.length - 1) {
+    value /= 1024
+    unit += 1
+  }
+  return `${unit === 0 || value >= 100 ? Math.round(value) : value.toFixed(1)} ${units[unit]}`
+}
+
+/** Body of a progress row: numbers and units only, so it needs no translation. */
+function describeProgress(event: TraceConsoleProgressEvent): string {
+  if (event.phase === 'error') return event.detail ?? ''
+  const parts: string[] = []
+  if (event.fraction !== undefined && Number.isFinite(event.fraction)) {
+    parts.push(`${Math.min(100, Math.max(0, Math.round(event.fraction * 100)))}%`)
+  }
+  if (event.receivedBytes !== undefined && event.totalBytes) {
+    parts.push(`${formatBytes(event.receivedBytes)} / ${formatBytes(event.totalBytes)}`)
+  }
+  if (event.bytesPerSecond) parts.push(`${formatBytes(event.bytesPerSecond)}/s`)
+  if (event.detail) parts.push(event.detail)
+  return parts.join(' · ')
+}
+
+/**
+ * Fold one download/install progress update into the log.
+ *
+ * Rows are keyed by the operation id, so repeated updates rewrite the same row instead of
+ * appending hundreds of lines. The glyph carries the state (↓ downloading, ⚙ installing,
+ * ✓ done, ✕ failed) and the text stays numeric — nothing here needs translating, so the
+ * console reads the same in every locale.
+ */
+export function applyProgress(state: TraceLogState, event: TraceConsoleProgressEvent, at = Date.now()): TraceLogState {
+  const running = event.phase === 'start' || event.phase === 'progress'
+  const kind: TraceLogKind = event.phase === 'error' ? 'error' : running ? 'progress' : 'result'
+  const icon = event.phase === 'error' ? '✕' : event.phase === 'done' ? '✓' : event.kind === 'install' ? '⚙' : '↓'
+  return upsert(
+    state,
+    `progress:${event.id}`,
+    {
+      kind,
+      labelKey: 'progress',
+      label: event.label,
+      text: describeProgress(event),
+      bodyKey: null,
+      streaming: running,
+      icon
+    },
+    at
+  )
+}
+
 /** Fixed row labels, translated at render time — the model itself stays locale-free. */
 export const TRACE_LOG_LABEL_KEYS: Record<TraceLogLabelKey, string> = {
   thinking: 'trace.console.row.thinking',
@@ -338,7 +398,9 @@ export const TRACE_LOG_LABEL_KEYS: Record<TraceLogLabelKey, string> = {
   approval: 'trace.console.row.approval',
   error: 'trace.console.row.error',
   // Tool rows carry the tool name; there is no key to look up.
-  tool: ''
+  tool: '',
+  // Progress rows carry the operation label (a bundle id, a tool name) verbatim.
+  progress: ''
 }
 
 /** Fixed row bodies (empty output, denied, …). */
@@ -351,7 +413,8 @@ export const TRACE_LOG_BODY_KEYS: Record<TraceLogBodyKey, string> = {
 
 /** The label a row renders — shared by the list and the clipboard so both always agree. */
 export function resolveTraceLogLabel(line: TraceLogLine, t: TFunction): string {
-  return line.labelKey === 'tool' ? line.label : t(TRACE_LOG_LABEL_KEYS[line.labelKey])
+  if (line.labelKey === 'tool' || line.labelKey === 'progress') return line.label
+  return t(TRACE_LOG_LABEL_KEYS[line.labelKey])
 }
 
 /** The body a row renders: the translated phrase when `bodyKey` is set, else its text. */

@@ -12,10 +12,11 @@ import {
   type MessageProjectionView,
   type TopicProjectionState
 } from '@shared/ai/messageProjection'
-import type { TraceConsoleInitData } from '@shared/types/traceConsole'
+import type { TraceConsoleInitData, TraceConsoleProgressEvent } from '@shared/types/traceConsole'
 
 import {
   applyMessages,
+  applyProgress,
   clearTraceLog,
   EMPTY_TRACE_LOG,
   formatTraceLogForClipboard,
@@ -39,15 +40,18 @@ function LogRow({ line, formatTime }: { line: TraceLogLine; formatTime: (at: num
   const multiline = line.text.includes('\n')
   const collapsible = multiline || line.text.length > 160
 
-  const prefix = line.kind === 'tool' ? '$' : line.kind === 'result' ? '›' : line.kind === 'error' ? '!' : '·'
+  const prefix =
+    line.icon ?? (line.kind === 'tool' ? '$' : line.kind === 'result' ? '›' : line.kind === 'error' ? '!' : '·')
   const tone =
-    line.kind === 'tool'
-      ? 'text-sky-300'
-      : line.kind === 'result'
-        ? 'text-emerald-300/80'
-        : line.kind === 'error'
-          ? 'text-rose-400'
-          : 'text-zinc-400'
+    line.kind === 'progress'
+      ? 'text-amber-300'
+      : line.kind === 'tool'
+        ? 'text-sky-300'
+        : line.kind === 'result'
+          ? 'text-emerald-300/80'
+          : line.kind === 'error'
+            ? 'text-rose-400'
+            : 'text-zinc-400'
 
   const label = resolveTraceLogLabel(line, t)
   const body = resolveTraceLogBody(line, t)
@@ -204,6 +208,13 @@ export default function TraceConsoleApp() {
     }
     acceptView(next)
     setLog((state) => applyMessages(state, next.messages))
+  })
+
+  // Download/install progress is not part of a turn: it arrives on its own channel and is
+  // folded by operation id, so a download emitting hundreds of updates still occupies
+  // exactly one row. Works even before a conversation is bound.
+  useIpcOn('trace_console.progress', (event: TraceConsoleProgressEvent) => {
+    setLog((state) => applyProgress(state, event))
   })
 
   const status = useMemo<'idle' | 'attached' | 'done' | 'error'>(() => {

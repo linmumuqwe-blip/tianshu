@@ -5,6 +5,7 @@ import type { CherryMessagePart, CherryUIMessage } from '@shared/data/types/mess
 
 import {
   applyMessages,
+  applyProgress,
   clearTraceLog,
   EMPTY_TRACE_LOG,
   formatTraceLogForClipboard,
@@ -374,5 +375,80 @@ describe('formatTraceLogForClipboard', () => {
 
   it('returns an empty string for an empty log', () => {
     expect(formatTraceLogForClipboard([], t, cloneTime)).toBe('')
+  })
+})
+
+describe('applyProgress', () => {
+  const download = (over: Partial<Parameters<typeof applyProgress>[1]> = {}) =>
+    ({
+      id: 'app-update',
+      kind: 'download',
+      label: 'v2.2.4',
+      phase: 'progress',
+      ...over
+    }) as Parameters<typeof applyProgress>[1]
+
+  it('renders a download row with percent, sizes and speed', () => {
+    const state = applyProgress(
+      EMPTY_TRACE_LOG,
+      download({
+        fraction: 0.42,
+        receivedBytes: 44 * 1024 * 1024,
+        totalBytes: 104 * 1024 * 1024,
+        bytesPerSecond: 2.5 * 1024 * 1024
+      }),
+      1_000
+    )
+    expect(state.lines).toHaveLength(1)
+    expect(state.lines[0]).toMatchObject({
+      id: 'progress:app-update',
+      kind: 'progress',
+      labelKey: 'progress',
+      label: 'v2.2.4',
+      icon: '↓',
+      streaming: true,
+      at: 1_000
+    })
+    expect(state.lines[0].text).toContain('42%')
+    expect(state.lines[0].text).toContain('44.0 MB / 104 MB')
+    expect(state.lines[0].text).toContain('2.5 MB/s')
+  })
+
+  it('rewrites the same row for repeated updates instead of appending', () => {
+    const first = applyProgress(EMPTY_TRACE_LOG, download({ fraction: 0.1 }), 1_000)
+    const second = applyProgress(first, download({ fraction: 0.6 }), 2_000)
+    expect(second.lines).toHaveLength(1)
+    expect(second.lines[0].text).toContain('60%')
+    // The timestamp of a row never moves, same as the message rows.
+    expect(second.lines[0].at).toBe(1_000)
+  })
+
+  it('closes the row when the operation finishes', () => {
+    const running = applyProgress(EMPTY_TRACE_LOG, download({ fraction: 0.9 }), 1_000)
+    const done = applyProgress(running, download({ phase: 'done', fraction: 1 }), 2_000)
+    expect(done.lines[0]).toMatchObject({ kind: 'result', icon: '✓', streaming: false })
+    expect(done.lines[0].text).toContain('100%')
+  })
+
+  it('marks an install with a different glyph than a download', () => {
+    const state = applyProgress(EMPTY_TRACE_LOG, download({ kind: 'install', label: 'claude-code', fraction: 0.5 }))
+    expect(state.lines[0]).toMatchObject({ icon: '⚙', label: 'claude-code', kind: 'progress' })
+  })
+
+  it('turns a failure into an error row carrying the producer message', () => {
+    const state = applyProgress(EMPTY_TRACE_LOG, download({ phase: 'error', detail: 'net::ERR_TIMED_OUT' }))
+    expect(state.lines[0]).toMatchObject({
+      kind: 'error',
+      icon: '✕',
+      text: 'net::ERR_TIMED_OUT',
+      streaming: false
+    })
+  })
+
+  it('keeps a cleared progress row retired when the next update arrives', () => {
+    const running = applyProgress(EMPTY_TRACE_LOG, download({ fraction: 0.3 }), 1_000)
+    const cleared = clearTraceLog(running)
+    const next = applyProgress(cleared, download({ fraction: 0.8 }), 2_000)
+    expect(next.lines).toHaveLength(0)
   })
 })
