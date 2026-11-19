@@ -233,23 +233,19 @@ artifactBuildCompleted: scripts/packaging/artifact-build-completed.js
 releaseInfo:
   releaseNotes: |-
     <!--LANG:en-->
-    Tianshu 2.2.3 - Trace Console Fixes
+    Tianshu 2.2.4 - Trace Console Progress
 
-    🀄 Tianshu fork - build 20 (this build)
+    🀄 Tianshu fork - build 21 (this build)
 
-    - [Trace console] Clear now stays cleared. The console re-folds the whole conversation on every projection update, so clearing only emptied the list and the next refresh put every row back within about 80ms. Cleared rows are retired for good, while new tool calls and reasoning blocks still appear.
-    - [Trace console] Following the live tail works again: a reasoning row grows in place without adding a row, and the auto-scroll was keyed to the row count, so the view drifted above the text it was following.
-    - [Trace console] Copy all now copies what the console shows: translated labels instead of raw keys, the fixed phrases (denied / awaiting approval / no output) instead of blank bodies, and a timestamp on every row.
-    - [Trace console] Stopped the occasional self-reset after re-targeting a conversation: projection updates are matched against the live subscription and the bound topic instead of being folded into whatever view was current.
+    - [Trace console] Downloads and installs now appear as live rows: app updates report percent, transferred/total and speed; local model bundles report their weighted download progress; tool and runtime installs report start, done and failure. Rows are keyed by operation id, so a download that reports hundreds of times still occupies one line and updates in place.
+    - [Trace console] A finished or failed operation closes its row (✓ / ✕) instead of leaving it at the last percentage, and clearing the log retires that row so the next update cannot bring it back.
 
     <!--LANG:zh-CN-->
-    天枢 2.2.3 - 轨迹控制台修复
+    天枢 2.2.4 - 轨迹控制台进度
 
-    🀄 天枢定制（本版为第 20 次构建）
+    🀄 天枢定制（本版为第 21 次构建）
 
-    - [轨迹控制台] 修复「清空」无效：控制台每次投影更新都会把整段对话重新折叠一遍，清空只清了列表，下一次刷新（约 80ms）就把行全部填回来。现在清空过的行会被永久退休，之后新产生的工具调用与思考段仍照常追加。
-    - [轨迹控制台] 修复流式输出时不跟随滚动：思考行是原地变长、不新增行，而自动滚动只认行数，于是视图会停在光标上方。
-    - [轨迹控制台] 修复「复制全部」内容不对：现在复制的是界面所见（翻译后的标签、已拒绝/待批准/无输出等固定短语、每行时间戳），不再是原始 key 和空内容。
-    - [轨迹控制台] 修复重新绑定会话时偶发的自我重置：投影更新改为按当前订阅与所绑话题校验，不再把别的更新折叠进当前视图。
+    - [轨迹控制台] 下载与安装现在会以实时行显示：应用更新汇报百分比、已下载/总量与速度；本地模型包汇报加权下载进度；工具与运行时安装汇报开始、完成与失败。行按操作 id 归并，因此一个汇报上百次的下载仍只占一行并原地更新。
+    - [轨迹控制台] 操作结束或失败会关闭该行（✓ / ✕），不会停在最后一个百分比；清空日志后该行会被退休，下一次更新不会把它复活。
 
     <!--LANG:END-->
