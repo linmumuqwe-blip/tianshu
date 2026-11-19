@@ -372,7 +372,16 @@ function describeProgress(event: TraceConsoleProgressEvent): string {
 export function applyProgress(state: TraceLogState, event: TraceConsoleProgressEvent, at = Date.now()): TraceLogState {
   const running = event.phase === 'start' || event.phase === 'progress'
   const kind: TraceLogKind = event.phase === 'error' ? 'error' : running ? 'progress' : 'result'
-  const icon = event.phase === 'error' ? '✕' : event.phase === 'done' ? '✓' : event.kind === 'install' ? '⚙' : '↓'
+  const icon =
+    event.phase === 'error'
+      ? '✕'
+      : event.phase === 'done'
+        ? '✓'
+        : event.kind === 'install'
+          ? '⚙'
+          : event.kind === 'task'
+            ? '▸'
+            : '↓'
   return upsert(
     state,
     `progress:${event.id}`,

@@ -21,3 +21,29 @@ export function reportTraceProgress(event: TraceConsoleProgressEvent): void {
     // No service graph (tests) or no console service: progress is simply not recorded.
   }
 }
+
+/**
+ * Report the start/end of a one-shot operation (an install, a backup, a translation).
+ *
+ * Percentages are optional — flows that can measure themselves call {@link reportTraceProgress}
+ * with a `fraction` on top of this; flows that cannot still get an honest lifecycle row
+ * instead of nothing. The original error is re-thrown so callers keep their own handling.
+ */
+export async function withTraceProgress<T>(
+  base: Pick<TraceConsoleProgressEvent, 'id' | 'kind' | 'label'>,
+  run: () => Promise<T>
+): Promise<T> {
+  reportTraceProgress({ ...base, phase: 'start' })
+  try {
+    const result = await run()
+    reportTraceProgress({ ...base, phase: 'done' })
+    return result
+  } catch (error) {
+    reportTraceProgress({
+      ...base,
+      phase: 'error',
+      detail: error instanceof Error ? error.message : String(error)
+    })
+    throw error
+  }
+}

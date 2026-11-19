@@ -7,6 +7,7 @@ import { v4 as uuidv4 } from 'uuid'
 import { application } from '@application'
 import { loggerService } from '@logger'
 import { BaseService, Injectable, Phase, ServicePhase } from '@main/core/lifecycle'
+import { reportTraceProgress } from '@main/services/TraceConsoleProgressBridge'
 import { assertNoFoldedPathCollisions, assertZipEntriesWithin } from '@main/utils/zipSafety'
 
 const logger = loggerService.withContext('McpPackageService')
@@ -462,7 +463,17 @@ export class McpPackageService extends BaseService {
   }
 
   public async uploadMcpb(fileBuffer: ArrayBuffer, fileName: string): Promise<McpPackageUploadResult> {
-    return this.uploadFromBuffer(fileBuffer, fileName, 'mcpb')
+    // The upload here is only the staging half; the caller goes on to register the server.
+    // Reporting it anyway makes the console show where a slow MCP install is spending time.
+    const trace = { id: `mcp:${fileName}`, kind: 'install' as const, label: fileName }
+    reportTraceProgress({ ...trace, phase: 'start' })
+    const result = await this.uploadFromBuffer(fileBuffer, fileName, 'mcpb')
+    reportTraceProgress(
+      result.success
+        ? { ...trace, phase: 'done' }
+        : { ...trace, phase: 'error', detail: result.error ?? 'upload failed' }
+    )
+    return result
   }
 
   private async uploadFromBuffer(

@@ -21,6 +21,7 @@ import {
   snoozePendingAdditions
 } from '@main/features/miniApp/management'
 import { setMiniAppLogo } from '@main/services/entityLogo'
+import { withTraceProgress } from '@main/services/TraceConsoleProgressBridge'
 import type { miniAppRequestSchemas } from '@shared/ipc/schemas/miniApp'
 import type { IpcHandlersFor, WindowId } from '@shared/ipc/types'
 
@@ -50,7 +51,11 @@ export const miniAppHandlers: IpcHandlersFor<typeof miniAppRequestSchemas> = {
   'mini_app.install.preview_url': async ({ manifestUrl }, ctx) => previewUrlForInstall(manifestUrl, ctx.senderId),
   'mini_app.install.preview_builtin': ({ appId }, ctx) => previewBuiltinForInstall(appId, ctx.senderId),
   'mini_app.install.confirm': ({ installToken, grantedOptional, reinstall }, ctx) =>
-    confirmPendingInstall(installToken, ctx.senderId, grantedOptional, reinstall),
+    // Installing downloads the package, verifies its tree and swaps the directory in;
+    // the label stays generic because the app id only exists once the install resolves.
+    withTraceProgress({ id: `mini-app:${installToken}`, kind: 'install', label: 'mini app' }, () =>
+      confirmPendingInstall(installToken, ctx.senderId, grantedOptional, reinstall)
+    ),
   'mini_app.install.cancel_preview': async ({ installToken }, ctx) => cancelPending(installToken, ctx.senderId),
   'mini_app.uninstall': ({ appId }) => uninstallMiniApp(appId),
   'mini_app.runtime.prepare': async ({ appId }) => {

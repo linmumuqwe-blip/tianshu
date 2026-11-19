@@ -10,6 +10,7 @@ import { agentGlobalSkillService } from '@data/services/AgentGlobalSkillService'
 import { loggerService } from '@logger'
 import { isWin } from '@main/core/platform'
 import { runPathMutationExclusive } from '@main/services/file'
+import { withTraceProgress } from '@main/services/TraceConsoleProgressBridge'
 import { isPathInside } from '@main/utils/file'
 import { directoryExists } from '@main/utils/legacyFile'
 import { findAllSkillDirectories, findSkillMdPath, parseSkillMetadata } from '@main/utils/markdownParser'
@@ -235,22 +236,31 @@ export class SkillService {
    * or "github:{https URL of the skill's SKILL.md}".
    */
   async install(options: SkillInstallOptions): Promise<InstalledSkill> {
-    const [source, ...rest] = options.installSource.split(':')
-    const fetched = await fetchRemoteSkill(source, rest.join(':'))
+    // Fetching a skill pulls a package over the network, which is exactly the kind of wait
+    // the console exists to make visible.
+    return withTraceProgress(
+      { id: `skill:${options.installSource}`, kind: 'install', label: options.installSource },
+      async () => {
+        const [source, ...rest] = options.installSource.split(':')
+        const fetched = await fetchRemoteSkill(source, rest.join(':'))
 
-    try {
-      const installed = await this.installSkillDir(fetched.skillDir, 'marketplace', fetched.sourceUrl)
-      fetched.onInstalled?.()
-      return installed
-    } finally {
-      await safeRemoveDirectory(fetched.tempDir)
-    }
+        try {
+          const installed = await this.installSkillDir(fetched.skillDir, 'marketplace', fetched.sourceUrl)
+          fetched.onInstalled?.()
+          return installed
+        } finally {
+          await safeRemoveDirectory(fetched.tempDir)
+        }
+      }
+    )
   }
 
   installMarketplace(id: string): Promise<MarketplaceInstallResult> {
     const pending = this.marketplaceInstalls.get(id)
     if (pending) return pending
-    const task = this.installMarketplacePackage(id).finally(() => this.marketplaceInstalls.delete(id))
+    const task = withTraceProgress({ id: `skill:${id}`, kind: 'install', label: id }, () =>
+      this.installMarketplacePackage(id)
+    ).finally(() => this.marketplaceInstalls.delete(id))
     this.marketplaceInstalls.set(id, task)
     return task
   }

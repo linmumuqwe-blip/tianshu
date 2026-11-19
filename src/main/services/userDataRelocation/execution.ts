@@ -9,6 +9,7 @@ import { application } from '@application'
 import { loggerService } from '@logger'
 import { canonicalizeUserDataPath, getNormalizedExecutablePath } from '@main/core/preboot/userDataLocation'
 import { bootConfigService } from '@main/data/bootConfig'
+import { reportTraceProgress } from '@main/services/TraceConsoleProgressBridge'
 import { isPathInside } from '@main/utils/file'
 import type { RelocationProgress } from '@shared/types/userDataRelocation'
 
@@ -110,6 +111,16 @@ export async function runUserDataRelocation(): Promise<'handled' | 'skipped'> {
   const publish = (progress: RelocationProgress) => {
     currentProgress = progress
     relocationWindow.updateProgress(progress)
+    // The relocation window is modal-looking but can end up behind others; the console keeps
+    // a copyable line with the same byte counts while the copy runs.
+    reportTraceProgress({
+      id: 'relocation',
+      kind: 'task',
+      label: 'user data',
+      phase: progress.stage === 'failed' ? 'error' : progress.stage === 'completed' ? 'done' : 'progress',
+      fraction: progress.bytesTotal > 0 ? progress.bytesCopied / progress.bytesTotal : undefined,
+      detail: progress.stage
+    })
   }
 
   if (relocation.status === 'failed') {

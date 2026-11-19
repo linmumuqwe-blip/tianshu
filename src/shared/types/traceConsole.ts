@@ -19,8 +19,8 @@ export interface TraceConsoleInitData {
   openedAt: number
 }
 
-/** What a progress row is about. */
-export type TraceConsoleProgressKind = 'download' | 'install'
+/** What a progress row is about. `task` covers long jobs that are neither a download nor an install. */
+export type TraceConsoleProgressKind = 'download' | 'install' | 'task'
 
 /** Lifecycle of one progress row. */
 export type TraceConsoleProgressPhase = 'start' | 'progress' | 'done' | 'error'

@@ -435,6 +435,15 @@ describe('applyProgress', () => {
     expect(state.lines[0]).toMatchObject({ icon: '⚙', label: 'claude-code', kind: 'progress' })
   })
 
+  it('gives long jobs their own glyph', () => {
+    const state = applyProgress(
+      EMPTY_TRACE_LOG,
+      download({ kind: 'task', label: 'backup.zip', fraction: 0.5, detail: 'copying_files' })
+    )
+    expect(state.lines[0]).toMatchObject({ icon: '▸', kind: 'progress' })
+    expect(state.lines[0].text).toBe('50% · copying_files')
+  })
+
   it('turns a failure into an error row carrying the producer message', () => {
     const state = applyProgress(EMPTY_TRACE_LOG, download({ phase: 'error', detail: 'net::ERR_TIMED_OUT' }))
     expect(state.lines[0]).toMatchObject({

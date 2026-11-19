@@ -38,6 +38,7 @@ import { readAppliedChain } from '@main/data/db/restore/appliedChain'
 import { checkpointTruncateAssert } from '@main/data/db/restore/checkpoint'
 import { hashDbFile } from '@main/data/db/restore/hashDbFile'
 import { readRestoreJournal, type RestoreJournal, writeRestoreJournal } from '@main/data/db/restore/restoreJournal'
+import { reportTraceProgress, withTraceProgress } from '@main/services/TraceConsoleProgressBridge'
 import { type AtomicWriteStream, createAtomicWriteStream, ensureDir, isOutsidePath } from '@main/utils/file'
 import { IdleTimeoutController } from '@main/utils/IdleTimeoutController'
 import { resolveAndValidatePath } from '@main/utils/legacyFile'
@@ -262,7 +263,9 @@ class BackupManager {
     destinationPath?: string,
     slimBackup: boolean = false
   ): Promise<string> {
-    return this.runBackupWorkflow(() => this.backupDirect(fileName, destinationPath, slimBackup))
+    return withTraceProgress({ id: 'backup', kind: 'task', label: fileName }, () =>
+      this.runBackupWorkflow(() => this.backupDirect(fileName, destinationPath, slimBackup))
+    )
   }
 
   private runBackupWorkflow<T>(operation: () => Promise<T>): Promise<T> {
@@ -337,7 +340,20 @@ class BackupManager {
     const outputDirectory = destinationPath ?? this.backupDir
     const outputFileName = destinationPath ? fileName : `${randomUUID()}-${path.basename(fileName)}`
     const backupedFilePath = resolveAndValidatePath(outputDirectory, outputFileName)
-    const onProgress = this.onProgress(IpcChannel.BackupProgress, true)
+    const emitBackupProgress = this.onProgress(IpcChannel.BackupProgress, true)
+    const onProgress = (data: ProgressData) => {
+      emitBackupProgress(data)
+      // Backups run for minutes with the window behind a dialog; mirroring the stored
+      // stage/percent into the console is the only place the user can watch it from.
+      reportTraceProgress({
+        id: 'backup',
+        kind: 'task',
+        label: fileName,
+        phase: 'progress',
+        fraction: data.total > 0 ? data.progress / data.total : undefined,
+        detail: data.stage
+      })
+    }
     const workDir = await this.createOperationDir('create')
     let output: AtomicWriteStream | undefined
 
@@ -726,14 +742,27 @@ class BackupManager {
    * @param backupPath - Path to the backup ZIP file
    */
   async restore(_: Electron.IpcMainInvokeEvent, backupPath: string): Promise<void> {
-    return this.runBackupWorkflow(async () => {
-      await this.restoreUnlocked(backupPath)
-      application.relaunch()
-    })
+    return withTraceProgress({ id: 'restore', kind: 'task', label: 'restore' }, () =>
+      this.runBackupWorkflow(async () => {
+        await this.restoreUnlocked(backupPath)
+        application.relaunch()
+      })
+    )
   }
 
   private async restoreUnlocked(backupPath: string): Promise<void> {
-    const onProgress = this.onProgress(IpcChannel.RestoreProgress, true)
+    const emitRestoreProgress = this.onProgress(IpcChannel.RestoreProgress, true)
+    const onProgress = (data: ProgressData) => {
+      emitRestoreProgress(data)
+      reportTraceProgress({
+        id: 'restore',
+        kind: 'task',
+        label: 'restore',
+        phase: 'progress',
+        fraction: data.total > 0 ? data.progress / data.total : undefined,
+        detail: data.stage
+      })
+    }
     const extractionDir = await this.createOperationDir('extract')
 
     try {
@@ -770,7 +799,18 @@ class BackupManager {
    * and file resources with aside-first rollback semantics.
    */
   private async restoreDirect(extractionDir: string): Promise<void> {
-    const onProgress = this.onProgress(IpcChannel.RestoreProgress, true)
+    const emitRestoreProgress = this.onProgress(IpcChannel.RestoreProgress, true)
+    const onProgress = (data: ProgressData) => {
+      emitRestoreProgress(data)
+      reportTraceProgress({
+        id: 'restore',
+        kind: 'task',
+        label: 'restore',
+        phase: 'progress',
+        fraction: data.total > 0 ? data.progress / data.total : undefined,
+        detail: data.stage
+      })
+    }
     const userDataPath = application.getPath('app.userdata')
     const stagingRoot = application.getPath('feature.backup.restore.staging')
     const restoreId = randomUUID()
