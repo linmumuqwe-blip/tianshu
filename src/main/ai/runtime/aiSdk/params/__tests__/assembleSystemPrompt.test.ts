@@ -45,7 +45,10 @@ describe('assembleSystemPrompt', () => {
       assistant: makeAssistant({ prompt: 'Today is {{date}}' }),
       model
     })
-    expect(out).toBe('Today is 2026-04-20')
+    expect(out).toContain('Today is 2026-04-20')
+    expect(out).toContain('## Choosing a response format')
+    expect(out).toContain('Use a Markdown table')
+    expect(out).toContain('Use a Mermaid flowchart')
   })
 
   it('returns just the assistant prompt when no tool_search is present, regardless of mcpMode', async () => {
@@ -53,7 +56,8 @@ describe('assembleSystemPrompt', () => {
       assistant: makeAssistant({ prompt: 'base', settings: { ...makeAssistant().settings, mcpMode: 'auto' } }),
       model
     })
-    expect(out).toBe('base')
+    expect(out).toContain('base')
+    expect(out).toContain('## Choosing a response format')
   })
 
   it('appends deferred-tools workflow guidance when tools includes tool_search', async () => {

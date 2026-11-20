@@ -10,6 +10,7 @@ import type { Model } from '@shared/data/types/model'
 
 import { TOOL_SEARCH_TOOL_NAME } from '../../../tools/adapters/aiSdk/meta/toolSearch'
 import type { ToolEntry } from '../../../tools/adapters/aiSdk/types'
+import { RESPONSE_FORMAT_GUIDANCE } from '../../prompts/responseFormat'
 import { CITATIONS_SYSTEM_PROMPT } from '../prompts/citations'
 import { getDeferredToolsSystemPrompt } from '../prompts/deferredTools'
 
@@ -39,6 +40,8 @@ export async function assembleSystemPrompt(input: AssembleSystemPromptInput): Pr
     const resolved = await replacePromptVariables(assistant.prompt, model.name)
     if (resolved) sections.push(resolved)
   }
+
+  sections.push(RESPONSE_FORMAT_GUIDANCE)
 
   if (tools && TOOL_SEARCH_TOOL_NAME in tools) {
     sections.push(getDeferredToolsSystemPrompt(deferredEntries))

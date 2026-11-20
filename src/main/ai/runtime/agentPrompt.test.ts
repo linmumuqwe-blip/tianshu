@@ -53,6 +53,7 @@ describe('Agent prompt onboarding', () => {
     expect(agent.instructions).toBe('')
     const { append } = await buildAgentRuntimePrompt({ workspacePath, agentDataPath, agent })
 
+    expect(append).toContain('## Choosing a response format')
     expect(append).toContain('## Bootstrap Mode')
     expect(append).toContain('**Discover the role**')
     expect(append).not.toContain('<agent_instructions>')
