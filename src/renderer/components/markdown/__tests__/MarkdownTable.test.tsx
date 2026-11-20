@@ -84,10 +84,10 @@ describe('Markdown table host capabilities', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
-  it('shows table content without actions when no host provides them', () => {
+  it('shows a plain table without card actions when no host provides them', () => {
     render(<AppMarkdown>{table}</AppMarkdown>)
     expect(screen.getByRole('cell', { name: '42' })).toBeVisible()
-    expect(screen.getByText('chat.block.table')).toBeVisible()
+    expect(screen.queryByText('chat.block.table')).not.toBeInTheDocument()
     expect(screen.queryByRole('button')).not.toBeInTheDocument()
   })
 

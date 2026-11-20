@@ -114,31 +114,37 @@ const MarkdownTable: React.FC<Props> = ({ children, node }) => {
     </>
   ) : undefined
 
+  const tableContent = (
+    <div className="table-scroll-viewport w-full max-w-full min-w-0 overflow-x-auto">
+      {/* Fill the available reading width without forcing compact chat panes to scroll. Wide content can still overflow this viewport naturally. */}
+      <table
+        ref={tableRef}
+        className="[&&]:my-0 [&&]:w-full [&&]:min-w-full [&&]:border-separate [&&]:bg-transparent [&&]:text-[0.9em] [&&]:leading-(--line-height-body-md) [&&]:text-foreground [&&_tbody]:bg-transparent [&&_td]:border-r-[0.5px] [&&_td]:border-b-[0.5px] [&&_td]:border-border-subtle [&&_td]:bg-transparent [&&_td]:p-[0.5em] [&&_td]:align-top [&&_td]:font-normal [&&_td]:tracking-normal [&&_td]:wrap-break-word [&&_td:last-child]:border-r-0 [&&_th]:border-r-[0.5px] [&&_th]:border-b-[0.5px] [&&_th]:border-border-subtle [&&_th]:bg-muted [&&_th]:p-[0.5em] [&&_th]:text-left [&&_th]:align-top [&&_th]:font-semibold [&&_th]:tracking-normal [&&_th]:wrap-break-word [&&_th:last-child]:border-r-0 [&&_thead]:bg-transparent [&&_tr]:bg-transparent [&&_tr:last-child_td]:border-b-0"
+        style={{
+          border: '0.5px solid var(--border)',
+          borderRadius: 'var(--radius-md)',
+          borderSpacing: 0,
+          margin: 0,
+          overflow: 'hidden'
+        }}>
+        {children}
+      </table>
+    </div>
+  )
+
+  if (!hasHostActions) return tableContent
+
   return (
     <BlockCard
       title={t('chat.block.table')}
       icon={<Table2 />}
       actions={tableActions}
-      expandable={hasHostActions}
+      expandable
       expandLabel={t('chat.block.fullscreen')}
       dialogLabel={t('chat.block.table')}
       closeLabel={t('common.close')}
       contentClassName="min-w-0 p-3">
-      <div className="table-scroll-viewport w-full max-w-full min-w-0 overflow-x-auto">
-        {/* Fill the available reading width without forcing compact chat panes to scroll. Wide content can still overflow this viewport naturally. */}
-        <table
-          ref={tableRef}
-          className="[&&]:my-0 [&&]:w-full [&&]:min-w-full [&&]:border-separate [&&]:bg-transparent [&&]:text-[0.9em] [&&]:leading-(--line-height-body-md) [&&]:text-foreground [&&_tbody]:bg-transparent [&&_td]:border-r-[0.5px] [&&_td]:border-b-[0.5px] [&&_td]:border-border-subtle [&&_td]:bg-transparent [&&_td]:p-[0.5em] [&&_td]:align-top [&&_td]:font-normal [&&_td]:tracking-normal [&&_td]:wrap-break-word [&&_td:last-child]:border-r-0 [&&_th]:border-r-[0.5px] [&&_th]:border-b-[0.5px] [&&_th]:border-border-subtle [&&_th]:bg-muted [&&_th]:p-[0.5em] [&&_th]:text-left [&&_th]:align-top [&&_th]:font-semibold [&&_th]:tracking-normal [&&_th]:wrap-break-word [&&_th:last-child]:border-r-0 [&&_thead]:bg-transparent [&&_tr]:bg-transparent [&&_tr:last-child_td]:border-b-0"
-          style={{
-            border: '0.5px solid var(--border)',
-            borderRadius: 'var(--radius-md)',
-            borderSpacing: 0,
-            margin: 0,
-            overflow: 'hidden'
-          }}>
-          {children}
-        </table>
-      </div>
+      {tableContent}
     </BlockCard>
   )
 }
