@@ -28,9 +28,11 @@ export type ResourceCatalogViewProps = {
   variant?: 'library' | 'settings'
   title?: ReactNode
   description?: ReactNode
+  headerActions?: ReactNode
   toolbarFooter?: ReactNode
-  allowColumnToggle?: boolean
   filterResource?: (resource: ResourceItem) => boolean
+  /** Settings variant: let the user switch the grid between one and three columns. */
+  allowColumnToggle?: boolean
   /** Opens the marketplace on its skills catalog. */
   onOpenSkillMarket?: () => void
 }
@@ -45,6 +47,7 @@ export function ResourceCatalogView({
   variant = 'library',
   title,
   description,
+  headerActions,
   toolbarFooter,
   allowColumnToggle,
   filterResource,
@@ -113,6 +116,7 @@ export function ResourceCatalogView({
             {...gridProps}
             resources={visibleResources}
             hasHiddenResources={hasHiddenResources}
+            headerActions={headerActions}
             toolbarFooter={toolbarFooter}
             allowColumnToggle={allowColumnToggle}
             onOpenSystemSkills={resourceType === 'skill' ? gridProps.onOpenSystemSkills : undefined}

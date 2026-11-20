@@ -94,6 +94,7 @@ interface Props {
   /** Settings variant only: page heading rendered above the search row. */
   title?: ReactNode
   description?: ReactNode
+  headerActions?: ReactNode
   toolbarFooter?: ReactNode
   allowColumnToggle?: boolean
   /** Opens the marketplace on its skills catalog; the page is otherwise only reachable from the launchpad. */
@@ -258,15 +259,17 @@ export const ResourceGrid: FC<Props> = ({
   onAddGroup,
   allGroups,
   toolbarLeading,
+  allowColumnToggle,
   variant = 'library',
   title,
   description,
-  toolbarFooter,
-  allowColumnToggle = false
+  headerActions,
+  toolbarFooter
 }) => {
   const { t } = useTranslation()
   const hasNoMatches = Boolean(search) || hasHiddenResources
   const isSettings = variant === 'settings'
+  const isSkillSettings = isSettings && activeResourceType === 'skill'
   const { updateGroup, deleteGroup } = useGroupMutations('assistant', {
     refreshOnDelete: ['/assistants', '/assistants/*']
   })
@@ -402,7 +405,20 @@ export const ResourceGrid: FC<Props> = ({
       value={search}
       onValueChange={onSearchChange}
       placeholder={t('library.toolbar.search_placeholder')}
-      className="max-w-64 flex-1"
+      className="min-w-0 max-w-64 flex-1"
+    />
+  )
+
+  const settingsSearchInput = (
+    <CollapsibleSearchBar
+      onSearch={onSearchChange}
+      value={search}
+      placeholder={t('library.toolbar.search_placeholder')}
+      tooltip={t('common.search')}
+      maxWidth={220}
+      collapsedSize={isSkillSettings ? 28 : 30}
+      icon={isSkillSettings ? <Search size={16} aria-hidden className="text-muted-foreground" /> : undefined}
+      style={{ borderRadius: 8 }}
     />
   )
 
@@ -414,27 +430,29 @@ export const ResourceGrid: FC<Props> = ({
           isSettings ? 'mx-auto w-[calc(100%-3rem)] max-w-6xl' : 'border-b border-border-subtle'
         )}>
         {isSettings ? (
-          <div className="flex min-w-0 items-center justify-between gap-4">
+          <div
+            className={cn(
+              'flex min-w-0 items-center justify-between gap-4',
+              isSkillSettings && 'border-b border-border-subtle pb-3'
+            )}>
             <div className="min-w-0">
               <div className="flex min-w-0 items-center gap-1.5">
                 <SettingTitle className="shrink-0">
                   <span>{title}</span>
                 </SettingTitle>
-                <CollapsibleSearchBar
-                  onSearch={onSearchChange}
-                  value={search}
-                  placeholder={t('library.toolbar.search_placeholder')}
-                  tooltip={t('common.search')}
-                  maxWidth={220}
-                  collapsedSize={30}
-                  style={{ borderRadius: 8 }}
-                />
+                {isSkillSettings && toolbarFooter ? <div className="ml-3 shrink-0">{toolbarFooter}</div> : null}
+                {!isSkillSettings ? settingsSearchInput : null}
               </div>
               {description ? (
                 <SettingDescription className="mt-1 text-sm leading-5">{description}</SettingDescription>
               ) : null}
             </div>
-            <div className="shrink-0">{addActions}</div>
+            <div className="flex min-w-0 shrink-0 items-center justify-end gap-2">
+              {headerActions}
+              {isSkillSettings ? toolbarLeading : null}
+              {isSkillSettings ? settingsSearchInput : null}
+              {addActions}
+            </div>
           </div>
         ) : (
           <div className="flex h-12 shrink-0 items-center gap-2 px-5">
@@ -447,7 +465,8 @@ export const ResourceGrid: FC<Props> = ({
           </div>
         )}
 
-        {toolbarFooter || (isSettings && (toolbarLeading || allowColumnToggle)) ? (
+        {(!isSkillSettings || allowColumnToggle) &&
+        (toolbarFooter || (isSettings && (toolbarLeading || allowColumnToggle))) ? (
           <div className="mt-3 flex shrink-0 items-center justify-between gap-3 border-b border-border-subtle">
             {toolbarFooter}
             {isSettings && (toolbarLeading || allowColumnToggle) && (
@@ -594,7 +613,6 @@ export const ResourceGrid: FC<Props> = ({
             <ResourceGridLoadingState columnCount={columnCount} resourceType={activeResourceType} />
           ) : resources.length === 0 ? (
             <EmptyState
-              preset={hasNoMatches ? 'no-result' : 'no-resource'}
               title={hasNoMatches ? t('library.empty_state.no_match_title') : t('library.empty_state.title')}
               description={
                 hasNoMatches ? t('library.empty_state.no_match_description') : t('library.empty_state.description')
@@ -674,6 +692,7 @@ function VirtualizedResourceGrid({
   onExport,
   onLaunchSkill
 }: VirtualizedResourceGridProps) {
+  const isSkillList = variant === 'settings' && columnCount === 1 && resources[0]?.type === 'skill'
   const rows = useMemo(() => {
     const nextRows: ResourceItem[][] = []
     for (let i = 0; i < resources.length; i += columnCount) {
@@ -685,12 +704,14 @@ function VirtualizedResourceGrid({
   const rowVirtualizer = useVirtualizer({
     count: rows.length,
     getScrollElement: () => scrollRef.current,
-    estimateSize: () => RESOURCE_CARD_ROW_ESTIMATE_PX + GRID_GAP_PX,
+    estimateSize: () => (isSkillList ? 80 : RESOURCE_CARD_ROW_ESTIMATE_PX + GRID_GAP_PX),
     overscan: 4
   })
 
   return (
-    <div style={{ height: rowVirtualizer.getTotalSize(), position: 'relative' }}>
+    <div
+      className={cn(isSkillList && 'overflow-hidden rounded-lg border border-border')}
+      style={{ height: rowVirtualizer.getTotalSize(), position: 'relative' }}>
       {rowVirtualizer.getVirtualItems().map((virtualRow) => {
         const row = rows[virtualRow.index] ?? []
         return (
@@ -698,7 +719,11 @@ function VirtualizedResourceGrid({
             key={virtualRow.key}
             ref={rowVirtualizer.measureElement}
             data-index={virtualRow.index}
-            className="grid gap-3 pb-3"
+            className={cn(
+              'grid gap-3 pb-3',
+              isSkillList && 'gap-0 border-b border-border-subtle pb-0',
+              isSkillList && virtualRow.index === rows.length - 1 && 'border-b-0'
+            )}
             style={{
               position: 'absolute',
               top: 0,

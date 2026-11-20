@@ -216,36 +216,12 @@ or declare a local `vi.mock('node:fs', ...)` with the
 
 ### better-sqlite3 native module ABI
 
-Use the Node version pinned in `.node-version` and `.nvmrc` when installing or
-rebuilding native modules. Node 24.19.0 headers introduced an `ObjectWrap`
-cleanup-hook regression that can abort during allocation-driven garbage
-collection with `RemoveEnvironmentCleanupHook` and `Assertion failed: (env) != nullptr`
-([upstream issue](https://github.com/nodejs/node/issues/65446)). Changing only the
-runtime does not repair an addon compiled with those headers: switch to the
-repository's pinned Node version and run `pnpm rebuild:node` before rerunning
-the affected tests.
-
-better-sqlite3 used to be a NAN/V8 addon and therefore ABI-specific: the app
-(Electron) and the tests (system Node) wanted different builds, and switching
-between them meant a rebuild. Since 13.x the package ships **N-API prebuilts**
-in `prebuilds/<platform>-<arch>.node`, and its loader prefers them over
-`build/Release`, so one file serves both runtimes and no flip is needed.
-
-`pnpm rebuild:node` / `pnpm rebuild:electron` still exist and are still called
-by the `pretest*` hooks and the app entry scripts, but
-`scripts/tests/rebuildNativeAddon.js` now detects the prebuilt and exits
-immediately — the rebuild (and its node-gyp / Visual Studio requirement) only
-runs when no prebuild exists for the platform. `pnpm abi:check` reports which
-artifact is in play and fails only on a genuine ABI mismatch.
-
-Packaging still rebuilds from source on purpose: `scripts/packaging/before-pack.js`
-copies the freshly compiled binding back over `prebuilds/<platform>-<arch>.node`
-so the shipped binary is the one built for the target Electron version.
-
-If you use an interactive runner (`pnpm test:watch`, `pnpm test:coverage`, a
-bare `vitest`, or an IDE's Vitest) right after `pnpm dev`, nothing needs
-flipping any more — both runtimes load the same prebuilt file. CI installs and
-tests under system Node and is unaffected.
+better-sqlite3 13 is an N-API module and ships prebuilt binaries for Linux,
+macOS, and Windows on x64 and arm64. Its loader prefers
+`prebuilds/<platform>-<arch>.node` over `build/Release`, and its `binding.gyp`
+skips compilation when that prebuild exists. Vitest under system Node and the
+Electron app load the same binary, so switching between DB tests and `pnpm dev`
+needs no rebuild.
 
 ### FTS5 and NULL content
 

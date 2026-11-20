@@ -11,9 +11,15 @@ import type { CherryUIMessage, MessageSnapshot } from '@shared/data/types/messag
 import type { ServiceTierSelection, UniqueModelId } from '@shared/data/types/model'
 import type { ReasoningEffortOption } from '@shared/types/aiSdk'
 
-import type { AgentRuntimeConnection, AgentRuntimeUserInput, AgentSessionUsageCapture } from '../runtime/types'
+import type {
+  AgentRuntimeConnection,
+  AgentRuntimeEvent,
+  AgentRuntimeUserInput,
+  AgentSessionUsageCapture
+} from '../runtime/types'
 import {
   type AgentSessionRuntimeConnectionTarget,
+  type AgentSessionTerminalStatus,
   type AgentSessionRuntimeState,
   type AgentSessionRuntimeStateEvent,
   getAgentSessionRuntimeCurrentTurn,
@@ -38,6 +44,16 @@ export type AgentSessionTurnController = {
   error: (error?: unknown) => void
   close: () => void
   message: (parts: CherryUIMessage['parts']) => void
+}
+
+type NativeInputState = Extract<AgentRuntimeEvent, { type: 'input-state' }>['input']
+
+/** Mirrors the service's terminal event so the entry can hold a native outcome. */
+type AgentSessionTurnTerminalEvent = {
+  sessionId: string
+  assistantMessageId: string
+  status: AgentSessionTerminalStatus
+  boundary: 'turn' | 'row-roll'
 }
 
 export type AgentSessionTurn = {
@@ -65,6 +81,8 @@ export type AgentSessionTurn = {
   origin?: AutonomousTurnOrigin
   headless?: boolean
   trustedNotifyChannels?: readonly NotifyChannel[]
+  /** A background run continued this reply after its input ended; Stop then ends that run, not the input. */
+  continuedInBackground?: boolean
 }
 
 export type PendingAgentSessionTurn = {
@@ -96,7 +114,32 @@ export type RuntimeState = AgentSessionRuntimeState<AgentSessionTurn, PendingAge
 export type RuntimeStateEvent = AgentSessionRuntimeStateEvent<AgentSessionTurn, PendingAgentSessionTurn>
 
 export type AgentSessionRuntimeEntry = {
+  prediction?: {
+    requestId?: string
+    replyId: string
+    modelId: UniqueModelId
+    controller: AbortController
+    result: Promise<string>
+  }
   closing?: true
+  /**
+   * User Stop on a retained connection; `confirmed` runs on native confirmation, disconnect or close.
+   * `input` records the stopped input's native outcome, which may differ from the paused reply.
+   */
+  stopping?: {
+    connection: AgentRuntimeConnection
+    confirmed: () => void
+    settled: Promise<void>
+    input?: { id: string; replyId: string; outcome?: NativeInputState; terminal?: AgentSessionTurnTerminalEvent }
+  }
+  /** Native outcomes for unsettled replies outside any runtime turn, applied after the next projection. */
+  recoveredOutcomes?: Map<string, NativeInputState>
+  /** `inputId:outcome` pairs already resolved outside a live turn; Durable republishes them every revision. */
+  notedOutcomes?: Set<string>
+  /** Follow-up placements waiting for the current reply to open; each starts its own reply, in order. */
+  deferredPlacements?: (readonly string[])[]
+  /** Inputs whose reply a follow-up placement settled before Durable reported their outcome, mapped to that reply. */
+  followedReplies?: Map<string, string>
   interactionWindowId?: string
   sessionId: string
   topicId: string
