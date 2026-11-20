@@ -233,19 +233,19 @@ artifactBuildCompleted: scripts/packaging/artifact-build-completed.js
 releaseInfo:
   releaseNotes: |-
     <!--LANG:en-->
-    Tianshu 2.2.15 - Skill market entry
+    Tianshu 2.2.16 - Long connector names stay inside the card
 
-    🀄 Tianshu fork - build 32 (this build)
+    🀄 Tianshu fork - build 33 (this build)
 
-    - [Skills] The skills page header has a "Skill market" button that opens the marketplace on its skills catalog, matching the connector market entry on the MCP page.
-    - [Marketplace] The selected resource type now lives in the URL (`?view=skill|agent|mcp`), so a link can open the marketplace on any tab and switching tabs keeps the address shareable.
+    - [MCP] A server that reports a long `serverInfo.version` (GitHub reports `github-mcp-server/remote-<hash>`) no longer stretches its connector card: the version badge is capped and ellipsised, the server name keeps its space, and the card clips anything wider than itself.
+    - [MCP] The version text on the server detail page truncates the same way instead of pushing the header row out of view.
 
     <!--LANG:zh-CN-->
-    天枢 2.2.15 - 技能市场入口
+    天枢 2.2.16 - 长名称不再撑破连接器卡片
 
-    🀄 天枢定制（本版为第 32 次构建）
+    🀄 天枢定制（本版为第 33 次构建）
 
-    - [技能] 技能页头部新增「技能市场」按钮，直接打开市场页的技能分类，与 MCP 页的「连接器市场」保持一致。
-    - [市场] 当前资源类型写进 URL（`?view=skill|agent|mcp`），既能从外部链接直接打开指定分类，切换分类后地址也可复制分享。
+    - [MCP] 服务器上报的 `serverInfo.version` 很长时（GitHub 上报的是 `github-mcp-server/remote-<hash>`），卡片不再被撑开：版本徽标限制宽度并省略，服务器名称保留自己的空间，卡片裁掉超出部分。
+    - [MCP] 服务器详情页的版本文字同样改为截断，不再把标题行挤出可视区。
 
     <!--LANG:END-->
