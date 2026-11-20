@@ -1,5 +1,9 @@
 [
   {
+    "version": "2.2.20",
+    "releaseNotes": "<!--LANG:en-->\nTianshu 2.2.20 - Local models stop showing their file path\n\n🀄 Tianshu fork - build 37 (this build)\n\n- [Models] llama-server reports the `.gguf` path as the model id unless it was started with `--alias`, so a locally added model showed up in the model list as `D:\\models\\....gguf`. Model names that look like a filesystem path are now shortened to their file name (without the extension) on every read path; ordinary `vendor/model` ids keep their prefix. The raw id still goes to the provider untouched.\n- [Models] New model syncs from a provider now store the shortened name as well.\n\n<!--LANG:zh-CN-->\n天枢 2.2.20 - 本地模型不再显示文件路径\n\n🀄 天枢定制（本版为第 37 次构建）\n\n- [模型] llama-server 在不带 `--alias` 启动时会把 `.gguf` 路径当模型 ID，于是本地添加的模型在列表里显示成 `D:\\models\\....gguf`。现在凡\"看起来像文件路径\"的模型名，都会在读取时截成文件名（去掉扩展名）；`vendor/model` 这类正常 ID 保留前缀。发给提供方的仍是原始 ID。\n- [模型] 从提供方同步新模型时也直接存截短后的名字。\n\n<!--LANG:END-->"
+  },
+  {
     "version": "2.2.19",
     "releaseNotes": "<!--LANG:en-->\nTianshu 2.2.19 - Local model monitor in the right pane\n\n🀄 Tianshu fork - build 36 (this build)\n\n- [Agent] A gauge button next to the trace shortcut opens a dedicated \"Local model monitor\" pane: token generation and prefill speed, context usage, MTP acceptance, GPU (VRAM, utilization, temperature, power, PCIe, clocks), machine and process rows, plus 30-minute sparklines. It reads the snapshot API on 127.0.0.1:18090 and says so when that service is not running; it does not reuse the browser pane.\n\n<!--LANG:zh-CN-->\n天枢 2.2.19 - 右栏本地模型监控\n\n🀄 天枢定制（本版为第 36 次构建）\n\n- [智能体] 轨迹按钮旁新增一个仪表按钮，点开是独立的「本地模型监控」面板：Token 生成/预填充速度、上下文占用、MTP 接受率、GPU（显存、利用率、温度、功耗、PCIe、时钟）、机器与进程信息，以及三条 30 分钟曲线。数据来自 127.0.0.1:18090 的快照接口；服务未启动时会明确提示，不复用浏览器面板。\n\n<!--LANG:END-->"
   },
