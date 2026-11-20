@@ -19,6 +19,7 @@ import { codeBlockHighlightStyle } from '@cherrystudio/ui/code-block'
 import { useMultiplePreferences, usePreference } from '@data/hooks/usePreference'
 import { loggerService } from '@logger'
 import type { ActionTool } from '@renderer/components/ActionTools'
+import { BlockCard } from '@renderer/components/BlockCard'
 import {
   CodeToolbar,
   useCopyTool,
@@ -43,6 +44,7 @@ import { extractHtmlTitle, getFileNameFromHtmlTitle } from '@renderer/utils/form
 import { cn } from '@renderer/utils/style'
 
 import { MAX_COLLAPSED_CODE_HEIGHT, SPECIAL_VIEW_COMPONENTS, SPECIAL_VIEWS } from './constants'
+import { specialViewTitleKey } from './specialViewTitles'
 import StatusBar from './StatusBar'
 import type { ViewMode } from './types'
 import { useCodeBlockWrapLines } from './wrapLinesContext'
@@ -457,6 +459,19 @@ export const CodeBlockView: React.FC<Props> = memo((props) => {
       {showSourceView && sourceView}
     </div>
   )
+
+  if (isInSpecialView) {
+    return (
+      <div data-ui="part:code-block" className="relative w-full min-w-0">
+        <BlockCard
+          title={t(specialViewTitleKey(language))}
+          actions={showToolbar ? <CodeToolbar tools={tools} inline /> : undefined}
+          contentClassName="p-3">
+          {renderContent}
+        </BlockCard>
+      </div>
+    )
+  }
 
   return (
     <div

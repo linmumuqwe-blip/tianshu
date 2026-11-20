@@ -29,6 +29,10 @@ vi.mock('@cherrystudio/ui', async (importOriginal) => ({
   CodeEditor: mocks.CodeEditor
 }))
 
+vi.mock('@renderer/components/Preview/MermaidPreview', () => ({
+  default: () => <div data-testid="mermaid-preview" />
+}))
+
 vi.mock('@renderer/components/LazyCodeEditor', () => ({
   LazyCodeEditor: mocks.CodeEditor
 }))
@@ -54,6 +58,17 @@ vi.mock('react-i18next', () => ({
 }))
 
 describe('CodeBlockView', () => {
+  it('renders a Mermaid diagram inside a titled block card', async () => {
+    render(
+      <CodeBlockView language="mermaid" editable={false}>
+        {'graph TD; A-->B;'}
+      </CodeBlockView>
+    )
+
+    expect(screen.getByText('chat.block.diagram')).toBeVisible()
+    expect(await screen.findByTestId('mermaid-preview')).toBeInTheDocument()
+  })
+
   it('keeps the sticky toolbar attached to the message scroll container', () => {
     render(
       <CodeBlockView language="javascript" editable={false}>

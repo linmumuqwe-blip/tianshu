@@ -61,4 +61,12 @@ describe('CodeToolbar', () => {
     expect(screen.queryByRole('button', { name: 'quick-1' })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'core' })).toBeInTheDocument()
   })
+
+  it('renders inline tools in a flat row for a block-card header', () => {
+    const { container } = render(<CodeToolbar tools={[makeTool('core', 'core')]} inline />)
+
+    expect(screen.getByTestId('code-toolbar-inline')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'core' })).toBeInTheDocument()
+    expect(container.querySelector('.code-toolbar')).toBeNull()
+  })
 })

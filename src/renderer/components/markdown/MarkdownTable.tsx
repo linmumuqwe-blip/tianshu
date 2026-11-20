@@ -1,14 +1,16 @@
-import { Check, FileSpreadsheet } from 'lucide-react'
+import { Check, Download, FileSpreadsheet, Table2 } from 'lucide-react'
 import MarkdownIt from 'markdown-it'
 import React, { memo, useCallback, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { extractTableDataFromElement } from 'streamdown'
 import type { Node, Position } from 'unist'
 
-import { Tooltip, useMarkdownBlockContext } from '@cherrystudio/ui'
+import { useMarkdownBlockContext } from '@cherrystudio/ui'
 import { loggerService } from '@logger'
+import { BlockActionButton, BlockCard } from '@renderer/components/BlockCard'
 import CopyIcon from '@renderer/components/icons/CopyIcon'
 import { useTemporaryValue } from '@renderer/hooks/useTemporaryValue'
+import { captureElement } from '@renderer/utils/image'
 
 import { useMarkdownHost } from './useMarkdownHost'
 
@@ -30,6 +32,7 @@ const MarkdownTable: React.FC<Props> = ({ children, node }) => {
   const tableRef = useRef<HTMLTableElement>(null)
   const canCopyTable = !!actions?.copyRichContent
   const canExportExcel = !!actions?.exportTableAsExcel
+  const hasHostActions = canCopyTable || canExportExcel
 
   const handleCopyTable = useCallback(async () => {
     const tableMarkdown = extractTableMarkdown(node?.position, mdCtx?.content)
@@ -79,8 +82,46 @@ const MarkdownTable: React.FC<Props> = ({ children, node }) => {
     }
   }, [actions, t])
 
+  const handleDownloadPng = useCallback(async () => {
+    try {
+      const dataUrl = await captureElement(tableRef as React.RefObject<HTMLElement>)
+      if (!dataUrl) throw new Error('empty table capture')
+      const link = document.createElement('a')
+      link.href = dataUrl
+      link.download = `table-${Date.now()}.png`
+      link.click()
+    } catch (error) {
+      logger.error('Failed to download table as PNG', { error })
+      actions?.notifyError?.(t('message.error.table.invalid'))
+    }
+  }, [actions, t])
+
+  const tableActions = hasHostActions ? (
+    <>
+      {canCopyTable ? (
+        <BlockActionButton
+          label={t('common.copy')}
+          icon={copied ? <Check color="var(--primary)" /> : <CopyIcon />}
+          onClick={handleCopyTable}
+        />
+      ) : null}
+      {canExportExcel ? (
+        <BlockActionButton label={t('common.export.excel')} icon={<FileSpreadsheet />} onClick={handleExportExcel} />
+      ) : null}
+      <BlockActionButton label={t('chat.block.download_png')} icon={<Download />} onClick={handleDownloadPng} />
+    </>
+  ) : undefined
+
   return (
-    <div className="table-wrapper relative my-2 w-full max-w-full min-w-0 hover:[&_.table-toolbar]:opacity-100">
+    <BlockCard
+      title={t('chat.block.table')}
+      icon={<Table2 />}
+      actions={tableActions}
+      expandable={hasHostActions}
+      expandLabel={t('chat.block.fullscreen')}
+      dialogLabel={t('chat.block.table')}
+      closeLabel={t('common.close')}
+      contentClassName="min-w-0 p-3">
       <div className="table-scroll-viewport w-full max-w-full min-w-0 overflow-x-auto">
         {/* Fill the available reading width without forcing compact chat panes to scroll. Wide content can still overflow this viewport naturally. */}
         <table
@@ -96,33 +137,7 @@ const MarkdownTable: React.FC<Props> = ({ children, node }) => {
           {children}
         </table>
       </div>
-      {(canCopyTable || canExportExcel) && (
-        <div className="table-toolbar absolute top-2 right-2 z-10 flex transform-[translateZ(0)] gap-1 rounded-lg border border-border-subtle bg-popover p-1 opacity-0 shadow-md transition-opacity duration-200 ease-in-out will-change-[opacity]">
-          {canCopyTable && (
-            <Tooltip content={t('common.copy')} delay={800}>
-              <button
-                type="button"
-                className="flex h-6 w-6 cursor-pointer items-center justify-center rounded-md text-muted-foreground opacity-100 transition-all duration-200 ease-in-out will-change-[background-color,opacity] select-none hover:bg-accent hover:text-foreground hover:shadow-xs"
-                aria-label={t('common.copy')}
-                onClick={handleCopyTable}>
-                {copied ? <Check size={14} color="var(--primary)" /> : <CopyIcon size={14} />}
-              </button>
-            </Tooltip>
-          )}
-          {canExportExcel && (
-            <Tooltip content={t('common.export.excel')} delay={800}>
-              <button
-                type="button"
-                className="flex h-6 w-6 cursor-pointer items-center justify-center rounded-md text-muted-foreground opacity-100 transition-all duration-200 ease-in-out will-change-[background-color,opacity] select-none hover:bg-accent hover:text-foreground hover:shadow-xs"
-                aria-label={t('common.export.excel')}
-                onClick={handleExportExcel}>
-                <FileSpreadsheet size={14} />
-              </button>
-            </Tooltip>
-          )}
-        </div>
-      )}
-    </div>
+    </BlockCard>
   )
 }
 
