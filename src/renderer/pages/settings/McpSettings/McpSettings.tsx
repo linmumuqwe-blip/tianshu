@@ -735,7 +735,7 @@ const McpFormSection = ({ className, ...props }: React.ComponentPropsWithoutRef<
 )
 
 const VersionText = ({ className, ...props }: React.ComponentProps<'span'>) => (
-  <span className={cn('shrink-0 text-[11px] text-muted-foreground leading-4', className)} {...props} />
+  <span className={cn('min-w-0 truncate text-[11px] text-muted-foreground leading-4', className)} {...props} />
 )
 
 const McpRuntimeStatusBadge = ({

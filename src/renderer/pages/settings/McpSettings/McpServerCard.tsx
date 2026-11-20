@@ -177,6 +177,7 @@ const McpServerCard: FC<McpServerCardProps> = ({ server, onEdit }) => {
 
   const display = resolveBuiltinMcpDisplay(server.name)
   const DisplayIcon = display?.icon
+  const versionLabel = version && version.length <= 20 && !version.includes('/') ? version : null
   const detail = server.description || display?.description || server.command || server.baseUrl
   const isLoading = loading
 
@@ -258,12 +259,14 @@ const McpServerCard: FC<McpServerCardProps> = ({ server, onEdit }) => {
                 className={server.isActive ? 'text-foreground' : 'text-muted-foreground'}>
                 {display?.label ?? server.name}
               </ServerNameText>
-              {version ? (
-                <Badge
-                  variant="secondary"
-                  className="text-muted-foreground shrink-0 border-0 bg-secondary px-1.5 py-px text-xs font-normal">
-                  {version}
-                </Badge>
+              {versionLabel ? (
+                <Tooltip content={version}>
+                  <Badge
+                    variant="secondary"
+                    className="text-muted-foreground max-w-28 min-w-0 border-0 bg-secondary px-1.5 py-px text-xs font-normal text-ellipsis">
+                    {versionLabel}
+                  </Badge>
+                </Tooltip>
               ) : null}
               <MetaBadge className={getTypeBadgeClass()}>{typeLabel}</MetaBadge>
             </div>
@@ -299,7 +302,7 @@ const McpServerCard: FC<McpServerCardProps> = ({ server, onEdit }) => {
 const CardContainer = ({ className, ...props }: React.ComponentPropsWithoutRef<'div'>) => (
   <div
     className={cn(
-      'mb-2 flex min-h-14 w-full min-w-0 cursor-pointer items-center gap-3 rounded-xl border border-border-subtle bg-card px-3.5 py-2.5 text-sm transition-[border-color,box-shadow] hover:border-border-strong hover:shadow-sm',
+      'mb-2 flex min-h-14 w-full min-w-0 cursor-pointer items-center gap-3 overflow-hidden rounded-xl border border-border-subtle bg-card px-3.5 py-2.5 text-sm transition-[border-color,box-shadow] hover:border-border-strong hover:shadow-sm',
       className
     )}
     {...props}
