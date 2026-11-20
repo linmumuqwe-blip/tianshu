@@ -233,17 +233,19 @@ artifactBuildCompleted: scripts/packaging/artifact-build-completed.js
 releaseInfo:
   releaseNotes: |-
     <!--LANG:en-->
-    Tianshu 2.2.17 - Version ids stay out of the detail header
+    Tianshu 2.2.18 - Agent replies work again
 
-    🀄 Tianshu fork - build 34 (this build)
+    🀄 Tianshu fork - build 35 (this build)
 
-    - [MCP] The server detail page now applies the same rule as the card: only a short, version-looking `serverInfo.version` (up to 20 characters, no "/") is shown. A server that reports an installation id such as `github-mcp-server/remote-<hash>` no longer prints it next to the title; hover the card badge to read the raw value when it does fit.
+    - [Agent] Every message failed with "Response transport interrupted / Duplicate export of retainNestedToolCall". The bundled agent runtime depends on `@earendil-works/pi-ai`, and an install had applied its patch twice, leaving two identical `export { retainNestedToolCall }` lines in that package entry points; Node refuses to load such a module, so the runtime never answered. The duplicate is removed and `postinstall` now runs an idempotent check that drops the extra line if an install reproduces it.
+    - [Agent] No behaviour change otherwise; tools, history and settings are untouched.
 
     <!--LANG:zh-CN-->
-    天枢 2.2.17 - 详情页不再显示安装 ID
+    天枢 2.2.18 - 修复智能体无法回复
 
-    🀄 天枢定制（本版为第 34 次构建）
+    🀄 天枢定制（本版为第 35 次构建）
 
-    - [MCP] 服务器详情页套用与卡片相同的规则：只有长度不超过 20 字符、且不含「/」的短版本号才显示。像 GitHub 那样把安装 ID（`github-mcp-server/remote-<hash>`）写进 `serverInfo.version` 的服务器，不会再把它印在标题旁边。
+    - [智能体] 所有消息都报「响应传输中断 / Duplicate export of retainNestedToolCall」。内置的智能体运行时依赖 `@earendil-works/pi-ai`，某次安装把它的补丁重复打了一遍，导致入口文件里出现两行相同的 `export { retainNestedToolCall }`；Node 拒绝加载这种模块，运行时因此完全无法应答。本版删掉重复行，并在 `postinstall` 里加了幂等检查，今后安装若再次重复会自动修正。
+    - [智能体] 除此之外没有行为变化，工具、历史与设置均不受影响。
 
     <!--LANG:END-->
