@@ -1,62 +1,65 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 
+import { ipcApi } from '@renderer/ipc'
+
 /**
  * Local model monitor pane.
  *
- * Data contract comes from the standalone dashboard served on 127.0.0.1:18090:
- *   GET /api/snapshot?since=<ms>  ->  { online, uptime, now: {...}, series: [[t, gen, prefill, ctxPct, mtp,
- *   gpuUtil, vramPct, temp, power], ...] }
- * The response carries `Access-Control-Allow-Origin: *`, so the renderer fetches it directly.
+ * llama-server binds a different port per mount and reports the `.gguf` path as its model id,
+ * so this panel never hardcodes an address: main discovers the running `llama-server.exe`
+ * (PID + `--port`, falling back to the listening socket) and samples `/props`, `/slots`,
+ * `/metrics` for us.
  */
-const MONITOR_ORIGIN = 'http://127.0.0.1:18090'
-const MAX_POINTS = 1800
 const POLL_MS = 1500
+const DISCOVERY_MS = 5000
+const MAX_POINTS = 1200
+
+type Target = { pid: number; port: number; model: string | null }
 
 type Snapshot = {
   online: boolean
-  uptime?: number
-  now?: {
-    model?: { alias?: string; ftype?: string; path?: string }
-    ctxTotal?: number
-    ctxNow?: number
-    ctxPct?: number
-    gen?: number | null
-    prefill?: number | null
-    mtp?: number | null
-    gpu?: {
-      index?: number
-      name?: string
-      memUsed?: number
-      memTotal?: number
-      util?: number
-      temp?: number
-      power?: number
-      pcieGen?: number
-      pcieWidth?: number
-      clkSm?: number
-      clkMem?: number
-    }
-    cpu?: number
-    ramUsedGB?: number
-    ramTotalGB?: number
-    proc?: { memMB?: number; pid?: number }
-    processing?: number
-    deferred?: number
-    tokTotal?: number
-    promptTotal?: number
-    pos0?: number
-    pos1?: number
-    slot?: { params?: Record<string, unknown> }
-  }
-  series?: number[][]
+  target: Target | null
+  metricsSupported: boolean
+  error: string | null
+  now: {
+    gen: number | null
+    prefill: number | null
+    mtp: number | null
+    ctxNow: number
+    ctxTotal: number
+    processing: number
+    deferred: number
+    tokTotal: number
+    promptTotal: number
+    pos0: number
+    pos1: number
+    cpu: number
+    ramUsedGB: number
+    ramTotalGB: number
+    proc: { pid: number; memMB: number } | null
+    params: Record<string, unknown>
+    gpu: {
+      index: number
+      name: string
+      memUsed: number
+      memTotal: number
+      util: number | null
+      temp: number | null
+      power: number | null
+      pcieGen: string | null
+      pcieWidth: string | null
+      clkSm: number | null
+      clkMem: number | null
+    } | null
+  } | null
 }
 
-type Point = number[]
+type Point = { t: number; gen: number; gpu: number; ctx: number }
 
 const fmt = (value: unknown, digits = 1): string => {
-  const n = typeof value === 'number' ? value : Number.NaN
-  if (!Number.isFinite(n)) return '—'
-  return n.toFixed(digits)
+  const numeric = typeof value === 'number' ? value : Number.NaN
+  if (!Number.isFinite(numeric)) return '—'
+  return numeric.toFixed(digits)
 }
 
 function Sparkline({ points, color, max }: { points: number[]; color: string; max?: number }) {
@@ -64,9 +67,8 @@ function Sparkline({ points, color, max }: { points: number[]; color: string; ma
 
   useEffect(() => {
     const canvas = canvasRef.current
-    if (!canvas) return
-    const parent = canvas.parentElement
-    if (!parent) return
+    const parent = canvas?.parentElement
+    if (!canvas || !parent) return
 
     const draw = () => {
       const dpr = window.devicePixelRatio || 1
@@ -75,38 +77,37 @@ function Sparkline({ points, color, max }: { points: number[]; color: string; ma
       if (!width || !height) return
       canvas.width = Math.round(width * dpr)
       canvas.height = Math.round(height * dpr)
-      const ctx = canvas.getContext('2d')
-      if (!ctx) return
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
-      ctx.clearRect(0, 0, width, height)
+      const context = canvas.getContext('2d')
+      if (!context) return
+      context.setTransform(dpr, 0, 0, dpr, 0, 0)
+      context.clearRect(0, 0, width, height)
 
-      const values = points.filter((v) => Number.isFinite(v))
-      const hi = max ?? Math.max(10, ...values) * 1.15
-      ctx.strokeStyle = 'rgba(148,163,184,0.18)'
-      ctx.lineWidth = 1
+      const values = points.filter((value) => Number.isFinite(value))
+      const ceiling = max ?? Math.max(10, ...values) * 1.15
+      context.strokeStyle = 'rgba(148,163,184,0.18)'
+      context.lineWidth = 1
       for (let i = 0; i <= 4; i += 1) {
         const y = 6 + ((height - 14) * i) / 4
-        ctx.beginPath()
-        ctx.moveTo(0, y)
-        ctx.lineTo(width, y)
-        ctx.stroke()
+        context.beginPath()
+        context.moveTo(0, y)
+        context.lineTo(width, y)
+        context.stroke()
       }
       if (values.length < 2) return
 
-      const px = (i: number) => (width * i) / (values.length - 1)
-      const py = (v: number) => height - 8 - (Math.min(v, hi) / hi) * (height - 14)
-
-      ctx.beginPath()
-      values.forEach((v, i) => (i === 0 ? ctx.moveTo(px(i), py(v)) : ctx.lineTo(px(i), py(v))))
-      ctx.strokeStyle = color
-      ctx.lineWidth = 1.6
-      ctx.stroke()
-
-      const last = values[values.length - 1]
-      ctx.fillStyle = color
-      ctx.beginPath()
-      ctx.arc(px(values.length - 1), py(last), 2.2, 0, Math.PI * 2)
-      ctx.fill()
+      const px = (index: number) => (width * index) / (values.length - 1)
+      const py = (value: number) => height - 8 - (Math.min(value, ceiling) / ceiling) * (height - 14)
+      context.beginPath()
+      values.forEach((value, index) =>
+        index === 0 ? context.moveTo(px(index), py(value)) : context.lineTo(px(index), py(value))
+      )
+      context.strokeStyle = color
+      context.lineWidth = 1.6
+      context.stroke()
+      context.fillStyle = color
+      context.beginPath()
+      context.arc(px(values.length - 1), py(values[values.length - 1]), 2.2, 0, Math.PI * 2)
+      context.fill()
     }
 
     draw()
@@ -138,39 +139,75 @@ function Row({ label, value, wrap }: { label: string; value: string; wrap?: bool
   return (
     <div className="border-border-subtle flex items-baseline justify-between gap-3 border-b border-dashed py-1.5 last:border-b-0">
       <span className="text-foreground-tertiary shrink-0 text-xs">{label}</span>
-      <span className={`font-mono text-xs text-right ${wrap ? 'break-all' : ''}`}>{value}</span>
+      <span className={`text-right font-mono text-xs ${wrap ? 'break-all' : ''}`}>{value}</span>
     </div>
   )
 }
 
 export function ModelMonitorPanel({ active }: { active: boolean }) {
+  const [targets, setTargets] = useState<Target[]>([])
+  const [port, setPort] = useState<number | null>(null)
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null)
-  const [series, setSeries] = useState<Point[]>([])
-  const [error, setError] = useState<string | null>(null)
-  const lastT = useRef(0)
+  const [points, setPoints] = useState<Point[]>([])
+  const [failure, setFailure] = useState<string | null>(null)
 
+  // Discovery: llama-server may be started (and stopped) at any time on any port.
   useEffect(() => {
     if (!active) return
     let cancelled = false
+
+    const discover = async () => {
+      try {
+        const result = await ipcApi.request('local_model.monitor_targets')
+        if (cancelled) return
+        setTargets(result.targets)
+        setPort((current) =>
+          current && result.targets.some((entry) => entry.port === current)
+            ? current
+            : (result.targets[0]?.port ?? null)
+        )
+      } catch (error) {
+        if (!cancelled) setFailure(error instanceof Error ? error.message : String(error))
+      }
+    }
+
+    void discover()
+    const timer = setInterval(discover, DISCOVERY_MS)
+    return () => {
+      cancelled = true
+      clearInterval(timer)
+    }
+  }, [active])
+
+  // Sampling for the selected instance.
+  useEffect(() => {
+    if (!active || port === null) return
+    let cancelled = false
     let timer: ReturnType<typeof setTimeout> | null = null
+    setPoints([])
 
     const pull = async () => {
       try {
-        const response = await fetch(`${MONITOR_ORIGIN}/api/snapshot?since=${lastT.current}`, { cache: 'no-store' })
-        if (!response.ok) throw new Error(`HTTP ${response.status}`)
-        const data = (await response.json()) as Snapshot
+        const next = await ipcApi.request('local_model.monitor_snapshot', { port })
         if (cancelled) return
-        setSnapshot(data)
-        setError(null)
-        if (data.series?.length) {
-          lastT.current = data.series[data.series.length - 1][0]
-          setSeries((current) => [...current, ...data.series!].slice(-MAX_POINTS))
+        setSnapshot(next)
+        setFailure(next.online ? null : next.error)
+        if (next.online && next.now) {
+          const now = next.now
+          setPoints((current) =>
+            [
+              ...current,
+              {
+                t: Date.now(),
+                gen: now.gen ?? 0,
+                gpu: now.gpu?.util ?? 0,
+                ctx: now.ctxTotal > 0 ? (now.ctxNow / now.ctxTotal) * 100 : 0
+              }
+            ].slice(-MAX_POINTS)
+          )
         }
-      } catch (cause) {
-        if (!cancelled) {
-          setError(cause instanceof Error ? cause.message : String(cause))
-          setSnapshot((current) => (current ? { ...current, online: false } : { online: false }))
-        }
+      } catch (error) {
+        if (!cancelled) setFailure(error instanceof Error ? error.message : String(error))
       } finally {
         if (!cancelled) timer = setTimeout(pull, POLL_MS)
       }
@@ -181,47 +218,77 @@ export function ModelMonitorPanel({ active }: { active: boolean }) {
       cancelled = true
       if (timer) clearTimeout(timer)
     }
-  }, [active])
+  }, [active, port])
 
   const now = snapshot?.now
   const gpu = now?.gpu
   const online = Boolean(snapshot?.online)
   const modelName = useMemo(() => {
-    const raw = (now?.model?.alias ?? '').trim() || (now?.model?.path ?? '').trim()
-    return (
-      raw
-        .split(/[\\/]/)
-        .pop()
-        ?.replace(/\.gguf$/i, '') || '—'
-    )
-  }, [now])
+    const raw = snapshot?.target?.model ?? ''
+    return raw.replace(/\.gguf$/i, '') || '—'
+  }, [snapshot])
 
-  const genSeries = useMemo(() => series.map((p) => p[1]).filter((v) => Number.isFinite(v)), [series])
-  const gpuSeries = useMemo(() => series.map((p) => p[5]).filter((v) => Number.isFinite(v)), [series])
-  const ctxSeries = useMemo(() => series.map((p) => p[3]).filter((v) => Number.isFinite(v)), [series])
+  const genSeries = useMemo(() => points.map((point) => point.gen), [points])
+  const gpuSeries = useMemo(() => points.map((point) => point.gpu), [points])
+  const ctxSeries = useMemo(() => points.map((point) => point.ctx), [points])
 
-  const vramPct = gpu?.memTotal ? ((gpu.memUsed ?? 0) / gpu.memTotal) * 100 : 0
-  const params = now?.slot?.params ?? {}
+  const ramPct = now && now.ramTotalGB > 0 ? (now.ramUsedGB / now.ramTotalGB) * 100 : 0
+  const params = now?.params ?? {}
 
   return (
     <div className="text-foreground flex h-full min-h-0 flex-col gap-3 overflow-y-auto p-4 text-sm">
-      <div className="flex flex-wrap items-center gap-2 border-border-subtle border-b pb-2.5">
+      <div className="border-border-subtle flex flex-wrap items-center gap-2 border-b pb-2.5">
         <span className={`size-2 shrink-0 rounded-full ${online ? 'bg-success' : 'bg-error'}`} aria-hidden />
-        <span className="text-foreground-tertiary truncate rounded-full border border-border-subtle px-2 py-0.5 text-[11px]">
-          {modelName}
-          {now?.model?.ftype ? ` · ${String(now.model.ftype).toUpperCase()}` : ''}
-        </span>
-        <span className="text-foreground-tertiary rounded-full border border-border-subtle px-2 py-0.5 text-[11px]">
-          上下文 {now?.ctxTotal ? `${Math.round(now.ctxTotal / 1024)}K` : '—'}
-        </span>
-        <span className="text-foreground-tertiary ml-auto text-[11px]">{online ? '运行中' : '监控服务未启动'}</span>
+        <span className="truncate text-xs font-medium">{modelName}</span>
+        {now ? (
+          <span className="text-foreground-tertiary rounded-full border border-border-subtle px-2 py-0.5 text-[11px]">
+            端口 {port} · PID {snapshot?.target?.pid ?? '—'}
+          </span>
+        ) : null}
+        {targets.length > 1 ? (
+          <select
+            aria-label="选择本地模型实例"
+            value={port ?? ''}
+            onChange={(event) => setPort(Number(event.target.value))}
+            className="border-border-subtle bg-card text-foreground ml-auto rounded-md border px-1.5 py-0.5 text-[11px]">
+            {targets.map((entry) => (
+              <option key={entry.port} value={entry.port}>
+                {entry.port} · {entry.model ?? entry.pid}
+              </option>
+            ))}
+          </select>
+        ) : (
+          <span className="text-foreground-tertiary ml-auto text-[11px]">{online ? '运行中' : '未连接'}</span>
+        )}
       </div>
 
-      {error && !online ? (
-        <div className="rounded-xl border border-error-border bg-error-subtle px-3.5 py-3 text-xs">
-          无法连接 {MONITOR_ORIGIN}
-          <div className="text-foreground-tertiary mt-1 break-all font-mono">{error}</div>
-          <div className="text-foreground-tertiary mt-1">请先启动本地模型监控服务（18090 端口）。</div>
+      {!online ? (
+        <div className="border-border-subtle bg-card rounded-xl border px-3.5 py-3 text-xs">
+          {targets.length === 0 ? (
+            <>
+              <div className="font-medium">没有发现运行中的 llama-server</div>
+              <div className="text-foreground-tertiary mt-1">
+                面板会自己找进程和端口，启动本地模型后约 5 秒内自动连上，不需要填端口。
+              </div>
+              <div className="text-foreground-tertiary mt-1">
+                想看到 tok/s 与 MTP，请给 llama-server 加 <code className="font-mono">--metrics</code> 启动参数。
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="font-medium">已发现实例，但连不上</div>
+              <div className="text-foreground-tertiary mt-1 break-all font-mono">
+                {failure ?? snapshot?.error ?? '—'}
+              </div>
+            </>
+          )}
+        </div>
+      ) : null}
+
+      {online && snapshot && !snapshot.metricsSupported ? (
+        <div className="border-warning-border bg-warning-subtle rounded-xl border px-3.5 py-2.5 text-xs">
+          llama-server 未开启 <code className="font-mono">--metrics</code>：生成速度、MTP
+          与累计计数不可用，其余指标正常。
         </div>
       ) : null}
 
@@ -263,8 +330,10 @@ export function ModelMonitorPanel({ active }: { active: boolean }) {
           </div>
           <div className="bg-accent mt-2 h-1.5 overflow-hidden rounded">
             <div
-              className={vramPct > 90 ? 'bg-error h-full' : 'bg-warning h-full'}
-              style={{ width: `${Math.min(100, Math.max(0, vramPct))}%` }}
+              className={
+                gpu && gpu.memTotal > 0 && gpu.memUsed / gpu.memTotal > 0.9 ? 'bg-error h-full' : 'bg-warning h-full'
+              }
+              style={{ width: `${gpu && gpu.memTotal > 0 ? Math.min(100, (gpu.memUsed / gpu.memTotal) * 100) : 0}%` }}
             />
           </div>
           <div className="mt-3 grid grid-cols-3 gap-2 text-center">
@@ -289,7 +358,7 @@ export function ModelMonitorPanel({ active }: { active: boolean }) {
 
         <div className="bg-card rounded-xl border border-border-subtle px-3.5 py-3">
           <Row label="CPU" value={`${fmt(now?.cpu, 0)} %`} />
-          <Row label="内存" value={`${fmt(now?.ramUsedGB)} / ${fmt(now?.ramTotalGB)} GB`} />
+          <Row label="内存" value={`${fmt(now?.ramUsedGB)} / ${fmt(now?.ramTotalGB)} GB (${fmt(ramPct, 0)}%)`} />
           <Row label="llama-server 内存" value={now?.proc ? `${now.proc.memMB} MB · PID ${now.proc.pid}` : '—'} />
           <Row label="请求（处理 / 排队）" value={`${now?.processing ?? 0} / ${now?.deferred ?? 0}`} />
           <Row label="累计生成 / 预填充" value={`${now?.tokTotal ?? 0} / ${now?.promptTotal ?? 0}`} />
@@ -305,14 +374,14 @@ export function ModelMonitorPanel({ active }: { active: boolean }) {
       <div className="grid gap-2.5 xl:grid-cols-2">
         <div className="bg-card rounded-xl border border-border-subtle px-3.5 py-3">
           <div className="text-foreground-tertiary mb-1 flex items-baseline justify-between text-[11px]">
-            <span>Token 生成速度 · 30 分钟</span>
+            <span>Token 生成速度</span>
             <span className="font-mono">峰值 {fmt(genSeries.length ? Math.max(...genSeries) : null)}</span>
           </div>
           <Sparkline points={genSeries} color="#35e0c8" />
         </div>
         <div className="bg-card rounded-xl border border-border-subtle px-3.5 py-3">
           <div className="text-foreground-tertiary mb-1 flex items-baseline justify-between text-[11px]">
-            <span>GPU 利用率 · 30 分钟</span>
+            <span>GPU 利用率</span>
             <span className="font-mono">峰值 {fmt(gpuSeries.length ? Math.max(...gpuSeries) : null, 0)}%</span>
           </div>
           <Sparkline points={gpuSeries} color="#a78bfa" max={100} />
@@ -321,7 +390,7 @@ export function ModelMonitorPanel({ active }: { active: boolean }) {
 
       <div className="bg-card rounded-xl border border-border-subtle px-3.5 py-3">
         <div className="text-foreground-tertiary mb-1 flex items-baseline justify-between text-[11px]">
-          <span>上下文占用 · 30 分钟</span>
+          <span>上下文占用</span>
           <span className="font-mono">峰值 {fmt(ctxSeries.length ? Math.max(...ctxSeries) : null, 0)}%</span>
         </div>
         <Sparkline points={ctxSeries} color="#fbbf24" max={100} />

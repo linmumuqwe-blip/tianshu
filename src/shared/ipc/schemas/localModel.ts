@@ -55,5 +55,57 @@ export const localModelRequestSchemas = {
   'local_model.cancel': defineRoute({ input: bundleInput, output: z.void() }),
   // `removed: false` means the model was kept because something still depends on it
   // (an embedding model still wired to a knowledge base); the weights are not deleted.
-  'local_model.remove': defineRoute({ input: bundleInput, output: z.object({ removed: z.boolean() }) })
+  'local_model.remove': defineRoute({ input: bundleInput, output: z.object({ removed: z.boolean() }) }),
+  // llama-server binds a different port per mount, so the renderer asks main which
+  // instance is running instead of assuming a fixed port.
+  'local_model.monitor_targets': defineRoute({
+    input: z.void(),
+    output: z.object({
+      targets: z.array(z.object({ pid: z.number(), port: z.number(), model: z.string().nullable() }))
+    })
+  }),
+  'local_model.monitor_snapshot': defineRoute({
+    input: z.object({ port: z.number() }),
+    output: z.object({
+      online: z.boolean(),
+      target: z.object({ pid: z.number(), port: z.number(), model: z.string().nullable() }).nullable(),
+      metricsSupported: z.boolean(),
+      error: z.string().nullable(),
+      now: z
+        .object({
+          gen: z.number().nullable(),
+          prefill: z.number().nullable(),
+          mtp: z.number().nullable(),
+          ctxNow: z.number(),
+          ctxTotal: z.number(),
+          processing: z.number(),
+          deferred: z.number(),
+          tokTotal: z.number(),
+          promptTotal: z.number(),
+          pos0: z.number(),
+          pos1: z.number(),
+          cpu: z.number(),
+          ramUsedGB: z.number(),
+          ramTotalGB: z.number(),
+          proc: z.object({ pid: z.number(), memMB: z.number() }).nullable(),
+          params: z.record(z.string(), z.unknown()),
+          gpu: z
+            .object({
+              index: z.number(),
+              name: z.string(),
+              memUsed: z.number(),
+              memTotal: z.number(),
+              util: z.number().nullable(),
+              temp: z.number().nullable(),
+              power: z.number().nullable(),
+              pcieGen: z.string().nullable(),
+              pcieWidth: z.string().nullable(),
+              clkSm: z.number().nullable(),
+              clkMem: z.number().nullable()
+            })
+            .nullable()
+        })
+        .nullable()
+    })
+  })
 }

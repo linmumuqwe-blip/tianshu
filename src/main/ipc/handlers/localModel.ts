@@ -1,5 +1,6 @@
 import { application } from '@application'
 import { regionService } from '@main/services/RegionService'
+import { listLocalModelTargets, sampleLocalModel } from '@main/utils/localModelMonitor'
 import type { localModelRequestSchemas } from '@shared/ipc/schemas/localModel'
 import type { IpcHandlersFor } from '@shared/ipc/types'
 
@@ -16,5 +17,7 @@ export const localModelHandlers: IpcHandlersFor<typeof localModelRequestSchemas>
       .download(id, async () => ((await regionService.isInChina()) ? 'china-first' : 'global-first'))
   }),
   'local_model.cancel': async ({ id }) => application.get('LocalModelService').cancel(id),
-  'local_model.remove': async ({ id }) => application.get('LocalModelService').remove(id)
+  'local_model.remove': async ({ id }) => application.get('LocalModelService').remove(id),
+  'local_model.monitor_targets': async () => ({ targets: await listLocalModelTargets() }),
+  'local_model.monitor_snapshot': async ({ port }) => sampleLocalModel(port)
 }
