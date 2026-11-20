@@ -978,8 +978,14 @@ class ModelService {
       )
     }
 
+    // A locally added model usually carries its .gguf path as the name; persist the file name
+    // instead so no list ever renders a filesystem path. The model id still goes out untouched.
+    const normalizedItems = items.map((item) =>
+      item.dto.name === undefined ? item : { ...item, dto: { ...item.dto, name: displayModelName(item.dto.name) } }
+    )
+
     const db = application.get('DbService').getDb()
-    const values = items.map(({ dto, registryData }) => this.buildCreateValues(dto, registryData))
+    const values = normalizedItems.map(({ dto, registryData }) => this.buildCreateValues(dto, registryData))
 
     const rows = withSqliteErrors(
       () =>
@@ -998,8 +1004,8 @@ class ModelService {
       createModelsSqliteHandlers(values)
     )
 
-    if (items.length === 1) {
-      const [{ dto, registryData }] = items
+    if (normalizedItems.length === 1) {
+      const [{ dto, registryData }] = normalizedItems
       const firstValue = values[0]
 
       if (registryData?.presetModel) {
@@ -1045,7 +1051,8 @@ class ModelService {
       throw DataApiErrorFactory.notFound('Model', `${providerId}/${modelId}`)
     }
 
-    const updates = this.buildUpdatesTx(db, existing, dto)
+    const normalizedDto = dto.name === undefined ? dto : { ...dto, name: displayModelName(dto.name) }
+    const updates = this.buildUpdatesTx(db, existing, normalizedDto)
 
     if (Object.keys(updates).length === 0) {
       return this.enrichRowsFromRegistryTx(db, [existing])[0]
