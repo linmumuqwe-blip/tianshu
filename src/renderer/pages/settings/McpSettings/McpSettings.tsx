@@ -46,6 +46,7 @@ import {
   useMcpRegistryState
 } from './McpServerFields'
 import McpToolsSection from './McpTool'
+import { formatServerVersion } from './serverVersion'
 import { useMcpServerTrust } from './useMcpServerTrust'
 import { toUpdateMcpServerDto } from './utils'
 
@@ -632,7 +633,9 @@ const McpSettingsContent: React.FC<McpSettingsContentProps> = ({ server, updateM
                         {t('common.retry')}
                       </Button>
                     )}
-                    {serverVersion && <VersionText>{serverVersion}</VersionText>}
+                    {formatServerVersion(serverVersion) ? (
+                      <VersionText title={serverVersion ?? undefined}>{formatServerVersion(serverVersion)}</VersionText>
+                    ) : null}
                   </Flex>
                 </Flex>
                 <Flex className="shrink-0 items-center">

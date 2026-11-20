@@ -23,6 +23,7 @@ import type { UpdateMcpServerDto } from '@shared/data/api/schemas/mcpServers'
 import type { McpServer } from '@shared/data/types/mcpServer'
 
 import { resolveBuiltinMcpDisplay } from './builtinMcpDisplay'
+import { formatServerVersion } from './serverVersion'
 import { useMcpServerTrust } from './useMcpServerTrust'
 
 const logger = loggerService.withContext('McpServerCard')
@@ -177,7 +178,7 @@ const McpServerCard: FC<McpServerCardProps> = ({ server, onEdit }) => {
 
   const display = resolveBuiltinMcpDisplay(server.name)
   const DisplayIcon = display?.icon
-  const versionLabel = version && version.length <= 20 && !version.includes('/') ? version : null
+  const versionLabel = formatServerVersion(version)
   const detail = server.description || display?.description || server.command || server.baseUrl
   const isLoading = loading
 
@@ -260,13 +261,12 @@ const McpServerCard: FC<McpServerCardProps> = ({ server, onEdit }) => {
                 {display?.label ?? server.name}
               </ServerNameText>
               {versionLabel ? (
-                <Tooltip content={version}>
-                  <Badge
-                    variant="secondary"
-                    className="text-muted-foreground max-w-28 min-w-0 border-0 bg-secondary px-1.5 py-px text-xs font-normal text-ellipsis">
-                    {versionLabel}
-                  </Badge>
-                </Tooltip>
+                <Badge
+                  variant="secondary"
+                  title={version ?? undefined}
+                  className="text-muted-foreground max-w-28 min-w-0 border-0 bg-secondary px-1.5 py-px text-xs font-normal text-ellipsis">
+                  {versionLabel}
+                </Badge>
               ) : null}
               <MetaBadge className={getTypeBadgeClass()}>{typeLabel}</MetaBadge>
             </div>
