@@ -462,7 +462,7 @@ export const CodeBlockView: React.FC<Props> = memo((props) => {
 
   if (isInSpecialView) {
     return (
-      <div data-ui="part:code-block" className="relative w-full min-w-0">
+      <div data-ui="part:code-block" className="relative w-full min-w-0" style={codeBlockStyle}>
         <BlockCard
           title={t(specialViewTitleKey(language))}
           actions={showToolbar ? <CodeToolbar tools={tools} inline /> : undefined}

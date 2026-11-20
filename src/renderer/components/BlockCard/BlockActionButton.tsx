@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { type ReactNode } from 'react'
 
 import { cn } from '@renderer/utils/style'
 
@@ -9,9 +9,16 @@ export interface BlockActionButtonProps {
   disabled?: boolean
 }
 
-export function BlockActionButton({ label, icon, onClick, disabled = false }: BlockActionButtonProps) {
+export const BlockActionButton = function BlockActionButton({
+  ref,
+  label,
+  icon,
+  onClick,
+  disabled = false
+}: BlockActionButtonProps & { ref?: React.RefObject<HTMLButtonElement | null> }) {
   return (
     <button
+      ref={ref}
       type="button"
       aria-label={label}
       title={label}

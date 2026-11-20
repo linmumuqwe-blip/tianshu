@@ -35,12 +35,19 @@ export function BlockCard({
 }: BlockCardProps) {
   const [expanded, setExpanded] = useState(false)
   const panelRef = useRef<HTMLDivElement>(null)
-  const restoreFocusRef = useRef<HTMLElement | null>(null)
+  const expandRef = useRef<HTMLButtonElement>(null)
+  const wasExpanded = useRef(false)
 
   useEffect(() => {
-    if (!expanded) return
+    if (!expanded) {
+      if (wasExpanded.current) {
+        wasExpanded.current = false
+        window.setTimeout(() => expandRef.current?.focus(), 0)
+      }
+      return
+    }
 
-    restoreFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    wasExpanded.current = true
     const previousOverflow = document.body.style.overflow
     document.body.style.overflow = 'hidden'
 
@@ -60,7 +67,6 @@ export function BlockCard({
       document.removeEventListener('keydown', onKeyDown)
       document.body.style.overflow = previousOverflow
       window.clearTimeout(focusTimer)
-      restoreFocusRef.current?.focus?.()
     }
   }, [expanded])
 
@@ -68,7 +74,7 @@ export function BlockCard({
     <>
       {actions}
       {expandable ? (
-        <BlockActionButton label={expandLabel} icon={<Maximize2 />} onClick={() => setExpanded(true)} />
+        <BlockActionButton ref={expandRef} label={expandLabel} icon={<Maximize2 />} onClick={() => setExpanded(true)} />
       ) : null}
     </>
   )
@@ -98,7 +104,7 @@ export function BlockCard({
         ref={panelRef}
         role="dialog"
         aria-modal="true"
-        aria-label={dialogLabel}
+        aria-label={dialogLabel ?? (typeof title === 'string' ? title : undefined)}
         className="group flex max-h-full w-full max-w-6xl flex-col overflow-hidden rounded-xl border border-border bg-background shadow-2xl">
         <BlockHeader
           title={title}

@@ -89,7 +89,9 @@ const MarkdownTable: React.FC<Props> = ({ children, node }) => {
       const link = document.createElement('a')
       link.href = dataUrl
       link.download = `table-${Date.now()}.png`
+      document.body.appendChild(link)
       link.click()
+      link.remove()
     } catch (error) {
       logger.error('Failed to download table as PNG', { error })
       actions?.notifyError?.(t('message.error.table.invalid'))
