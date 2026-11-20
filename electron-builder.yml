@@ -233,19 +233,17 @@ artifactBuildCompleted: scripts/packaging/artifact-build-completed.js
 releaseInfo:
   releaseNotes: |-
     <!--LANG:en-->
-    Tianshu 2.2.16 - Long connector names stay inside the card
+    Tianshu 2.2.17 - Version ids stay out of the detail header
 
-    🀄 Tianshu fork - build 33 (this build)
+    🀄 Tianshu fork - build 34 (this build)
 
-    - [MCP] A server that reports a long `serverInfo.version` (GitHub reports `github-mcp-server/remote-<hash>`) no longer stretches its connector card: the version badge is capped and ellipsised, the server name keeps its space, and the card clips anything wider than itself.
-    - [MCP] The version text on the server detail page truncates the same way instead of pushing the header row out of view.
+    - [MCP] The server detail page now applies the same rule as the card: only a short, version-looking `serverInfo.version` (up to 20 characters, no "/") is shown. A server that reports an installation id such as `github-mcp-server/remote-<hash>` no longer prints it next to the title; hover the card badge to read the raw value when it does fit.
 
     <!--LANG:zh-CN-->
-    天枢 2.2.16 - 长名称不再撑破连接器卡片
+    天枢 2.2.17 - 详情页不再显示安装 ID
 
-    🀄 天枢定制（本版为第 33 次构建）
+    🀄 天枢定制（本版为第 34 次构建）
 
-    - [MCP] 服务器上报的 `serverInfo.version` 很长时（GitHub 上报的是 `github-mcp-server/remote-<hash>`），卡片不再被撑开：版本徽标限制宽度并省略，服务器名称保留自己的空间，卡片裁掉超出部分。
-    - [MCP] 服务器详情页的版本文字同样改为截断，不再把标题行挤出可视区。
+    - [MCP] 服务器详情页套用与卡片相同的规则：只有长度不超过 20 字符、且不含「/」的短版本号才显示。像 GitHub 那样把安装 ID（`github-mcp-server/remote-<hash>`）写进 `serverInfo.version` 的服务器，不会再把它印在标题旁边。
 
     <!--LANG:END-->
