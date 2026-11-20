@@ -35,6 +35,7 @@ import {
 import type { Provider } from '@shared/data/types/provider'
 import { formatApiHost, formatOllamaApiHost, withoutTrailingApiVersion, withoutTrailingSlash } from '@shared/utils/api'
 import { deriveModelGroupName } from '@shared/utils/model'
+import { displayModelName } from '@shared/utils/modelName'
 import {
   isAIGatewayProvider,
   isGeminiProvider,
@@ -201,7 +202,7 @@ function toModel(apiModelId: string, provider: Provider, extra?: Partial<Model>)
     id: createUniqueModelId(provider.id, safeModelId),
     providerId: provider.id,
     apiModelId,
-    name: extra?.name || apiModelId,
+    name: extra?.name || displayModelName(apiModelId),
     group: extra?.group || defaultGroup(apiModelId, provider.id),
     ownedBy: extra?.ownedBy,
     description: extra?.description,

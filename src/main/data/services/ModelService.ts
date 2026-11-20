@@ -51,6 +51,7 @@ import type {
   RuntimeReasoning
 } from '@shared/data/types/model'
 import { createUniqueModelId, MODEL_CAPABILITY, ReasoningConfigSchema } from '@shared/data/types/model'
+import { displayModelName } from '@shared/utils/modelName'
 
 const logger = loggerService.withContext('DataApi:ModelService')
 const SQLITE_INARRAY_CHUNK = 500
@@ -853,7 +854,9 @@ class ModelService {
             ...(row.reasoning?.defaultEffort !== undefined ? { defaultEffort: row.reasoning.defaultEffort } : {})
           }
         else if (model.reasoning) updates.reasoning = undefined
-        return Object.keys(updates).length > 0 ? { ...model, ...updates } : model
+        return Object.keys(updates).length > 0
+          ? { ...model, ...updates, name: displayModelName(model.name) }
+          : { ...model, name: displayModelName(model.name) }
       } catch (error) {
         // A registry-lookup failure must not silently strip a model's
         // imageGeneration / capabilities — log so a real registry/IO fault
@@ -863,7 +866,7 @@ class ModelService {
           modelId,
           error
         })
-        return model
+        return { ...model, name: displayModelName(model.name) }
       }
     })
   }
