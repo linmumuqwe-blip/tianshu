@@ -233,19 +233,19 @@ artifactBuildCompleted: scripts/packaging/artifact-build-completed.js
 releaseInfo:
   releaseNotes: |-
     <!--LANG:en-->
-    Tianshu 2.2.21 - Monitor follows the model it is actually running
+    Tianshu 2.2.22 - Monitor theme switch, path-free local model names
 
-    🀄 Tianshu fork - build 38 (this build)
+    🀄 Tianshu fork - build 39 (this build)
 
-    - [Agent] The local model monitor no longer talks to a fixed 127.0.0.1:18090 service. Main discovers the running `llama-server.exe` (PID, `--port`, falling back to the listening socket), then samples `/props`, `/slots` and `/metrics` itself, so a different model on a different port is picked up within a few seconds with no configuration. Multiple instances get a picker; no instance shows how to start one.
-    - [Agent] When llama-server runs without `--metrics`, the pane says which numbers are unavailable instead of showing zeros.
+    - [Agent] The local model monitor gained a sun/moon button in its header: one click flips that pane between its light and its dark palette (remembered across restarts). The palette applies only inside the pane, so every other page keeps following the app theme.
+    - [Models] Adding a local model no longer stores the `.gguf` path as its name: create/update now persist the file name (without extension) when a name is supplied. The model id still goes to the provider untouched.
 
     <!--LANG:zh-CN-->
-    天枢 2.2.21 - 监控面板自动跟随实际运行的模型
+    天枢 2.2.22 - 监控主题开关、本地模型名不带路径
 
-    🀄 天枢定制（本版为第 38 次构建）
+    🀄 天枢定制（本版为第 39 次构建）
 
-    - [智能体] 本地模型监控不再连写死的 127.0.0.1:18090。改由主进程发现正在运行的 `llama-server.exe`（PID、`--port`，取不到就看监听端口），再直接采样 `/props`、`/slots`、`/metrics`；换模型、换端口几秒内自动跟上，不用配置。多实例时可切换；没有实例时给出启动提示。
-    - [智能体] llama-server 未带 `--metrics` 时，面板会说明哪些数字不可用，而不是显示 0。
+    - [智能体] 本地模型监控右上角新增日/月图标：点一下在该面板的浅色与深色配色之间切换，选择会被记住。配色只作用在面板内部，其他页面仍跟随应用主题，不受影响。
+    - [模型] 添加本地模型时不再把 `.gguf` 路径存成名字：创建与编辑都会落库为文件名（去掉扩展名）。发给提供方的模型 ID 不变。
 
     <!--LANG:END-->
