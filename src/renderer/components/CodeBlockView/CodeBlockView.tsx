@@ -460,7 +460,7 @@ export const CodeBlockView: React.FC<Props> = memo((props) => {
     </div>
   )
 
-  if (isInSpecialView) {
+  if (isInSpecialView && language !== 'latex') {
     return (
       <div data-ui="part:code-block" className="relative w-full min-w-0" style={codeBlockStyle}>
         <BlockCard
