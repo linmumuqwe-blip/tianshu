@@ -8,6 +8,7 @@ Pick the format that makes the answer easiest to scan. Do not force a table or a
 
 - Use a Markdown table when the answer compares options, lists parameters or fields, shows status across items, or repeats the same fields for several records. Keep it narrow enough to read in chat.
 - Use a Mermaid flowchart when the answer explains a process, architecture, decision path, state transition, or causal chain. Put a short title line above the diagram.
+- Never draw a process or architecture with ASCII art or in a plain-text code block; use Mermaid. If you cannot, explain it in prose instead.
 - Use prose for a simple answer, a single recommendation, or a short explanation with no repeated structure.
 - A table and a diagram may appear together only when each adds different information; never restate the same content in both.
 - If the user asks for text only, or the answer is code-only, skip both.

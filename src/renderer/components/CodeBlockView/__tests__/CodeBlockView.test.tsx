@@ -57,6 +57,17 @@ vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: mocks.t })
 }))
 
+const textArchitecture = `┌─────────────────────┐
+│ API Gateway /       │
+│ Frontend            │
+└─────────────────────┘
+          │
+          ▼
+┌─────────────────────┐
+│ Quota-Manager       │
+│ (微服务 / 云函数)    │
+└─────────────────────┘`
+
 describe('CodeBlockView', () => {
   it('renders a Mermaid diagram inside a titled block card', async () => {
     render(
@@ -67,6 +78,18 @@ describe('CodeBlockView', () => {
 
     expect(screen.getByText('chat.block.diagram')).toBeVisible()
     expect(await screen.findByTestId('mermaid-preview')).toBeInTheDocument()
+  })
+
+  it('turns a text architecture diagram into a block card', () => {
+    render(
+      <CodeBlockView language="text" editable={false}>
+        {textArchitecture}
+      </CodeBlockView>
+    )
+
+    expect(screen.getByText('chat.block.diagram')).toBeVisible()
+    expect(screen.getByText('Quota-Manager')).toBeVisible()
+    expect(screen.getByRole('button', { name: 'html_artifacts.code' })).toBeVisible()
   })
 
   it('keeps the sticky toolbar attached to the message scroll container', () => {

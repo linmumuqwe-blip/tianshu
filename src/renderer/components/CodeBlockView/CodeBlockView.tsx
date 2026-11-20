@@ -35,6 +35,8 @@ import CodeViewer from '@renderer/components/CodeViewer'
 import { FileIcon } from '@renderer/components/icons/FileIcon'
 import ImageViewer from '@renderer/components/ImageViewer'
 import { LazyCodeEditor } from '@renderer/components/LazyCodeEditor'
+import { parseTextDiagram } from '@renderer/components/Preview/textDiagram'
+import { TextDiagramPreview } from '@renderer/components/Preview/TextDiagramPreview'
 import type { BasicPreviewHandles } from '@renderer/components/Preview/types'
 import { useCodeStyle } from '@renderer/hooks/useCodeStyle'
 import { pyodideService } from '@renderer/services/PyodideService'
@@ -181,6 +183,11 @@ export const CodeBlockView: React.FC<Props> = memo((props) => {
   const isInSpecialView = useMemo(() => {
     return hasSpecialView && viewMode === 'special'
   }, [hasSpecialView, viewMode])
+
+  const textDiagram = useMemo(() => {
+    if (isStreaming || !['text', 'plaintext', 'txt', 'ascii'].includes(language)) return null
+    return parseTextDiagram(source)
+  }, [isStreaming, language, source])
   const isEditing = canEdit && (viewMode === 'edit' || (viewMode === 'split' && viewState.previousMode === 'edit'))
 
   const [expandOverride, setExpandOverride] = useState(!codeCollapsible)
@@ -459,6 +466,14 @@ export const CodeBlockView: React.FC<Props> = memo((props) => {
       {showSourceView && sourceView}
     </div>
   )
+
+  if (textDiagram) {
+    return (
+      <div data-ui="part:code-block" className="relative w-full min-w-0">
+        <TextDiagramPreview nodes={textDiagram} source={source} />
+      </div>
+    )
+  }
 
   if (isInSpecialView && language !== 'latex') {
     return (
