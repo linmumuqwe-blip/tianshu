@@ -1,4 +1,4 @@
-import { ArrowLeft, Bot, FolderOpen, GitBranch, Waypoints } from 'lucide-react'
+import { ArrowLeft, Bot, FolderOpen, Gauge, GitBranch, Waypoints } from 'lucide-react'
 import { Globe } from 'lucide-react'
 import type { ReactNode } from 'react'
 import {
@@ -108,6 +108,7 @@ import { WebviewSecurityProfile } from '@shared/utils/webviewSecurity'
 
 import { useAgentMessageListProviderValue } from '../../messages/agentMessageListAdapter'
 import { AgentBrowserView } from './AgentBrowserView'
+import { ModelMonitorPanel } from './AgentModelMonitorPanel'
 import {
   type AgentPreviewUrlCandidate,
   type AgentPreviewUrlFrontier,
@@ -1732,10 +1733,25 @@ function resolveAgentTraceReadiness(scope: AgentRightPanelScope): RightPanelRead
 
 /** Stable capability registry; runtime messages are intentionally absent. */
 const TRACE_PANE_ID = 'trace'
+const MONITOR_PANE_ID = 'model-monitor'
 const BROWSER_PANE_ID = 'browser'
 const AGENT_RESOURCE_PANE_CAPABILITY = createResourcePaneCapability<AgentRightPanelScope>({
   instanceKey: 'agent-resources'
 })
+function AgentModelMonitorPane({ active }: RightPanelComponentProps<AgentRightPanelScope>) {
+  return active ? <ModelMonitorPanel active={active} /> : null
+}
+
+const AGENT_MONITOR_PANE_CAPABILITY = {
+  component: AgentModelMonitorPane,
+  resolve: () => ({
+    id: MONITOR_PANE_ID,
+    instanceKey: 'model-monitor',
+    title: '本地模型监控',
+    readiness: 'ready' as const
+  })
+} satisfies RightPanelCapability<AgentRightPanelScope>
+
 const AGENT_TRACE_PANE_CAPABILITY = {
   component: AgentTraceRightPanel,
   resolve: (scope: AgentRightPanelScope) => ({
@@ -1771,6 +1787,7 @@ const AGENT_RIGHT_PANEL_CAPABILITIES = [
   },
   AGENT_BROWSER_PANE_CAPABILITY,
   AGENT_TRACE_PANE_CAPABILITY,
+  AGENT_MONITOR_PANE_CAPABILITY,
   {
     component: AgentFlowRightPanel,
     resolve: (scope) => {
@@ -1816,6 +1833,7 @@ const AgentRightPaneShortcuts = memo(function AgentRightPaneShortcuts({
         <AgentDetailsContent />
       </AgentSessionDetailsToggle>
       <RightPanelShortcut tab={TRACE_PANE_ID} label={t('trace.label')} icon={<Waypoints className="size-3.5" />} />
+      <RightPanelShortcut tab={MONITOR_PANE_ID} label="本地模型监控" icon={<Gauge className="size-3.5" />} />
     </>
   )
 })
