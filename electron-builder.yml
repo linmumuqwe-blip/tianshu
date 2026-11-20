@@ -233,22 +233,20 @@ artifactBuildCompleted: scripts/packaging/artifact-build-completed.js
 releaseInfo:
   releaseNotes: |-
     <!--LANG:en-->
-    Tianshu 2.2.24 - Block Cards for Answers
+    Tianshu 2.2.25 - Architecture diagrams from plain text
 
-    🀄 Tianshu fork - build 41 (this build)
+    🀄 Tianshu fork - build 42 (this build)
 
-    - [Chat] Markdown tables in chat render as block cards with copy, Excel export, PNG download and fullscreen. Plain Markdown tables outside chat keep their previous appearance.
-    - [Chat] Mermaid, PlantUML, SVG and ECharts blocks render as block cards with a title and the existing copy/download/zoom toolbar; LaTeX previews are unchanged.
-    - [Formatting] The assistant now chooses the reply format: tables for comparisons, parameters and repeated records; Mermaid flowcharts for processes, architecture, decision paths and causal chains; prose for simple answers; never duplicates the same content in both.
+    - [Chat] A plain-text architecture diagram made of boxes and arrows is now recognised and rendered as a pastel flow card, with a source/diagram toggle. Ordinary text blocks are unchanged.
+    - [Formatting] The assistant is told to use Mermaid for processes and architecture instead of ASCII art; the plain-text fallback keeps older answers readable.
     - [Fork] All Tianshu customization is preserved.
 
     <!--LANG:zh-CN-->
-    天枢 2.2.24 - 回答里的表格与流程图卡片
+    天枢 2.2.25 - 纯文本架构图自动美化成流程图
 
-    🀄 天枢定制（本版为第 41 次构建）
+    🀄 天枢定制（本版为第 42 次构建）
 
-    - [对话] 聊天里的 Markdown 表格会渲染成卡片：复制、导出 Excel、下载 PNG、全屏；聊天之外的普通表格保持原样。
-    - [对话] Mermaid / PlantUML / SVG / ECharts 图会渲染成带标题的卡片，复用现有的复制/下载/放大工具栏；LaTeX 公式保持原样。
-    - [回答格式] 助手会根据内容选择表达方式：对比、参数、多行记录用表格；流程、架构、决策路径、因果链用 Mermaid 流程图；简单回答用正文；同一内容不重复两种形式。
+    - [对话] 由方框和箭头组成的纯文本架构图现在会被识别并渲染成柔和色流程图卡片，可在「代码 / 预览」之间切换；普通文本块保持原样。
+    - [回答格式] 助手被要求用 Mermaid 表达流程与架构，不再画 ASCII 图；纯文本回退让旧回答也能正常看。
     - [天枢] 保留全部天枢改造。
     <!--LANG:END-->
