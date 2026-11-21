@@ -50,6 +50,11 @@ export function renderSvgInShadowHost(
       width: 100%;
       height: 100%;
     }
+    /* Mermaid's default rectangle nodes look better rounded, matching the chat block cards. */
+    svg g.node rect {
+      rx: 10px;
+      ry: 10px;
+    }
   `
   if (fit === 'contain') {
     style.textContent += `

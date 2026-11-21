@@ -19,6 +19,7 @@ describe('renderSvgInShadowHost', () => {
     const shadowRoot = hostElement.shadowRoot!
 
     expect(shadowRoot.querySelector('style')).toBeInTheDocument()
+    expect(shadowRoot.querySelector('style')?.textContent).toContain('rx: 10px')
     expect(shadowRoot.querySelector('#first')).toBeInTheDocument()
 
     renderSvgInShadowHost('<svg id="second"></svg>', hostElement)

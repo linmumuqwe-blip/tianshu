@@ -16,6 +16,8 @@ Pick the format that makes the answer easiest to scan. Do not force a table or a
 When you use a flowchart:
 
 - Use a \`\`\`mermaid fenced block starting with \`flowchart TD\` (or \`LR\` when it reads better).
+- Use rounded nodes: write the node as identifier(label) with parentheses, not square brackets.
+- Keep each node label to one short line. Use \`<br/>\` only for a deliberate second line; shorten the label instead of letting Mermaid wrap it.
 - Use this pastel palette with classDef and class assignments:
   classDef blue fill:#dbeafe,stroke:#93c5fd,color:#1e3a8a;
   classDef green fill:#dcfce7,stroke:#86efac,color:#166534;
