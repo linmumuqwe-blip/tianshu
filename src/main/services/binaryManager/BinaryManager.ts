@@ -14,7 +14,7 @@ import { loggerService } from '@logger'
 import { BaseService, Injectable, Phase, ServicePhase } from '@main/core/lifecycle'
 import { isWin } from '@main/core/platform'
 import { regionService } from '@main/services/RegionService'
-import { reportTraceProgress } from '@main/services/TraceConsoleProgressBridge'
+import { isTraceConsoleOpen, reportTraceProgress } from '@main/services/TraceConsoleProgressBridge'
 import {
   dedupePathSegments,
   getBinaryIsolatedHomeEnv,
@@ -50,6 +50,8 @@ import { Semaphore } from '@shared/utils/async'
 
 import { claudeNpmRegistries, resolveClaudeNpmPackage } from './claudeNpm'
 import { sanitizedCommandError } from './commandError'
+import { formatMiseProgressDetail, miseProgressFraction, parseMiseProgressLine } from './miseProgress'
+import { runCommandStreaming } from './miseRunner'
 import { installToolDependencies } from './pipDependencies'
 import { provideManagedPython } from './pythonRuntime'
 import { measureToolInstalledSize } from './toolInstalledSize'
@@ -1198,6 +1200,8 @@ export class BinaryManager extends BaseService {
       // Pins the run to an already-resolved snapshot so a sequence of related
       // runs cannot straddle a rebuild triggered halfway through.
       snapshot?: IsolatedEnvSnapshot
+      // Opts into the streaming path so a caller can parse mise's step lines live.
+      onOutput?: (line: string) => void
     }
   ): Promise<{ stdout: string; stderr: string }> {
     if (!this.miseBin) {
@@ -1237,6 +1241,11 @@ export class BinaryManager extends BaseService {
     // cwd is always a throwaway tmp dir so mise never picks up a project-local
     // mise.toml from the main process's working directory.
     try {
+      // Streaming is opt-in and exists only to feed the trace console; the buffered
+      // execFile path stays the default so every other caller keeps its exact shape.
+      if (opts?.onOutput) {
+        return await runCommandStreaming(this.miseBin, args, { cwd: os.tmpdir(), env, timeoutMs, signal: opts.signal }, opts.onOutput)
+      }
       return await execFileAsync(this.miseBin, args, {
         cwd: os.tmpdir(),
         env,
@@ -1259,6 +1268,28 @@ export class BinaryManager extends BaseService {
         }
       }
       throw error
+    }
+  }
+
+  /**
+   * Reporter for mise's step lines, or undefined when no console is open.
+   *
+   * Returning undefined keeps the install on the buffered path: streaming a subprocess
+   * only to drop every event at the far end would cost without showing anything.
+   */
+  private toolInstallReporter(name: string): ((line: string) => void) | undefined {
+    if (!isTraceConsoleOpen()) return undefined
+    return (line) => {
+      const step = parseMiseProgressLine(line)
+      if (!step) return
+      reportTraceProgress({
+        id: `tool:${name}`,
+        kind: 'install',
+        label: name,
+        phase: 'progress',
+        fraction: miseProgressFraction(step),
+        detail: formatMiseProgressDetail(step)
+      })
     }
   }
 
@@ -1457,7 +1488,12 @@ export class BinaryManager extends BaseService {
     return runtimeBin
   }
 
-  private async installPipxTool(args: string[], pythonPath: string, includePrerelease: boolean): Promise<void> {
+  private async installPipxTool(
+    args: string[],
+    pythonPath: string,
+    includePrerelease: boolean,
+    onOutput?: (line: string) => void
+  ): Promise<void> {
     // mise's pipx backend shells out to uv, which honours UV_PYTHON — so mise
     // never needs a Python of its own, and none is passed to `mise use`.
     const pythonEnv = {
@@ -1470,7 +1506,7 @@ export class BinaryManager extends BaseService {
     // the user chose is used as-is, since retrying elsewhere would silently pull
     // packages from somewhere they did not ask for.
     const snapshot = await this.getIsolatedEnv()
-    const opts = { timeoutMs: MISE_INSTALL_TIMEOUT_MS, includePrerelease, snapshot }
+    const opts = { timeoutMs: MISE_INSTALL_TIMEOUT_MS, includePrerelease, snapshot, onOutput }
     if (!snapshot.usesDefaultChinaPipIndex) {
       await this.runMise(args, { ...opts, env: pythonEnv })
       return
@@ -1567,7 +1603,10 @@ export class BinaryManager extends BaseService {
       for (const [index, source] of registries.entries()) {
         try {
           const pkg = await resolveClaudeNpmPackage(source, requested)
-          await this.runMise(['use', '-g', pkg.toolSpec], { timeoutMs: MISE_INSTALL_TIMEOUT_MS })
+          await this.runMise(['use', '-g', pkg.toolSpec], {
+            timeoutMs: MISE_INSTALL_TIMEOUT_MS,
+            onOutput: this.toolInstallReporter(definition.name)
+          })
           await this.runMise(['reshim'])
           return await this.getInstalledVersion(definition.tool, pkg.version)
         } catch (error) {
@@ -1606,7 +1645,7 @@ export class BinaryManager extends BaseService {
     ]
 
     if (pythonPath) {
-      await this.installPipxTool(useArgs, pythonPath, includePrerelease)
+      await this.installPipxTool(useArgs, pythonPath, includePrerelease, this.toolInstallReporter(definition.name))
       await this.releaseMisePythonSelection()
       if (definition.pipDependencies?.length) {
         await this.enforcePipDependencies(definition, definition.pipDependencies)
@@ -1616,7 +1655,8 @@ export class BinaryManager extends BaseService {
         timeoutMs: MISE_INSTALL_TIMEOUT_MS,
         includePrerelease,
         shellOutNpm,
-        prependPath: runtimeBin
+        prependPath: runtimeBin,
+        onOutput: this.toolInstallReporter(definition.name)
       })
     }
     await this.runMise(['reshim'])

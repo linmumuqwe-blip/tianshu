@@ -23,6 +23,22 @@ export function reportTraceProgress(event: TraceConsoleProgressEvent): void {
 }
 
 /**
+ * Whether the console window is open right now.
+ *
+ * A closed console discards every event, so a producer that has to stream a subprocess
+ * (parsing its output to build the events) checks this first and stays on the plain
+ * buffered path when nobody is watching.
+ */
+export function isTraceConsoleOpen(): boolean {
+  try {
+    return application.get('TraceConsoleService').isOpen()
+  } catch {
+    // No service graph (tests) or no console service: nothing is being watched.
+    return false
+  }
+}
+
+/**
  * Report the start/end of a one-shot operation (an install, a backup, a translation).
  *
  * Percentages are optional — flows that can measure themselves call {@link reportTraceProgress}

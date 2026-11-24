@@ -50,7 +50,7 @@ export class TraceConsoleService extends BaseService {
    * times a second and every hop is a cross-process send, so sub-1% updates that arrive
    * within a quarter second of the previous one are dropped here rather than in the window.
    */
-  private readonly progressWatermarks = new Map<string, { at: number; fraction?: number }>()
+  private readonly progressWatermarks = new Map<string, { at: number; fraction?: number; detail?: string }>()
 
   protected async onInit() {
     const wm = application.get('WindowManager')
@@ -111,6 +111,19 @@ export class TraceConsoleService extends BaseService {
   }
 
   /**
+   * Whether a console window is attached right now.
+   *
+   * Producers use it to skip work they would only throw away: a closed console drops
+   * every progress event, so a caller that would have to stream a subprocess to produce
+   * them can stay on the cheap path instead.
+   */
+  public isOpen(): boolean {
+    if (!this.windowId) return false
+    const win = application.get('WindowManager').getWindow(this.windowId)
+    return Boolean(win && !win.isDestroyed())
+  }
+
+  /**
    * Push one download/install progress update to the console window.
    *
    * A no-op when the console is closed: producers call this unconditionally and must not
@@ -127,11 +140,14 @@ export class TraceConsoleService extends BaseService {
     const previous = this.progressWatermarks.get(event.id)
     if (event.phase === 'progress' && previous) {
       const moved = Math.abs((event.fraction ?? 0) - (previous.fraction ?? 0))
-      if (moved < 0.01 && now - previous.at < 250) return
+      // A producer that reports steps instead of bytes moves its detail text while the
+      // fraction stays put; dropping those would freeze the row mid-install.
+      const detailChanged = event.detail !== previous.detail
+      if (!detailChanged && moved < 0.01 && now - previous.at < 250) return
     }
 
     if (event.phase === 'done' || event.phase === 'error') this.progressWatermarks.delete(event.id)
-    else this.progressWatermarks.set(event.id, { at: now, fraction: event.fraction })
+    else this.progressWatermarks.set(event.id, { at: now, fraction: event.fraction, detail: event.detail })
 
     application.get('IpcApiService').send(windowId, 'trace_console.progress', event)
   }
