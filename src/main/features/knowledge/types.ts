@@ -1,4 +1,5 @@
 import type { JobType } from '@main/core/job/jobRegistry'
+import { reportTraceProgress } from '@main/services/TraceConsoleProgressBridge'
 import type { KnowledgeBase } from '@shared/data/types/knowledge'
 
 export type KnowledgeBaseDiscoveryScope =
@@ -77,11 +78,35 @@ export function toKnowledgeItemIds(itemIds: string[]): KnowledgeItemId[] {
 }
 
 export function reportKnowledgeProgress(
-  ctx: { reportProgress(progress: number, detail?: unknown): void },
+  ctx: { reportProgress(progress: number, detail?: unknown): void; jobId?: string },
   progress: number,
   detail: KnowledgeProgressDetail
 ): void {
   ctx.reportProgress(progress, detail)
+  reportKnowledgeTrace(ctx.jobId, progress, detail)
+}
+
+/**
+ * Mirror index progress into the trace console.
+ *
+ * Indexing a large base is the kind of job that looks frozen for minutes: the knowledge
+ * page shows a percentage behind a dialog the user has usually navigated away from. The
+ * console is where "what is the app doing right now" lives, so the same number goes there.
+ */
+function reportKnowledgeTrace(jobId: string | undefined, progress: number, detail: KnowledgeProgressDetail): void {
+  const percent = Math.max(0, Math.min(100, progress))
+  const files =
+    'currentFile' in detail && typeof detail.currentFile === 'number' && typeof detail.totalFiles === 'number'
+      ? ` ${detail.currentFile}/${detail.totalFiles}`
+      : ''
+  reportTraceProgress({
+    id: `knowledge:${jobId ?? 'index'}`,
+    kind: 'task',
+    label: 'knowledge index',
+    phase: percent >= 100 ? 'done' : percent <= 0 ? 'start' : 'progress',
+    fraction: percent / 100,
+    detail: `${detail.stage}${files}`
+  })
 }
 
 export function knowledgeQueueName(baseId: KnowledgeBaseId): string {

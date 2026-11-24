@@ -142,8 +142,14 @@ export class TraceConsoleService extends BaseService {
    * the coalescer so a row can never be left mid-flight.
    */
   public reportProgress(event: TraceConsoleProgressEvent): void {
-    // Recorded before the window check: the console is opened mid-operation far more often
-    // than it is opened first, and the recorded state is what makes that case show anything.
+    // Coalesced BEFORE the window check: an update too small to be worth sending is also
+    // not worth remembering. Without this the recording path would take every chunk of a
+    // model download while the send path dropped most of them.
+    if (!this.acceptUpdate(event)) return
+
+    // Recorded before the window check too: the console is opened mid-operation far more
+    // often than it is opened first, and the recorded state is what makes that case show
+    // anything at all.
     this.rememberProgress(event)
 
     const windowId = this.windowId
@@ -151,20 +157,29 @@ export class TraceConsoleService extends BaseService {
     const win = application.get('WindowManager').getWindow(windowId)
     if (!win || win.isDestroyed()) return
 
+    application.get('IpcApiService').send(windowId, 'trace_console.progress', event)
+  }
+
+  /**
+   * Coalescing rule shared by both the send and the record path.
+   *
+   * A model download reports per chunk; forwarding all of them would flood the window and
+   * churn the replay buffer. Sub-1% moves inside a quarter second are dropped, but a
+   * changed `detail` always passes — a step-style producer (an install) moves its text
+   * while the fraction stays put, and dropping those would freeze the row.
+   */
+  private acceptUpdate(event: TraceConsoleProgressEvent): boolean {
     const now = Date.now()
     const previous = this.progressWatermarks.get(event.id)
     if (event.phase === 'progress' && previous) {
       const moved = Math.abs((event.fraction ?? 0) - (previous.fraction ?? 0))
-      // A producer that reports steps instead of bytes moves its detail text while the
-      // fraction stays put; dropping those would freeze the row mid-install.
       const detailChanged = event.detail !== previous.detail
-      if (!detailChanged && moved < 0.01 && now - previous.at < 250) return
+      if (!detailChanged && moved < 0.01 && now - previous.at < 250) return false
     }
 
     if (event.phase === 'done' || event.phase === 'error') this.progressWatermarks.delete(event.id)
     else this.progressWatermarks.set(event.id, { at: now, fraction: event.fraction, detail: event.detail })
-
-    application.get('IpcApiService').send(windowId, 'trace_console.progress', event)
+    return true
   }
 
   /** Keep the newest update per operation, oldest operation evicted first. */

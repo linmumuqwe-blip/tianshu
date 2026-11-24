@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronRight, Copy, Pin, PinOff, Trash2, X } from 'lucide-react'
+import { ChevronDown, ChevronRight, Copy, Download, Pin, PinOff, Search, Trash2, X } from 'lucide-react'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -121,6 +121,8 @@ export default function TraceConsoleApp() {
   const [view, setView] = useState<ProjectionView | null>(null)
   const [pinned, setPinned] = useState(false)
   const [follow, setFollow] = useState(true)
+  const [filter, setFilter] = useState<'all' | 'active' | 'failed'>('all')
+  const [query, setQuery] = useState('')
 
   const scrollRef = useRef<HTMLDivElement>(null)
   /** Latest projection view, so the event handler can fold patches without re-subscribing. */
@@ -219,7 +221,7 @@ export default function TraceConsoleApp() {
     // Folding its patch onto the new view would land on a revision it does not belong to,
     // which reads as the log randomly resetting itself.
     if (payload.subscriptionId !== subscriptionRef.current) return
-    const update = payload.update as MessageProjectionUpdate
+    const update = payload.update
     // `applyMessageProjectionUpdate` checks kind and revision but not the topic, so a
     // same-shaped update for another conversation would otherwise be folded in.
     if (update.kind !== 'topic' || update.topicId !== topicId) return
@@ -276,6 +278,21 @@ export default function TraceConsoleApp() {
   }, [])
 
   const lines = log.lines
+
+  /**
+   * What the list shows. The log itself stays intact — filtering is a view, so clearing or
+   * exporting acts on everything while a long run is easy to read while it is still going.
+   */
+  const visibleLines = useMemo(() => {
+    const needle = query.trim().toLowerCase()
+    return lines.filter((line) => {
+      if (filter === 'active' && !line.streaming) return false
+      if (filter === 'failed' && line.kind !== 'error') return false
+      if (!needle) return true
+      return `${line.label} ${line.text}`.toLowerCase().includes(needle)
+    })
+  }, [lines, filter, query])
+
   const title = init?.title ?? null
   const statusLabel =
     status === 'attached'
@@ -312,6 +329,26 @@ export default function TraceConsoleApp() {
               className="rounded p-1 text-zinc-500 hover:bg-white/[0.06] hover:text-zinc-200"
               aria-label={t('trace.console.action.copyAll')}>
               <Copy className="size-3.5" />
+            </button>
+          </Tooltip>
+          <Tooltip content={t('trace.console.action.export')} placement="bottom" delay={400} asChild>
+            <button
+              type="button"
+              onClick={() => {
+                // A plain Blob download: the console is a normal window, so no IPC round
+                // trip or new main-process surface is needed to save its text.
+                const text = formatTraceLogForClipboard(visibleLines, t, formatTime)
+                const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)
+                const url = URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' }))
+                const anchor = document.createElement('a')
+                anchor.href = url
+                anchor.download = `trace-${stamp}.txt`
+                anchor.click()
+                URL.revokeObjectURL(url)
+              }}
+              className="rounded p-1 text-zinc-500 hover:bg-white/[0.06] hover:text-zinc-200"
+              aria-label={t('trace.console.action.export')}>
+              <Download className="size-3.5" />
             </button>
           </Tooltip>
           <Tooltip content={t('trace.console.action.clear')} placement="bottom" delay={400} asChild>
@@ -360,16 +397,48 @@ export default function TraceConsoleApp() {
         </div>
       </div>
 
+      <div className="flex h-7 shrink-0 items-center gap-1 border-b border-white/[0.06] bg-[#0c0f16] px-2">
+        {(['all', 'active', 'failed'] as const).map((option) => (
+          <button
+            key={option}
+            type="button"
+            onClick={() => setFilter(option)}
+            className={cn(
+              'rounded px-1.5 py-[1px] text-[10px]',
+              filter === option ? 'bg-white/[0.1] text-zinc-200' : 'text-zinc-500 hover:text-zinc-300'
+            )}>
+            {t(`trace.console.filter.${option}`)}
+          </button>
+        ))}
+        <label className="ml-2 flex min-w-0 flex-1 items-center gap-1 rounded bg-white/[0.04] px-1.5">
+          <Search className="size-3 shrink-0 text-zinc-600" />
+          <input
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder={t('trace.console.filter.search')}
+            className="min-w-0 flex-1 bg-transparent py-[2px] text-[10px] text-zinc-300 placeholder:text-zinc-600 focus:outline-none"
+          />
+        </label>
+      </div>
+
       <div ref={scrollRef} onScroll={onScroll} className="min-h-0 flex-1 overflow-y-auto px-3 py-2">
         {lines.length === 0 ? (
           <EmptyState hasTopic={!!topicId} />
+        ) : visibleLines.length === 0 ? (
+          <div className="flex h-full items-center justify-center text-[11px] text-zinc-600">
+            {t('trace.console.filter.empty')}
+          </div>
         ) : (
-          lines.map((line) => <LogRow key={line.id} line={line} formatTime={formatTime} />)
+          visibleLines.map((line) => <LogRow key={line.id} line={line} formatTime={formatTime} />)
         )}
       </div>
 
       <div className="flex h-6 shrink-0 items-center gap-3 border-t border-white/[0.06] bg-[#0e1119] px-3 text-[10px] text-zinc-600">
-        <span>{t('trace.console.footer.lines', { lines: lines.length })}</span>
+        <span>
+          {visibleLines.length === lines.length
+            ? t('trace.console.footer.lines', { lines: lines.length })
+            : t('trace.console.footer.linesFiltered', { shown: visibleLines.length, lines: lines.length })}
+        </span>
         {!follow ? (
           <button
             type="button"

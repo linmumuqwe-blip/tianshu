@@ -1,4 +1,5 @@
 import type { JobHandler, JobSettledEvent } from '@main/core/job/types'
+import { reportTraceProgress } from '@main/services/TraceConsoleProgressBridge'
 import type { JobSnapshot } from '@shared/data/api/schemas/jobs'
 import type { FileProcessingTask, FileProcessingTaskId } from '@shared/data/types/fileProcessing'
 
@@ -59,6 +60,26 @@ export function toFileProcessingTask(snapshot: JobSnapshot, progress: number): F
   }
 }
 
+/** Identity of one file-processing job in the trace console. */
+function traceTarget(jobId: string, input: FileProcessingJobPayload) {
+  return {
+    id: `file:${toFileProcessingTaskId(jobId)}`,
+    kind: 'task' as const,
+    // The file name reads better than an id, and it is what the user is waiting on.
+    label: (input.file as { name?: string } | undefined)?.name ?? 'file'
+  }
+}
+
+/** A handler's stage note, flattened to the one line the console row has room for. */
+function describeStage(detail: unknown): string | undefined {
+  if (typeof detail === 'string') return detail
+  if (detail && typeof detail === 'object' && 'stage' in detail) {
+    const stage = (detail as { stage?: unknown }).stage
+    if (typeof stage === 'string') return stage
+  }
+  return undefined
+}
+
 /**
  * Publish a handler's task changes: `processing` when an attempt starts and on
  * each progress report, then the terminal state once the job settles.
@@ -71,6 +92,7 @@ export function withTaskUpdates(
     ...handler,
     execute(ctx) {
       const id = toFileProcessingTaskId(ctx.jobId)
+      const trace = traceTarget(ctx.jobId, ctx.input)
       const publishProgress = (progress: number) => {
         // A cancelled or timed-out attempt can keep running after its task settled.
         if (!ctx.signal.aborted) publish({ ...taskFields(id, ctx.input), status: 'processing', progress })
@@ -81,11 +103,29 @@ export function withTaskUpdates(
         reportProgress: (progress, detail) => {
           ctx.reportProgress(progress, detail)
           publishProgress(progress)
+          // Same number the task list shows, in the window that answers "what is the app
+          // doing right now" — a conversion can run for minutes behind a closed dialog.
+          const percent = Math.max(0, Math.min(100, progress))
+          reportTraceProgress({
+            ...trace,
+            phase: percent >= 100 ? 'done' : percent <= 0 ? 'start' : 'progress',
+            fraction: percent / 100,
+            detail: describeStage(detail)
+          })
         }
       })
     },
     onSettled(event) {
       publish(toSettledTask(toFileProcessingTaskId(event.jobId), event.input, event))
+      // A failed attempt must close its row too, otherwise the console keeps a row that
+      // says "processing" for a job that is already gone.
+      if (event.status === 'failed') {
+        reportTraceProgress({
+          ...traceTarget(event.jobId, event.input),
+          phase: 'error',
+          detail: event.error?.message ?? 'file processing failed'
+        })
+      }
     }
   }
 }
