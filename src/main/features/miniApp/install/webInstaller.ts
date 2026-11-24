@@ -967,14 +967,19 @@ export async function installFromUrlConfirmed(
     distribution: MiniAppDistributionManifest
   },
   grants: InstallGrantOptions = {},
-  reinstall?: ReinstallOptions
+  reinstall?: ReinstallOptions,
+  onDownloadProgress?: (received: number, total: number) => void
 ): Promise<LocalMiniApp> {
   const { distribution: remote, origins, manifestUrl } = review
-  const downloaded = await fetchPackage(await mirrorOrder(remote.package.url, remote.package.urlCn), {
-    sha256: remote.package.sha256,
-    size: remote.package.size,
-    origins
-  })
+  const downloaded = await fetchPackage(
+    await mirrorOrder(remote.package.url, remote.package.urlCn),
+    {
+      sha256: remote.package.sha256,
+      size: remote.package.size,
+      origins
+    },
+    onDownloadProgress
+  )
   // The download is guarded the moment it exists: `createStagingDir` failing between
   // the fetch and an inner try would otherwise strand the temp file for good.
   try {

@@ -7,7 +7,7 @@ import { v4 as uuidv4 } from 'uuid'
 import { application } from '@application'
 import { loggerService } from '@logger'
 import { BaseService, Injectable, Phase, ServicePhase } from '@main/core/lifecycle'
-import { reportTraceProgress } from '@main/services/TraceConsoleProgressBridge'
+import { reportTraceProgress, type TraceStepReporter } from '@main/services/TraceConsoleProgressBridge'
 import { assertNoFoldedPathCollisions, assertZipEntriesWithin } from '@main/utils/zipSafety'
 
 const logger = loggerService.withContext('McpPackageService')
@@ -467,7 +467,8 @@ export class McpPackageService extends BaseService {
     // Reporting it anyway makes the console show where a slow MCP install is spending time.
     const trace = { id: `mcp:${fileName}`, kind: 'install' as const, label: fileName }
     reportTraceProgress({ ...trace, phase: 'start' })
-    const result = await this.uploadFromBuffer(fileBuffer, fileName, 'mcpb')
+    const report: TraceStepReporter = (step) => reportTraceProgress({ ...trace, phase: 'progress', ...step })
+    const result = await this.uploadFromBuffer(fileBuffer, fileName, 'mcpb', report)
     reportTraceProgress(
       result.success
         ? { ...trace, phase: 'done' }
@@ -479,7 +480,8 @@ export class McpPackageService extends BaseService {
   private async uploadFromBuffer(
     fileBuffer: ArrayBuffer,
     fileName: string,
-    packageFormat: McpPackageFormat
+    packageFormat: McpPackageFormat,
+    report?: TraceStepReporter
   ): Promise<McpPackageUploadResult> {
     const packageLabel = packageFormat === 'mcpb' ? 'MCPB' : 'DXT'
     try {
@@ -487,8 +489,11 @@ export class McpPackageService extends BaseService {
       await fs.promises.mkdir(this.tempDir, { recursive: true })
       // `fileName` is renderer-supplied; basename it so a value like `../../evil` can't escape tempDir.
       const tempPath = path.join(this.tempDir, `temp_file_${uuidv4()}_${path.basename(fileName)}`)
+      // Staging is a buffer copy — instant — but naming the step keeps a slow extract from
+      // looking like the upload never started.
+      report?.({ detail: `staged ${Math.max(1, Math.round(fileData.byteLength / 1024))} KB`, fraction: 0.2 })
       await fs.promises.writeFile(tempPath, fileData)
-      return await this.uploadPackage(tempPath, packageFormat)
+      return await this.uploadPackage(tempPath, packageFormat, report)
     } catch (error) {
       logger.error(`${packageLabel} upload error:`, error as Error)
       return {
@@ -498,7 +503,11 @@ export class McpPackageService extends BaseService {
     }
   }
 
-  private async uploadPackage(filePath: string, packageFormat: McpPackageFormat): Promise<McpPackageUploadResult> {
+  private async uploadPackage(
+    filePath: string,
+    packageFormat: McpPackageFormat,
+    report?: TraceStepReporter
+  ): Promise<McpPackageUploadResult> {
     const packageLabel = packageFormat === 'mcpb' ? 'MCPB' : 'DXT'
     const tempExtractDir = path.join(this.tempDir, `${packageFormat}_${uuidv4()}`)
 
@@ -519,7 +528,9 @@ export class McpPackageService extends BaseService {
         const entryNames = Object.keys(await zip.entries())
         assertZipEntriesWithin(entryNames, tempExtractDir)
         assertNoFoldedPathCollisions(entryNames, `${packageLabel} package`)
+        report?.({ detail: `extracting ${entryNames.length} entries`, fraction: 0.4 })
         await zip.extract(null, tempExtractDir)
+        report?.({ detail: `extracted ${entryNames.length} entries`, fraction: 0.6 })
       } finally {
         await zip.close()
       }
@@ -530,6 +541,7 @@ export class McpPackageService extends BaseService {
         throw new Error(`manifest.json not found in ${packageLabel} file`)
       }
 
+      report?.({ detail: 'reading manifest', fraction: 0.75 })
       const manifestContent = fs.readFileSync(manifestPath, 'utf-8')
       const parsedManifest: ParsedMcpPackageManifest = JSON.parse(manifestContent)
 

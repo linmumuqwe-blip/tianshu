@@ -357,7 +357,8 @@ export async function confirmPendingInstall(
   installToken: string,
   ownerId: WindowId | null,
   grantedOptional?: readonly string[],
-  reinstall?: ReinstallOptions
+  reinstall?: ReinstallOptions,
+  onDownloadProgress?: (received: number, total: number) => void
 ): Promise<LocalMiniApp> {
   const entry = miniAppInstallConsentService.take(installToken, ownerId)
   // The card said "already installed"; a confirm that does not answer it is a stale
@@ -377,7 +378,7 @@ export async function confirmPendingInstall(
     case 'file':
       return confirmFromFile(entry.manifest, entry.payload, grants, replace)
     case 'url':
-      return installFromUrlConfirmed(entry.payload, grants, replace)
+      return installFromUrlConfirmed(entry.payload, grants, replace, onDownloadProgress)
     case 'builtin': {
       const staged = await stageBuiltinMiniApp(entry.payload.appId)
       try {

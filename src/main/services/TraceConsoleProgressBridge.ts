@@ -38,20 +38,31 @@ export function isTraceConsoleOpen(): boolean {
   }
 }
 
+/** One mid-operation update: a step name, a measured fraction, or transfer counters. */
+export type TraceProgressStep = Pick<
+  TraceConsoleProgressEvent,
+  'fraction' | 'receivedBytes' | 'totalBytes' | 'bytesPerSecond' | 'detail'
+>
+
+/** Handed to the operation so it can report the steps it goes through. */
+export type TraceStepReporter = (step: TraceProgressStep) => void
+
 /**
  * Report the start/end of a one-shot operation (an install, a backup, a translation).
  *
- * Percentages are optional — flows that can measure themselves call {@link reportTraceProgress}
- * with a `fraction` on top of this; flows that cannot still get an honest lifecycle row
- * instead of nothing. The original error is re-thrown so callers keep their own handling.
+ * `run` also receives a reporter: a flow that can measure itself calls it with a
+ * `fraction` (or transfer counters) to fill in the middle of the row, while one that
+ * cannot simply ignores it and still gets an honest lifecycle row instead of nothing.
+ * The original error is re-thrown so callers keep their own handling.
  */
 export async function withTraceProgress<T>(
   base: Pick<TraceConsoleProgressEvent, 'id' | 'kind' | 'label'>,
-  run: () => Promise<T>
+  run: (report: TraceStepReporter) => Promise<T>
 ): Promise<T> {
   reportTraceProgress({ ...base, phase: 'start' })
+  const report: TraceStepReporter = (step) => reportTraceProgress({ ...base, phase: 'progress', ...step })
   try {
-    const result = await run()
+    const result = await run(report)
     reportTraceProgress({ ...base, phase: 'done' })
     return result
   } catch (error) {

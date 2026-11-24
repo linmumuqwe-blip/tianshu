@@ -10,7 +10,7 @@ import { agentGlobalSkillService } from '@data/services/AgentGlobalSkillService'
 import { loggerService } from '@logger'
 import { isWin } from '@main/core/platform'
 import { runPathMutationExclusive } from '@main/services/file'
-import { withTraceProgress } from '@main/services/TraceConsoleProgressBridge'
+import { withTraceProgress, type TraceStepReporter } from '@main/services/TraceConsoleProgressBridge'
 import { isPathInside } from '@main/utils/file'
 import { directoryExists } from '@main/utils/legacyFile'
 import { findAllSkillDirectories, findSkillMdPath, parseSkillMetadata } from '@main/utils/markdownParser'
@@ -240,9 +240,11 @@ export class SkillService {
     // the console exists to make visible.
     return withTraceProgress(
       { id: `skill:${options.installSource}`, kind: 'install', label: options.installSource },
-      async () => {
+      async (report) => {
+        report({ detail: 'fetching skill', fraction: 0.1 })
         const [source, ...rest] = options.installSource.split(':')
         const fetched = await fetchRemoteSkill(source, rest.join(':'))
+        report({ detail: 'extracting skill', fraction: 0.6 })
 
         try {
           const installed = await this.installSkillDir(fetched.skillDir, 'marketplace', fetched.sourceUrl)
@@ -258,17 +260,23 @@ export class SkillService {
   installMarketplace(id: string): Promise<MarketplaceInstallResult> {
     const pending = this.marketplaceInstalls.get(id)
     if (pending) return pending
-    const task = withTraceProgress({ id: `skill:${id}`, kind: 'install', label: id }, () =>
-      this.installMarketplacePackage(id)
+    const task = withTraceProgress({ id: `skill:${id}`, kind: 'install', label: id }, (report) =>
+      this.installMarketplacePackage(id, report)
     ).finally(() => this.marketplaceInstalls.delete(id))
     this.marketplaceInstalls.set(id, task)
     return task
   }
 
-  private async installMarketplacePackage(id: string): Promise<MarketplaceInstallResult> {
+  private async installMarketplacePackage(
+    id: string,
+    report?: TraceStepReporter
+  ): Promise<MarketplaceInstallResult> {
+    report?.({ detail: 'resolving package', fraction: 0.1 })
     const skill = await getMarketplaceSkill(id)
     const namespace = marketplaceSkillNamespace(id)
+    report?.({ detail: 'downloading package', fraction: 0.3 })
     const downloaded = await downloadMarketplaceSkill(skill)
+    report?.({ detail: `extracted ${downloaded.directories.length} members`, fraction: 0.6 })
     const result: MarketplaceInstallResult = {
       members: downloaded.directories.map(({ path, name }) => ({ path, name })),
       installed: [],

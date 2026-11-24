@@ -53,8 +53,17 @@ export const miniAppHandlers: IpcHandlersFor<typeof miniAppRequestSchemas> = {
   'mini_app.install.confirm': ({ installToken, grantedOptional, reinstall }, ctx) =>
     // Installing downloads the package, verifies its tree and swaps the directory in;
     // the label stays generic because the app id only exists once the install resolves.
-    withTraceProgress({ id: `mini-app:${installToken}`, kind: 'install', label: 'mini app' }, () =>
-      confirmPendingInstall(installToken, ctx.senderId, grantedOptional, reinstall)
+    withTraceProgress({ id: `mini-app:${installToken}`, kind: 'install', label: 'mini app' }, (report) =>
+      confirmPendingInstall(installToken, ctx.senderId, grantedOptional, reinstall, (received, total) =>
+        // The package download is the slow half of an install, and its byte count is the
+        // only honest progress there is — the extract that follows reports steps instead.
+        report({
+          fraction: total > 0 ? received / total : undefined,
+          receivedBytes: received,
+          totalBytes: total,
+          detail: 'downloading package'
+        })
+      )
     ),
   'mini_app.install.cancel_preview': async ({ installToken }, ctx) => cancelPending(installToken, ctx.senderId),
   'mini_app.uninstall': ({ appId }) => uninstallMiniApp(appId),
