@@ -17,6 +17,14 @@ export interface TraceConsoleInitData {
   /** Conversation title for the header; null when the caller had none. */
   title: string | null
   openedAt: number
+  /**
+   * Latest progress update per operation, newest last.
+   *
+   * A download usually starts before the console is opened, and the console only listens
+   * from the moment it exists. Handing over the last known state of each operation means
+   * the window opens onto what is actually happening instead of an empty log.
+   */
+  progress?: TraceConsoleProgressEvent[]
 }
 
 /** What a progress row is about. `task` covers long jobs that are neither a download nor an install. */

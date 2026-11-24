@@ -35,6 +35,8 @@ export interface TraceLogLine {
   streaming: boolean
   /** Leading glyph override; progress rows show ↓ / ⚙ / ✓ / ✕ instead of the kind's prefix. */
   icon?: string
+  /** 0–1 for progress rows that can measure themselves; drives the row's bar. */
+  fraction?: number
 }
 
 export interface TraceLogState {
@@ -392,7 +394,8 @@ export function applyProgress(state: TraceLogState, event: TraceConsoleProgressE
       text: describeProgress(event),
       bodyKey: null,
       streaming: running,
-      icon
+      icon,
+      fraction: event.fraction
     },
     at
   )

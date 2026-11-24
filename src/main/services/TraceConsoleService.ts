@@ -52,6 +52,17 @@ export class TraceConsoleService extends BaseService {
    */
   private readonly progressWatermarks = new Map<string, { at: number; fraction?: number; detail?: string }>()
 
+  /**
+   * Latest update per operation id, replayed into the window when it opens.
+   *
+   * Kept while the console is closed — that is the whole point: an operation that started
+   * before the user opened the window should still have a row. Capped by operation count
+   * (not by event count) so a hundred updates of one download cost one entry.
+   */
+  private readonly recentProgress = new Map<string, TraceConsoleProgressEvent>()
+
+  private static readonly MAX_RECENT_PROGRESS = 100
+
   protected async onInit() {
     const wm = application.get('WindowManager')
     this.registerDisposable(
@@ -131,6 +142,10 @@ export class TraceConsoleService extends BaseService {
    * the coalescer so a row can never be left mid-flight.
    */
   public reportProgress(event: TraceConsoleProgressEvent): void {
+    // Recorded before the window check: the console is opened mid-operation far more often
+    // than it is opened first, and the recorded state is what makes that case show anything.
+    this.rememberProgress(event)
+
     const windowId = this.windowId
     if (!windowId) return
     const win = application.get('WindowManager').getWindow(windowId)
@@ -152,6 +167,17 @@ export class TraceConsoleService extends BaseService {
     application.get('IpcApiService').send(windowId, 'trace_console.progress', event)
   }
 
+  /** Keep the newest update per operation, oldest operation evicted first. */
+  private rememberProgress(event: TraceConsoleProgressEvent): void {
+    this.recentProgress.delete(event.id)
+    this.recentProgress.set(event.id, event)
+    while (this.recentProgress.size > TraceConsoleService.MAX_RECENT_PROGRESS) {
+      const oldest = this.recentProgress.keys().next().value
+      if (oldest === undefined) break
+      this.recentProgress.delete(oldest)
+    }
+  }
+
   /**
    * Pin the console above other windows. Unlike SubWindowService this does not treat
    * the caller as untrusted: the console is a normal user-owned window and pinning
@@ -170,7 +196,8 @@ export class TraceConsoleService extends BaseService {
       topicId: target.topicId,
       traceId: target.traceId,
       title: target.title ?? null,
-      openedAt: Date.now()
+      openedAt: Date.now(),
+      progress: [...this.recentProgress.values()]
     }
   }
 }

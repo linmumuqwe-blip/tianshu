@@ -84,6 +84,17 @@ function LogRow({ line, formatTime }: { line: TraceLogLine; formatTime: (at: num
             {line.streaming ? <span className="ml-[2px] inline-block animate-pulse text-zinc-500">▌</span> : null}
           </span>
         </div>
+        {line.fraction !== undefined ? (
+          <span className="mt-[3px] block h-[2px] w-full overflow-hidden rounded-full bg-zinc-800">
+            <span
+              className={cn(
+                'block h-full rounded-full transition-[width] duration-200',
+                line.kind === 'error' ? 'bg-red-500/70' : line.streaming ? 'bg-sky-500/70' : 'bg-emerald-500/70'
+              )}
+              style={{ width: `${Math.round(Math.min(1, Math.max(0, line.fraction)) * 100)}%` }}
+            />
+          </span>
+        ) : null}
       </div>
     </div>
   )
@@ -134,6 +145,20 @@ export default function TraceConsoleApp() {
     viewRef.current = next
     setView(next)
   }, [])
+
+  /**
+   * Progress that happened before this window existed is delivered with the init data —
+   * folded once per window, so opening the console mid-download shows the rows that are
+   * already running instead of an empty log.
+   */
+  const replayedRef = useRef(false)
+  useEffect(() => {
+    if (replayedRef.current) return
+    replayedRef.current = true
+    const replay = init?.progress
+    if (!replay?.length) return
+    setLog((current) => replay.reduce((state, event) => applyProgress(state, event), current))
+  }, [init])
 
   /**
    * Attach to the conversation's message projection.
