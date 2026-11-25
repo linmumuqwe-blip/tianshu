@@ -37,6 +37,19 @@ export const INSTALL_DATA_DIRNAME = 'TianshuData'
 const LEGACY_USER_DATA_DIRNAME = 'tianshu'
 
 /**
+ * Files that mean "this legacy folder is somebody's profile", not an empty shell.
+ *
+ * Electron creates its default userData directory very early — before this module runs —
+ * so `existsSync(legacy)` is always true and cannot tell a real installation from a
+ * freshly created empty one. The database and Chromium's Preferences file can.
+ */
+const LEGACY_PROFILE_MARKERS = [path.join('Data', 'tianshu.sqlite'), 'Preferences'] as const
+
+function hasLegacyProfile(legacyDir: string): boolean {
+  return LEGACY_PROFILE_MARKERS.some((marker) => fs.existsSync(path.join(legacyDir, marker)))
+}
+
+/**
  * `<drive>:\TianshuData` for an executable on that drive, or null when the path has no
  * usable root (a bare filename, a UNC share without a drive).
  */
@@ -101,7 +114,8 @@ export function resolveUserDataLocation(): void {
   // directory is deliberately left alone — re-pointing it would look like "all my
   // conversations disappeared", and moving it is the relocation UI's job.
   const installDataDir = installDriveDataDir(exe)
-  if (installDataDir && !fs.existsSync(path.join(app.getPath('appData'), LEGACY_USER_DATA_DIRNAME))) {
+  const legacyDir = path.join(app.getPath('appData'), LEGACY_USER_DATA_DIRNAME)
+  if (installDataDir && !hasLegacyProfile(legacyDir)) {
     try {
       fs.mkdirSync(installDataDir, { recursive: true })
       app.setPath('userData', installDataDir)

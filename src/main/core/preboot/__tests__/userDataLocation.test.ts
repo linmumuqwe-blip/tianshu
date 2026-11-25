@@ -256,14 +256,31 @@ describe('install-drive data directory', () => {
     stubConstants({ isLinux: false, isWin: true, isPortable: false })
     stubElectron({ exePath: 'D:\\TianshuTest\\Tianshu.exe', appData: 'C:\\Users\\u\\AppData\\Roaming' })
     stubBootConfig({})
-    // The legacy %APPDATA%\tianshu exists: re-pointing it would look like data loss.
-    const { mkdirSync } = stubFs({ existsSyncImpl: () => true })
+    // A real profile: the database file is there. Re-pointing would look like data loss.
+    const { mkdirSync } = stubFs({ existsSyncImpl: (p) => p.endsWith('tianshu.sqlite') })
 
     const { resolveUserDataLocation } = await loadModule()
     resolveUserDataLocation()
 
     expect(setPathMock).not.toHaveBeenCalled()
     expect(mkdirSync).not.toHaveBeenCalled()
+  })
+
+  itWin('ignores an empty legacy folder Electron created before this ran', async () => {
+    stubConstants({ isLinux: false, isWin: true, isPortable: false })
+    stubElectron({ exePath: 'D:\\TianshuTest\\Tianshu.exe', appData: 'C:\\Users\\u\\AppData\\Roaming' })
+    stubBootConfig({})
+    // Electron makes the default userData dir before this module runs, so existence alone
+    // must not count as "this user already has a profile" — the folder exists, its markers do not.
+    const { mkdirSync } = stubFs({
+      existsSyncImpl: (p) => !p.endsWith('tianshu.sqlite') && !p.endsWith('Preferences')
+    })
+
+    const { resolveUserDataLocation } = await loadModule()
+    resolveUserDataLocation()
+
+    expect(setPathMock).toHaveBeenCalledWith('userData', 'D:\\TianshuData')
+    expect(mkdirSync).toHaveBeenCalledWith('D:\\TianshuData', { recursive: true })
   })
 
   itWin('falls back to the Electron default when the drive root refuses the folder', async () => {
