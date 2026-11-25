@@ -27,6 +27,29 @@ export function getNormalizedExecutablePath(): string {
   return app.getPath('exe')
 }
 
+/**
+ * Directory name the installer creates on the installation drive and the app adopts as
+ * its userData for a fresh install.
+ */
+export const INSTALL_DATA_DIRNAME = 'TianshuData'
+
+/** Electron's default userData folder name, i.e. what an earlier version used. */
+const LEGACY_USER_DATA_DIRNAME = 'tianshu'
+
+/**
+ * `<drive>:\TianshuData` for an executable on that drive, or null when the path has no
+ * usable root (a bare filename, a UNC share without a drive).
+ */
+export function installDriveDataDir(exePath: string): string | null {
+  if (!path.isAbsolute(exePath)) return null
+  const driveRoot = path.parse(exePath).root
+  if (!driveRoot || driveRoot === path.sep) {
+    // POSIX root is not a drive; this rule is a Windows install-shape convenience.
+    return null
+  }
+  return path.join(driveRoot, INSTALL_DATA_DIRNAME)
+}
+
 export function canonicalizeUserDataPath(userDataPath: string): string {
   if (!path.isAbsolute(userDataPath)) {
     throw new Error(`userData path must be absolute: ${userDataPath}`)
@@ -70,6 +93,27 @@ export function resolveUserDataLocation(): void {
     const portablePath = path.join(portableDir || app.getPath('exe'), 'data')
     app.setPath('userData', portablePath)
     logger.info('userData set for portable build', { portablePath })
+    return
+  }
+
+  // Fresh installation: keep the data beside the app on the same drive, in the folder the
+  // installer creates. An installation that already has data in the legacy per-user
+  // directory is deliberately left alone — re-pointing it would look like "all my
+  // conversations disappeared", and moving it is the relocation UI's job.
+  const installDataDir = installDriveDataDir(exe)
+  if (installDataDir && !fs.existsSync(path.join(app.getPath('appData'), LEGACY_USER_DATA_DIRNAME))) {
+    try {
+      fs.mkdirSync(installDataDir, { recursive: true })
+      app.setPath('userData', installDataDir)
+      logger.info('userData set beside the installation', { installDataDir })
+    } catch (error) {
+      // A per-user install on a protected drive cannot create the folder; the default
+      // Electron location is still perfectly usable, so this is a warning, not a failure.
+      logger.warn('install-drive data directory unusable, falling back to the default', {
+        installDataDir,
+        error
+      })
+    }
   }
 }
 

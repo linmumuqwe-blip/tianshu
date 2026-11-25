@@ -175,6 +175,15 @@
 ; icon.ico that ships next to the app gives the shell a different icon source, which
 ; it resolves immediately - no cache invalidation needed on the user's machine.
 !macro customInstall
+  ; Data lives beside the installation, on the same drive (<drive>:\TianshuData). Creating
+  ; it here means the first launch already has a writable home. Failure is not fatal: a
+  ; per-user install on a protected drive root keeps the default %APPDATA% location.
+  StrCpy $R9 "$INSTDIR" 2
+  ${If} $R9 != ""
+    CreateDirectory "$R9\TianshuData"
+    ClearErrors
+  ${EndIf}
+
   ${If} ${FileExists} "$INSTDIR\resources\icon.ico"
     CreateShortCut "$DESKTOP\${PRODUCT_NAME}.lnk" "$INSTDIR\${APP_EXECUTABLE_FILENAME}" "" "$INSTDIR\resources\icon.ico" 0 SW_SHOWNORMAL "" "${PRODUCT_NAME}"
     CreateShortCut "$SMPROGRAMS\${PRODUCT_NAME}.lnk" "$INSTDIR\${APP_EXECUTABLE_FILENAME}" "" "$INSTDIR\resources\icon.ico" 0 SW_SHOWNORMAL "" "${PRODUCT_NAME}"

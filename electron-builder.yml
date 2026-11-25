@@ -158,7 +158,10 @@ nsis:
   shortcutName: ${productName}
   uninstallDisplayName: ${productName}
   createDesktopShortcut: always
-  allowToChangeInstallationDirectory: true
+  # No directory page: the installer lands in the default location for the chosen
+  # per-user/per-machine mode, and the data folder follows it (see nsis-installer.nsh
+  # customInstall + core/preboot/userDataLocation.ts).
+  allowToChangeInstallationDirectory: false
   oneClick: false
   include: build/nsis-installer.nsh
   buildUniversalInstaller: false

@@ -1,4 +1,4 @@
-﻿import { join, resolve as resolvePath } from 'node:path'
+import { join, resolve as resolvePath } from 'node:path'
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -30,6 +30,7 @@ interface ElectronStubOptions {
   isPackaged?: boolean
   exePath?: string
   userData?: string
+  appData?: string
 }
 
 interface FsStubOptions {
@@ -63,10 +64,16 @@ const bootConfigPersistMock = vi.fn()
 const TASK_ID = '11111111-1111-4111-8111-111111111111'
 
 function stubElectron(opts: ElectronStubOptions = {}) {
-  const { isPackaged = true, exePath = resolvePath('/mock/exe'), userData = resolvePath('/mock/userData') } = opts
+  const {
+    isPackaged = true,
+    exePath = resolvePath('/mock/exe'),
+    userData = resolvePath('/mock/userData'),
+    appData = resolvePath('/mock/appData')
+  } = opts
   const getPath = vi.fn((key: string) => {
     if (key === 'exe') return exePath
     if (key === 'userData') return userData
+    if (key === 'appData') return appData
     return resolvePath('/mock/unknown')
   })
   vi.doMock('electron', () => ({
@@ -221,6 +228,66 @@ describe('getNormalizedExecutablePath', () => {
     stubFs()
     const { getNormalizedExecutablePath } = await loadModule()
     expect(getNormalizedExecutablePath()).toBe(join('D:\\PortableApps\\CherryStudio', 'cherry-studio-portable.exe'))
+  })
+})
+
+describe('install-drive data directory', () => {
+  /**
+   * Windows-only: the rule is "`<drive>:\TianshuData` beside the executable", and a POSIX
+   * path has no drive root, so `installDriveDataDir` correctly declines there.
+   */
+  const itWin = it.runIf(process.platform === 'win32')
+
+  itWin('adopts <drive>:\\TianshuData for a fresh installation', async () => {
+    stubConstants({ isLinux: false, isWin: true, isPortable: false })
+    stubElectron({ exePath: 'D:\\TianshuTest\\Tianshu.exe', appData: 'C:\\Users\\u\\AppData\\Roaming' })
+    stubBootConfig({})
+    // No legacy directory: everything the app asks about is missing.
+    const { mkdirSync } = stubFs({ existsSyncImpl: () => false })
+
+    const { resolveUserDataLocation } = await loadModule()
+    resolveUserDataLocation()
+
+    expect(setPathMock).toHaveBeenCalledWith('userData', 'D:\\TianshuData')
+    expect(mkdirSync).toHaveBeenCalledWith('D:\\TianshuData', { recursive: true })
+  })
+
+  itWin('leaves an existing installation on its legacy per-user directory', async () => {
+    stubConstants({ isLinux: false, isWin: true, isPortable: false })
+    stubElectron({ exePath: 'D:\\TianshuTest\\Tianshu.exe', appData: 'C:\\Users\\u\\AppData\\Roaming' })
+    stubBootConfig({})
+    // The legacy %APPDATA%\tianshu exists: re-pointing it would look like data loss.
+    const { mkdirSync } = stubFs({ existsSyncImpl: () => true })
+
+    const { resolveUserDataLocation } = await loadModule()
+    resolveUserDataLocation()
+
+    expect(setPathMock).not.toHaveBeenCalled()
+    expect(mkdirSync).not.toHaveBeenCalled()
+  })
+
+  itWin('falls back to the Electron default when the drive root refuses the folder', async () => {
+    stubConstants({ isLinux: false, isWin: true, isPortable: false })
+    stubElectron({ exePath: 'C:\\Program Files\\Tianshu\\Tianshu.exe', appData: 'C:\\Users\\u\\AppData\\Roaming' })
+    stubBootConfig({})
+    stubFs({ existsSyncImpl: () => false })
+    const fsMock = await import('node:fs')
+    vi.mocked(fsMock.mkdirSync).mockImplementationOnce(() => {
+      throw Object.assign(new Error('EPERM: operation not permitted'), { code: 'EPERM' })
+    })
+
+    const { resolveUserDataLocation } = await loadModule()
+    expect(() => resolveUserDataLocation()).not.toThrow()
+    expect(setPathMock).not.toHaveBeenCalled()
+  })
+
+  it('installDriveDataDir declines paths without a drive root', async () => {
+    stubConstants({ isLinux: false, isWin: true, isPortable: false })
+    stubElectron()
+    stubBootConfig()
+    stubFs()
+    const { installDriveDataDir } = await loadModule()
+    expect(installDriveDataDir('Tianshu.exe')).toBeNull()
   })
 })
 
