@@ -12,6 +12,13 @@ await prepareWindow({
     'feature.desktop_pet.opacity',
     'feature.desktop_pet.scale',
     'feature.desktop_pet.auto_hide_fullscreen',
+    // Behaviour prefs read by the pet window itself. Anything read with
+    // usePreference must be listed here, otherwise the first render sees the default.
+    'feature.desktop_pet.sleep_enabled',
+    'feature.desktop_pet.sleep_idle_minutes',
+    'feature.desktop_pet.whisper_enabled',
+    'feature.desktop_pet.whisper_interval_minutes',
+    'feature.desktop_pet.whisper_prompt',
     'ui.theme_mode'
   ]
 })

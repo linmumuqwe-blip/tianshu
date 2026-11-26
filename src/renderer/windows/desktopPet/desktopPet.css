@@ -285,3 +285,53 @@ body {
 .pet-menu-item:hover {
   background-color: var(--pet-muted);
 }
+
+/* Asleep: a slow breathing instead of the idle float, so the difference reads at a
+ * glance even at 240x280. */
+.pet-sleep {
+  height: 92%;
+  width: 92%;
+  animation: pet-breathe 5s ease-in-out infinite;
+  transform-origin: center bottom;
+  filter: drop-shadow(0 4px 6px rgb(0 0 0 / 0.3)) saturate(0.85) brightness(0.95);
+}
+
+@keyframes pet-breathe {
+  0%,
+  100% {
+    transform: translateY(0) scale(1, 1);
+  }
+  50% {
+    transform: translateY(2px) scale(1.02, 0.97);
+  }
+}
+
+/* Drifting "z z Z" above a sleeping pet. */
+.pet-zzz {
+  position: absolute;
+  top: 4%;
+  right: 10%;
+  z-index: 4;
+  color: rgb(255 255 255 / 0.9);
+  font-family: ui-rounded, 'Segoe UI', sans-serif;
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.15em;
+  text-shadow: 0 1px 4px rgb(0 0 0 / 0.5);
+  pointer-events: none;
+  animation: pet-zzz-float 2.6s ease-in-out infinite;
+}
+
+@keyframes pet-zzz-float {
+  0% {
+    opacity: 0;
+    transform: translate(0, 4px) scale(0.9);
+  }
+  35% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(6px, -14px) scale(1.1);
+  }
+}

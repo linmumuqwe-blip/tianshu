@@ -34,6 +34,22 @@ const HIT_POLL_INTERVAL_MS = 60
 const FULLSCREEN_POLL_INTERVAL_MS = 1000
 
 /**
+ * Throw physics, mirroring the feel of classic desktop-pet apps: the drag gesture
+ * hands the release velocity to a small integrator that lets gravity pull the sprite
+ * down, bounces it off the work-area edges and bleeds horizontal speed on the floor.
+ */
+const PHYSICS_TICK_MS = 16
+const PHYSICS_GRAVITY = 1400
+const PHYSICS_RESTITUTION = 0.78
+const PHYSICS_GROUND_FRICTION = 2.5
+/** Below this release speed the gesture is a placement, not a throw. */
+const THROW_MIN_SPEED = 260
+/** Upper bound so a flick cannot teleport the window across the desktop. */
+const THROW_MAX_SPEED = 3600
+/** Pointer samples older than this do not contribute to the release velocity. */
+const THROW_SAMPLE_WINDOW_MS = 130
+
+/**
  * Coarse alpha mask uploaded by the renderer: one byte per cell, row-major,
  * covering the whole window client area (values are 0 or 1).
  */
@@ -56,6 +72,13 @@ export class DesktopPetService extends BaseService implements Activatable {
   private inputLocked = false
   /** Last value pushed to setIgnoreMouseEvents, to avoid redundant native calls. */
   private passthroughApplied: boolean | null = null
+
+  /** Recent pointer samples (screen px) used to derive the release velocity. */
+  private dragSamples: { x: number; y: number; t: number }[] = []
+  /** Integrator state; null while the sprite is not being thrown. */
+  private physicsPos: { x: number; y: number } | null = null
+  private physicsVel = { x: 0, y: 0 }
+  private physicsTimer: ReturnType<typeof setInterval> | null = null
 
   private hitPollTimer: ReturnType<typeof setInterval> | null = null
   private fullscreenPollTimer: ReturnType<typeof setInterval> | null = null
@@ -118,10 +141,12 @@ export class DesktopPetService extends BaseService implements Activatable {
 
   private releaseActivationResources(): void {
     this.stopPetTimers()
+    this.stopPhysics()
     this.hitMask = null
     this.passthroughApplied = null
     this.inputLocked = false
     this.dragOrigin = null
+    this.dragSamples = []
     this.fullscreenActive = false
     this.hiddenByFullscreen = false
     if (this.windowId) {
@@ -138,7 +163,9 @@ export class DesktopPetService extends BaseService implements Activatable {
     // The registry uses showMode 'manual', so wm.open() leaves the window hidden.
     // The pet is a directly visible companion — reveal it as soon as it is enabled,
     // regardless of how activation was triggered (startup, settings toggle, tray, shortcut).
-    this.getPet()?.show()
+    const window = this.getPet()
+    window?.show()
+    if (window) this.keepOnScreen(window)
   }
 
   /** Apply persisted opacity + scale to the live window after creation. */
@@ -161,10 +188,12 @@ export class DesktopPetService extends BaseService implements Activatable {
     const onClosed = () => {
       this.windowId = null
       this.stopPetTimers()
+      this.stopPhysics()
       this.hitMask = null
       this.passthroughApplied = null
       this.inputLocked = false
       this.dragOrigin = null
+      this.dragSamples = []
       this.hiddenByFullscreen = false
     }
     window.on('closed', onClosed)
@@ -284,7 +313,10 @@ export class DesktopPetService extends BaseService implements Activatable {
       return
     }
     const window = this.getPet()
-    if (window && !window.isDestroyed()) window.show()
+    if (window && !window.isDestroyed()) {
+      window.show()
+      this.keepOnScreen(window)
+    }
   }
 
   hidePet(): void {
@@ -354,7 +386,10 @@ export class DesktopPetService extends BaseService implements Activatable {
     if (!preferenceService.get('feature.desktop_pet.enabled')) return
     if (!this.isActivated) await this.activate()
     const window = this.getPet()
-    if (window && !window.isDestroyed() && !window.isVisible()) window.show()
+    if (window && !window.isDestroyed() && !window.isVisible()) {
+      window.show()
+      this.keepOnScreen(window)
+    }
   }
 
   /** Global-shortcut entry: hide when visible, otherwise reveal (re-creating if needed). */
@@ -372,8 +407,11 @@ export class DesktopPetService extends BaseService implements Activatable {
   dragStart(screenX: number, screenY: number): void {
     const window = this.getPet()
     if (!window || window.isDestroyed()) return
+    // Grabbing a flying pet stops it where it is: the hand wins over momentum.
+    this.stopPhysics()
     const [winX, winY] = window.getPosition()
     this.dragOrigin = { mouseX: screenX, mouseY: screenY, winX, winY }
+    this.pushDragSample(screenX, screenY)
     // Keep accepting input for the whole gesture even if the cursor slips off the sprite.
     this.syncMousePassthrough()
   }
@@ -382,13 +420,150 @@ export class DesktopPetService extends BaseService implements Activatable {
     if (!this.dragOrigin) return
     const window = this.getPet()
     if (!window || window.isDestroyed()) return
+    this.pushDragSample(screenX, screenY)
     const { mouseX, mouseY, winX, winY } = this.dragOrigin
     window.setPosition(winX + (screenX - mouseX), winY + (screenY - mouseY))
   }
 
   dragEnd(): void {
+    const throwVelocity = this.releaseVelocity()
+    this.dragSamples = []
     this.dragOrigin = null
     this.syncMousePassthrough()
+    if (!throwVelocity) return
+    if (!application.get('PreferenceService').get('feature.desktop_pet.physics_enabled')) return
+    this.startPhysics(throwVelocity)
+  }
+
+  // ─── Throw physics ───────────────────────────────────────────────────────
+
+  private pushDragSample(x: number, y: number): void {
+    const now = Date.now()
+    this.dragSamples.push({ x, y, t: now })
+    // Bound the buffer: only the last few samples inside the velocity window matter.
+    const cutoff = now - THROW_SAMPLE_WINDOW_MS * 2
+    while (this.dragSamples.length > 2 && this.dragSamples[0].t < cutoff) this.dragSamples.shift()
+  }
+
+  /** Derive the release velocity (screen px/s) from the tail of the drag gesture. */
+  private releaseVelocity(): { x: number; y: number } | null {
+    const samples = this.dragSamples
+    if (samples.length < 2) return null
+    const last = samples[samples.length - 1]
+    const cutoff = last.t - THROW_SAMPLE_WINDOW_MS
+    let first = samples[0]
+    for (const sample of samples) {
+      if (sample.t >= cutoff) {
+        first = sample
+        break
+      }
+    }
+    const dt = (last.t - first.t) / 1000
+    if (dt <= 0.001) return null
+    let vx = (last.x - first.x) / dt
+    let vy = (last.y - first.y) / dt
+    const speed = Math.hypot(vx, vy)
+    if (speed < THROW_MIN_SPEED) return null
+    if (speed > THROW_MAX_SPEED) {
+      const scale = THROW_MAX_SPEED / speed
+      vx *= scale
+      vy *= scale
+    }
+    return { x: vx, y: vy }
+  }
+
+  private startPhysics(velocity: { x: number; y: number }): void {
+    const window = this.getPet()
+    if (!window || window.isDestroyed()) return
+    const [x, y] = window.getPosition()
+    this.physicsPos = { x, y }
+    this.physicsVel = { ...velocity }
+    this.stopPhysicsTimer()
+    this.physicsTimer = setInterval(() => this.stepPhysics(), PHYSICS_TICK_MS)
+  }
+
+  private stopPhysics(): void {
+    this.stopPhysicsTimer()
+    this.physicsPos = null
+    this.physicsVel = { x: 0, y: 0 }
+  }
+
+  private stopPhysicsTimer(): void {
+    if (this.physicsTimer) {
+      clearInterval(this.physicsTimer)
+      this.physicsTimer = null
+    }
+  }
+
+  /** One integrator step: gravity, work-area collision, floor friction. */
+  private stepPhysics(): void {
+    const window = this.getPet()
+    const pos = this.physicsPos
+    if (!window || window.isDestroyed() || !pos) {
+      this.stopPhysics()
+      return
+    }
+    const dt = PHYSICS_TICK_MS / 1000
+    const velocity = this.physicsVel
+    velocity.y += PHYSICS_GRAVITY * dt
+    pos.x += velocity.x * dt
+    pos.y += velocity.y * dt
+
+    const bounds = window.getBounds()
+    const area = screen.getDisplayMatching({
+      x: Math.round(pos.x),
+      y: Math.round(pos.y),
+      width: bounds.width,
+      height: bounds.height
+    }).workArea
+    const floor = area.y + area.height - bounds.height
+
+    if (pos.x < area.x) {
+      pos.x = area.x
+      velocity.x = Math.abs(velocity.x) * PHYSICS_RESTITUTION
+    } else if (pos.x + bounds.width > area.x + area.width) {
+      pos.x = area.x + area.width - bounds.width
+      velocity.x = -Math.abs(velocity.x) * PHYSICS_RESTITUTION
+    }
+
+    if (pos.y < area.y) {
+      pos.y = area.y
+      velocity.y = Math.abs(velocity.y) * PHYSICS_RESTITUTION
+    } else if (pos.y > floor) {
+      pos.y = floor
+      // A slow landing settles instead of jittering on the floor.
+      velocity.y = velocity.y > 120 ? -velocity.y * PHYSICS_RESTITUTION : 0
+      velocity.x *= Math.max(0, 1 - PHYSICS_GROUND_FRICTION * dt)
+    }
+
+    window.setPosition(Math.round(pos.x), Math.round(pos.y))
+
+    const settled =
+      Math.abs(pos.y - floor) <= 1 && velocity.y === 0 && Math.abs(velocity.x) < 40
+    if (settled) this.stopPhysics()
+  }
+
+  /**
+   * Keep the pet reachable: a remembered position on an unplugged monitor (or a
+   * throw that ended half off-screen) is moved back onto the primary work area.
+   */
+  private keepOnScreen(window: BrowserWindow): void {
+    const bounds = window.getBounds()
+    const intersects = screen.getAllDisplays().some((display) => {
+      const area = display.workArea
+      return (
+        bounds.x < area.x + area.width &&
+        bounds.x + bounds.width > area.x &&
+        bounds.y < area.y + area.height &&
+        bounds.y + bounds.height > area.y
+      )
+    })
+    if (intersects) return
+    const area = screen.getPrimaryDisplay().workArea
+    window.setPosition(
+      Math.round(area.x + (area.width - bounds.width) / 2),
+      Math.round(area.y + area.height - bounds.height - 24)
+    )
   }
 
   /** Bring the main application window to the front (pet double-click). */
