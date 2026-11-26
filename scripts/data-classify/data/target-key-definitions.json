@@ -1818,6 +1818,13 @@
       "description": "Read the desktop pet work-status lines aloud when a task finishes or fails"
     },
     {
+      "targetKey": "feature.desktop_pet.work_status_enabled",
+      "type": "boolean",
+      "defaultValue": true,
+      "status": "classified",
+      "description": "Let the desktop pet react to running AI turns and tasks with its work-status lines"
+    },
+    {
       "targetKey": "feature.desktop_pet.physics_gravity",
       "type": "number",
       "defaultValue": 1400,

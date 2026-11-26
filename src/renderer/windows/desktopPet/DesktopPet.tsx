@@ -65,6 +65,43 @@ function isCorner(value: unknown): value is Corner {
   return typeof value === 'string' && (CORNERS as readonly string[]).includes(value)
 }
 
+/** Prompts written for the model follow the UI language, not the build language. */
+function prefersChinese(language: string | undefined): boolean {
+  return (language ?? 'zh').toLowerCase().startsWith('zh')
+}
+
+/**
+ * Fixed-date holidays only: lunar dates move every year, and a wrong "today is Spring
+ * Festival" is worse than saying nothing.
+ */
+const HOLIDAYS: Record<string, { zh: string; en: string }> = {
+  '1-1': { zh: '元旦', en: "New Year's Day" },
+  '2-14': { zh: '情人节', en: "Valentine's Day" },
+  '3-8': { zh: '妇女节', en: "International Women's Day" },
+  '5-1': { zh: '劳动节', en: 'Labour Day' },
+  '6-1': { zh: '儿童节', en: "Children's Day" },
+  '9-10': { zh: '教师节', en: "Teachers' Day" },
+  '10-1': { zh: '国庆节', en: 'National Day' },
+  '12-24': { zh: '平安夜', en: 'Christmas Eve' },
+  '12-25': { zh: '圣诞节', en: 'Christmas Day' }
+}
+
+/** Longest error text a bubble shows; a raw stack message would fill the sprite. */
+const ERROR_MAX_CHARS = 80
+
+/**
+ * Tell the voice service that one synthesized line is finished with. Both calls are
+ * best-effort: a closed session or a released output must not surface as an error.
+ */
+function releaseSpeech(session: { sessionId: string; outputId: string | null }): void {
+  if (session.outputId) {
+    void ipcApi
+      .request('ai.voice.output.release', { sessionId: session.sessionId, outputId: session.outputId })
+      .catch(() => undefined)
+  }
+  void ipcApi.request('ai.voice.session.discard', { sessionId: session.sessionId }).catch(() => undefined)
+}
+
 /**
  * Desktop pet sprite.
  *
@@ -83,7 +120,7 @@ function isCorner(value: unknown): value is Corner {
  * would conflict with the passthrough toggling.
  */
 const DesktopPet: React.FC = () => {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const [menuOpen, setMenuOpen] = useState(false)
   const [bounce, setBounce] = useState(false)
   const [status, setStatus] = useState<PetStatus>('idle')
@@ -120,6 +157,7 @@ const DesktopPet: React.FC = () => {
   const [fontFollowScale] = usePreference('feature.desktop_pet.font_follow_scale')
   const [chatAnimation] = usePreference('feature.desktop_pet.chat_animation_enabled')
   const [speakStatusEnabled] = usePreference('feature.desktop_pet.speak_status')
+  const [workStatusEnabled] = usePreference('feature.desktop_pet.work_status_enabled')
   const [petScale] = usePreference('feature.desktop_pet.scale')
 
   const imgRef = useRef<HTMLImageElement>(null)
@@ -143,6 +181,8 @@ const DesktopPet: React.FC = () => {
   const audioCtxRef = useRef<AudioContext | null>(null)
   /** Currently playing TTS element, so a new line can cut the previous one. */
   const speechAudioRef = useRef<HTMLAudioElement | null>(null)
+  /** Server-side session of the audible line; released when the line ends or is cut. */
+  const speechSessionRef = useRef<{ sessionId: string; outputId: string | null } | null>(null)
   /** Pet chat memory, capped by feature.desktop_pet.chat_memory_rounds. */
   const historyRef = useRef<{ role: 'user' | 'assistant'; content: string }[]>([])
   const weatherRef = useRef<{ at: number; text: string } | null>(null)
@@ -268,6 +308,9 @@ const DesktopPet: React.FC = () => {
         speechAudioRef.current.pause()
         speechAudioRef.current = null
       }
+      const speechSession = speechSessionRef.current
+      speechSessionRef.current = null
+      if (speechSession) releaseSpeech(speechSession)
       void audioCtxRef.current?.close().catch(() => undefined)
     }
   }, [])
@@ -363,13 +406,26 @@ const DesktopPet: React.FC = () => {
    * missing model, a muted system or a failed synthesis leaves the pet silent.
    */
   const speak = useCallback(
-    async (text: string, channel: 'whisper' | 'reply') => {
+    async (text: string, channel: 'whisper' | 'reply' | 'status') => {
       if (!ttsEnabled) return
       if (channel === 'whisper' && !speakWhispers) return
       if (channel === 'reply' && !speakReplies) return
+      // Status lines have their own switch: wanting replies read out does not imply
+      // wanting every finished task announced, and the other way round.
+      if (channel === 'status' && !speakStatusEnabled) return
       const line = text.trim()
       if (!line) return
+
+      // Only one line is ever audible. Cut the previous one and release its session
+      // first: the voice service keeps every synthesized result until told otherwise.
+      const previous = speechSessionRef.current
+      speechAudioRef.current?.pause()
+      speechAudioRef.current = null
+      speechSessionRef.current = null
+      if (previous) releaseSpeech(previous)
+
       const sessionId = crypto.randomUUID()
+      let outputId: string | null = null
       try {
         const result = await ipcApi.request('ai.speech.generate', {
           sessionId,
@@ -379,23 +435,35 @@ const DesktopPet: React.FC = () => {
           preferStream: false,
           trigger: 'auto_read'
         })
-        if (result.output.kind !== 'audio') return
-        const outputId = result.output.id
+        if (result.output.kind !== 'audio') {
+          void ipcApi.request('ai.voice.session.discard', { sessionId }).catch(() => undefined)
+          return
+        }
+        outputId = result.output.id
         const audio = new Audio(result.output.url)
         const volume = Number(ttsVolume)
         audio.volume = Number.isFinite(volume) ? Math.min(1, Math.max(0, volume)) : 0.8
-        speechAudioRef.current?.pause()
-        speechAudioRef.current = audio
-        audio.onended = () => {
-          void ipcApi.request('ai.voice.output.release', { sessionId, outputId }).catch(() => undefined)
-          void ipcApi.request('ai.voice.session.discard', { sessionId }).catch(() => undefined)
+        const session = { sessionId, outputId }
+        const release = () => {
+          if (speechSessionRef.current !== session) return
+          speechSessionRef.current = null
+          speechAudioRef.current = null
+          releaseSpeech(session)
         }
+        speechAudioRef.current = audio
+        speechSessionRef.current = session
+        audio.onended = release
+        // A decode or playback failure has to release the audio too; otherwise the
+        // temporary file and the session leak for the lifetime of the app.
+        audio.onerror = release
         await audio.play()
       } catch {
-        // A silent fallback needs no bubble: the line is already on screen.
+        speechAudioRef.current = null
+        speechSessionRef.current = null
+        releaseSpeech({ sessionId, outputId })
       }
     },
-    [speakReplies, speakWhispers, ttsEnabled, ttsVolume]
+    [speakReplies, speakStatusEnabled, speakWhispers, ttsEnabled, ttsVolume]
   )
 
   /**
@@ -446,6 +514,35 @@ const DesktopPet: React.FC = () => {
     const now = new Date()
     const hour = now.getHours()
     const weekday = now.getDay()
+    const month = now.getMonth() + 1
+    const date = now.getDate()
+    const weekend = weekday === 0 || weekday === 6
+    const clock = `${String(hour).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`
+    const holiday = HOLIDAYS[`${month}-${date}`]
+
+    // Follow the UI language: a Chinese weekday and holiday name pushes an English
+    // persona into answering in Chinese, which then leaks into an English bubble.
+    if (!prefersChinese(i18n.language)) {
+      const phase =
+        hour < 5
+          ? 'late night'
+          : hour < 9
+            ? 'early morning'
+            : hour < 12
+              ? 'morning'
+              : hour < 14
+                ? 'noon'
+                : hour < 18
+                  ? 'afternoon'
+                  : hour < 23
+                    ? 'evening'
+                    : 'late night'
+      const weekdayName = now.toLocaleDateString(i18n.language || 'en-US', { weekday: 'long' })
+      const parts = [`${month}/${date}`, weekdayName, `${phase} ${clock}`, weekend ? 'weekend' : 'weekday']
+      if (holiday) parts.push(`today is ${holiday.en}`)
+      return `It is now ${parts.join(', ')}.`
+    }
+
     const weekdays = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六']
     const phase =
       hour < 5
@@ -461,26 +558,10 @@ const DesktopPet: React.FC = () => {
                 : hour < 23
                   ? '晚上'
                   : '深夜'
-    const dayKind = weekday === 0 || weekday === 6 ? '周末' : '工作日'
-    const month = now.getMonth() + 1
-    const date = now.getDate()
-    const holidays: Record<string, string> = {
-      '1-1': '元旦',
-      '2-14': '情人节',
-      '3-8': '妇女节',
-      '5-1': '劳动节',
-      '6-1': '儿童节',
-      '9-10': '教师节',
-      '10-1': '国庆节',
-      '12-24': '平安夜',
-      '12-25': '圣诞节'
-    }
-    const holiday = holidays[`${month}-${date}`]
-    const clock = `${String(hour).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`
-    const parts = [`${month} 月 ${date} 日`, weekdays[weekday], `${phase} ${clock}`, dayKind]
-    if (holiday) parts.push(`今天是${holiday}`)
+    const parts = [`${month} 月 ${date} 日`, weekdays[weekday], `${phase} ${clock}`, weekend ? '周末' : '工作日']
+    if (holiday) parts.push(`今天是${holiday.zh}`)
     return `现在是 ${parts.join('，')}。`
-  }, [])
+  }, [i18n])
 
   /** Gestures the model may ask for when a chat reply calls for one. */
   const CHAT_GESTURES: { id: string; className: string; hint: string }[] = [
@@ -591,8 +672,14 @@ const DesktopPet: React.FC = () => {
       }
       if (whisperBusyRef.current || chatOpenRef.current || menuOpenRef.current) return
       if (statusRef.current !== 'idle') return
+      // "说句话" while asleep is a real request: wake the pet instead of feeding the
+      // menu command into the dream-talk path, which would answer with a mumble.
+      if (manual && sleepingRef.current) {
+        wakeUp(true)
+        scheduleIdle()
+      }
       whisperBusyRef.current = true
-      const dreaming = mode === 'sleepTalk' ? true : sleepingRef.current
+      const dreaming = mode === 'sleepTalk'
       try {
         const modelId = await resolveModelId('whisper')
         if (!modelId) return
@@ -632,11 +719,13 @@ const DesktopPet: React.FC = () => {
       petName,
       playBounce,
       resolveModelId,
+      scheduleIdle,
       showBubble,
       sleepTalkEnabled,
       speak,
       t,
       timeContext,
+      wakeUp,
       weatherLine,
       whisperEnabled,
       whisperPrompt
@@ -726,6 +815,12 @@ const DesktopPet: React.FC = () => {
       ]
       const displayName = (typeof petName === 'string' && petName.trim()) || '天枢'
       const systemParts = [t('pet.chat.system_prompt'), `你的名字叫「${displayName}」。`, timeContext()]
+      // The whisper path always had the weather; a chat answer about "what's it like
+      // outside" reads as evasive without it.
+      const weather = await weatherLine()
+      if (weather) {
+        systemParts.push(prefersChinese(i18n.language) ? `当前天气：${weather}。` : `Current weather: ${weather}.`)
+      }
       if (chatAnimation) {
         const hints = CHAT_GESTURES.map((gesture) => `${gesture.id}（${gesture.hint}）`).join('、')
         systemParts.push(
@@ -753,7 +848,8 @@ const DesktopPet: React.FC = () => {
       if (parsed.gesture) playReaction([parsed.gesture], REACTION_HOLD_MS)
       void speak(answer, 'reply')
     } catch (error) {
-      settle('error', getErrorMessage(error), 'error')
+      // The bubble is 240px wide: a provider stack trace would cover the whole sprite.
+      settle('error', getErrorMessage(error).slice(0, ERROR_MAX_CHARS), 'error')
     } finally {
       setChatBusy(false)
       setChatInput('')
@@ -839,6 +935,7 @@ const DesktopPet: React.FC = () => {
   // App activity drives the pet's mood. The hook keeps the handler fresh, so `t`
   // always resolves against the current language.
   useIpcOn('desktop_pet.trace_progress', (event) => {
+    if (!workStatusEnabled) return
     const { id, phase, label, fraction, detail } = event
 
     if (phase === 'start' || phase === 'progress') {
@@ -863,14 +960,36 @@ const DesktopPet: React.FC = () => {
       const line = pickLine('pet.work.done') ?? t('pet.status.done')
       settle('done', line, 'done')
       notify('success', line)
-      if (speakStatusEnabled) void speak(line, 'reply')
+      if (speakStatusEnabled) void speak(line, 'status')
     } else {
       const reason = detail ? ` · ${detail}` : ''
       const line = `${pickLine('pet.work.error') ?? t('pet.status.error')}${reason}`
       settle('error', line, 'error')
       notify('error', line)
-      if (speakStatusEnabled) void speak(line, 'reply')
+      if (speakStatusEnabled) void speak(line, 'status')
     }
+  })
+
+  // Model calls and agent turns, mirrored from RuntimeActivityService. Downloads and
+  // installs already arrive through the trace stream above; this is what makes the pet
+  // react to a conversation instead of only to installing something.
+  useIpcOn('desktop_pet.ai_activity', (event) => {
+    if (!workStatusEnabled) return
+    const opId = 'ai-activity'
+    if (event.active) {
+      if (sleepingRef.current) wakeUp(false)
+      scheduleIdle()
+      activeOps.current.add(opId)
+      setStatus('busy')
+      showBubble(pickLine('pet.work.thinking') ?? t('pet.status.done'), 'info')
+      if (statusTimer.current) clearTimeout(statusTimer.current)
+      return
+    }
+    if (!activeOps.current.delete(opId)) return
+    if (activeOps.current.size > 0) return
+    const line = pickLine('pet.work.done') ?? t('pet.status.done')
+    settle('done', line, 'done')
+    if (speakStatusEnabled) void speak(line, 'status')
   })
 
   // ─── Pointer plumbing ────────────────────────────────────────────────────

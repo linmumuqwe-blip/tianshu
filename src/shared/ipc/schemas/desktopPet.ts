@@ -1,5 +1,6 @@
-import type { TraceConsoleProgressEvent } from '@shared/types/traceConsole'
 import * as z from 'zod'
+
+import type { TraceConsoleProgressEvent } from '@shared/types/traceConsole'
 
 import { defineRoute } from '../define'
 
@@ -68,4 +69,7 @@ export const desktopPetRequestSchemas = {
 export type DesktopPetEventSchemas = {
   'desktop_pet.fullscreen_changed': { fullscreen: boolean }
   'desktop_pet.trace_progress': TraceConsoleProgressEvent
+  // Busy/idle edges of the app's own model calls and agent turns. Downloads and
+  // installs arrive through trace_progress instead.
+  'desktop_pet.ai_activity': { active: boolean }
 }

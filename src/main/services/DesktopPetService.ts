@@ -31,6 +31,19 @@ import type { TraceConsoleProgressEvent } from '@shared/types/traceConsole'
 
 const logger = loggerService.withContext('DesktopPetService')
 
+/**
+ * Whether a RuntimeActivityService hold belongs to work the pet should comment on.
+ *
+ * Streamed conversation turns (`ai:stream:<topic>:<model>`) and agent runtimes are what
+ * the owner is doing in the app. Plain `ai:generate-text` is deliberately excluded: it
+ * is the pet's own whisper and chat call, and mirroring it would make the pet announce
+ * "thinking" over the very sentence it is writing. Long jobs are already covered by the
+ * trace console.
+ */
+function isAiActivity(reason: string): boolean {
+  return reason.startsWith('ai:stream:') || reason === 'agent:runtime'
+}
+
 /** How often the cursor is checked against the sprite hit mask. */
 const HIT_POLL_INTERVAL_MS = 60
 /** How often app windows are checked for a fullscreen state change. */
@@ -63,6 +76,8 @@ const CORNER_MARGIN = 24
 
 /** Weather answers are reused for this long before another request is made. */
 const WEATHER_CACHE_TTL_MS = 10 * 60_000
+/** Open-Meteo answers quickly; a hung socket must not freeze the bubble or the settings probe. */
+const WEATHER_FETCH_TIMEOUT_MS = 8000
 
 /**
  * WMO weather interpretation codes, collapsed into categories the pet window can
@@ -102,7 +117,7 @@ interface PetHitMask {
 
 @Injectable('DesktopPetService')
 @ServicePhase(Phase.WhenReady)
-@DependsOn(['WindowManager', 'TraceConsoleService'])
+@DependsOn(['WindowManager', 'TraceConsoleService', 'RuntimeActivityService'])
 export class DesktopPetService extends BaseService implements Activatable {
   private windowId: string | null = null
   /** Anchor captured at drag start; null when no drag is in progress. */
@@ -143,6 +158,16 @@ export class DesktopPetService extends BaseService implements Activatable {
     this.registerDisposable(
       application.get('TraceConsoleService').onProgress((event) => {
         this.forwardTraceProgress(event)
+      })
+    )
+
+    // Model calls and agent turns do not produce trace-console rows, yet they are
+    // exactly what the owner is doing while the pet sits on the desktop. Runtime
+    // activity is the only signal that covers them, so mirror its busy/idle edges.
+    this.registerDisposable(
+      application.get('RuntimeActivityService').onActivityChanged((change) => {
+        if (!isAiActivity(change.reason)) return
+        this.forwardAiActivity(change.active)
       })
     )
 
@@ -359,6 +384,15 @@ export class DesktopPetService extends BaseService implements Activatable {
     application.get('IpcApiService').send(windowId, 'desktop_pet.trace_progress', event)
   }
 
+  /** Push one AI busy/idle edge into the live pet window (no-op when hidden or closed). */
+  private forwardAiActivity(active: boolean): void {
+    const windowId = this.windowId
+    if (!windowId) return
+    const window = application.get('WindowManager').getWindow(windowId)
+    if (!window || window.isDestroyed() || !window.isVisible()) return
+    application.get('IpcApiService').send(windowId, 'desktop_pet.ai_activity', { active })
+  }
+
   // ─── IPC-facing API ──────────────────────────────────────────────────────
 
   showPet(): void {
@@ -418,9 +452,7 @@ export class DesktopPetService extends BaseService implements Activatable {
   setHitMask(mask: { cols: number; rows: number; cells: string }): void {
     const bytes = Buffer.from(mask.cells, 'base64')
     if (mask.cols <= 0 || mask.rows <= 0 || bytes.length !== mask.cols * mask.rows) {
-      logger.warn(
-        `Desktop pet hit mask rejected (cols=${mask.cols}, rows=${mask.rows}, bytes=${bytes.length})`
-      )
+      logger.warn(`Desktop pet hit mask rejected (cols=${mask.cols}, rows=${mask.rows}, bytes=${bytes.length})`)
       return
     }
     this.hitMask = { cols: mask.cols, rows: mask.rows, cells: Uint8Array.from(bytes) }
@@ -701,8 +733,7 @@ export class DesktopPetService extends BaseService implements Activatable {
 
     window.setPosition(Math.round(pos.x), Math.round(pos.y))
 
-    const settled =
-      Math.abs(pos.y - floor) <= 1 && velocity.y === 0 && Math.abs(velocity.x) < 40
+    const settled = Math.abs(pos.y - floor) <= 1 && velocity.y === 0 && Math.abs(velocity.x) < 40
     if (settled) this.stopPhysics()
   }
 
@@ -791,8 +822,12 @@ export class DesktopPetService extends BaseService implements Activatable {
     const cached = this.weatherCache.get(key)
     if (cached && Date.now() - cached.fetchedAt < WEATHER_CACHE_TTL_MS) return cached
 
+    // Reply in the UI language so an English build answers "Shanghai", not "上海".
+    // Open-Meteo only ships a short list of languages; everything else gets English.
+    const language = /^zh/i.test(String(application.get('PreferenceService').get('app.language') ?? '')) ? 'zh' : 'en'
     const geoResponse = await net.fetch(
-      `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(query)}&count=1&language=zh&format=json`
+      `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(query)}&count=1&language=${language}&format=json`,
+      { signal: AbortSignal.timeout(WEATHER_FETCH_TIMEOUT_MS) }
     )
     if (!geoResponse.ok) throw new Error(`Geocoding failed: HTTP ${geoResponse.status}`)
     const geo = (await geoResponse.json()) as {
@@ -804,7 +839,8 @@ export class DesktopPetService extends BaseService implements Activatable {
     }
 
     const forecastResponse = await net.fetch(
-      `https://api.open-meteo.com/v1/forecast?latitude=${place.latitude}&longitude=${place.longitude}&current=temperature_2m,weather_code&timezone=auto`
+      `https://api.open-meteo.com/v1/forecast?latitude=${place.latitude}&longitude=${place.longitude}&current=temperature_2m,weather_code&timezone=auto`,
+      { signal: AbortSignal.timeout(WEATHER_FETCH_TIMEOUT_MS) }
     )
     if (!forecastResponse.ok) throw new Error(`Weather failed: HTTP ${forecastResponse.status}`)
     const forecast = (await forecastResponse.json()) as {

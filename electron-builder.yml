@@ -240,32 +240,32 @@ artifactBuildCompleted: scripts/packaging/artifact-build-completed.js
 releaseInfo:
   releaseNotes: |-
     <!--LANG:en-->
-    Tianshu 2.2.28 - A desktop pet with its own name and sense of time
+    Tianshu 2.2.29 - The pet finally notices that you are talking to it
 
-    🀄 Tianshu fork - build 45 (this build)
+    🀄 Tianshu fork - build 46 (this build)
 
-    - [Desktop pet] The pet has a name of its own now: every line it says and how it introduces itself follow the setting.
-    - [Desktop pet] Whispers and chat replies know the date, weekday, time of day, weekday/weekend and public holidays.
-    - [Desktop pet] Chat can finish a reply with a matching gesture (hop, wave, tilt, peek, squish, stretch, sway, look).
-    - [Desktop pet] Bubble font family is selectable: playful, YaHei, YouYuan, KaiTi, SimSun, handwriting, or system default.
-    - [Desktop pet] Bubble text can scale together with the pet size.
-    - [Desktop pet] Click sound is debounced, so a fast double click does not stack two beeps.
-    - [Desktop pet] Task finished / failed lines can be read aloud on their own switch.
-    - [Desktop pet] The weather city has a Test button that reports the resolved city and temperature right away.
-    - [Fork] All Tianshu customization is preserved.
+    - [Desktop pet] The pet now follows real conversation work: while a chat turn or an agent run is streaming it shows a thinking line, and reports when the turn settles. Downloads and installs keep their own stream, and the pet's own whispers never trigger it.
+    - [Desktop pet] New switch to turn those work-status reactions off.
+    - [Desktop pet] Time-of-day phrases, weekday names and holidays now follow the UI language instead of always being Chinese.
+    - [Desktop pet] Chat replies also get the current weather, not just whispers.
+    - [Desktop pet] "Say something" while the pet is asleep wakes it first instead of producing a dream mumble.
+    - [Desktop pet] Each read-aloud line releases its audio when it ends, is interrupted or fails to play; a long session no longer piles up synthesized files.
+    - [Desktop pet] Task-finished lines can be read aloud on their own switch, without enabling reply read-aloud.
+    - [Desktop pet] Weather lookups time out instead of hanging, and the geocoded city name follows the UI language (Shanghai, not 上海).
+    - [Desktop pet] Failed chat replies are trimmed before they reach the bubble, and the weather test result clears when the city is edited.
 
     <!--LANG:zh-CN-->
-    天枢 2.2.28 - 桌宠有了自己的名字和时间感
+    天枢 2.2.29 - 桌宠终于知道你在跟它说话
 
-    🀄 天枢定制（本版为第 45 次构建）
+    🀄 天枢定制（本版为第 46 次构建）
 
-    - [桌面宠物] 桌宠有了自己的名字，所有台词与自我介绍都用上它。
-    - [桌面宠物] 碎碎念与聊天回复会带上日期、星期、时段、工作日/周末与节日背景。
-    - [桌面宠物] 聊天可在回复结尾配一个小动作（跳、挥手、偏头、探头、压扁、伸懒腰、摇摆、张望）。
-    - [桌面宠物] 气泡字体可选：俏皮、微软雅黑、幼圆、楷体、宋体、手写、系统默认。
-    - [桌面宠物] 气泡字号可跟随桌宠缩放一起放大。
-    - [桌面宠物] 点击音效加了去抖，快速连点不会叠出两声。
-    - [桌面宠物] 任务完成与失败的台词可以单独开关朗读。
-    - [桌面宠物] 天气城市增加「检测」按钮，直接显示解析到的城市与温度。
-    - [天枢] 保留全部天枢改造。
+    - [桌面宠物] 桌宠会跟着真实对话工作：聊天回合或智能体任务开始时显示「思考中」，结束时报一句完成台词。下载和安装仍走自己的轨迹流，桌宠自己说话不会误触发。
+    - [桌面宠物] 新增开关，可以关掉这类工作状态反馈。
+    - [桌面宠物] 时段、星期与节日的描述改为跟随界面语言，不再恒定中文。
+    - [桌面宠物] 聊天回复也会带上当前天气，不只是碎碎念。
+    - [桌面宠物] 睡着时点「说句话」会先把桌宠叫醒，而不是冒出一句梦话。
+    - [桌面宠物] 每句朗读结束、被打断或播放失败时都会释放音频，长时间使用不会越攒越多。
+    - [桌面宠物] 任务完成台词可以单独开关朗读，不必连带打开聊天回复朗读。
+    - [桌面宠物] 天气查询会超时返回而不是一直挂着，地理编码的城市名跟随界面语言（Shanghai 而不是 上海）。
+    - [桌面宠物] 聊天失败的错误信息会先截断再进气泡；修改天气城市时旧的检测结果会自动清空。
     <!--LANG:END-->

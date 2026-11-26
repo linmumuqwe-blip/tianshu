@@ -76,6 +76,7 @@ const DesktopPetSettings: React.FC = () => {
   const [speakWhispers, setSpeakWhispers] = usePreference('feature.desktop_pet.speak_whispers')
   const [speakReplies, setSpeakReplies] = usePreference('feature.desktop_pet.speak_replies')
   const [speakStatus, setSpeakStatus] = usePreference('feature.desktop_pet.speak_status')
+  const [workStatusEnabled, setWorkStatusEnabled] = usePreference('feature.desktop_pet.work_status_enabled')
 
   const [clickSound, setClickSound] = usePreference('feature.desktop_pet.click_sound')
   const [notifyEnabled, setNotifyEnabled] = usePreference('feature.desktop_pet.notify_enabled')
@@ -119,19 +120,24 @@ const DesktopPetSettings: React.FC = () => {
     }
   }
 
-  /** Shared model picker for the chat model and the (optional) whisper model. */
+  /**
+   * Shared model picker for the chat model and the (optional) whisper model. The
+   * "follow" label differs: the chat model falls back to the app default, the whisper
+   * model falls back to the chat model first.
+   */
   const renderModelPicker = (
     key: string,
     value: string,
     onChange: (next: string) => void,
-    selectedName: string | null
+    selectedName: string | null,
+    fallbackLabelKey: string = 'settings.desktopPet.chat_model_default'
   ) => (
     <Select value={value || DEFAULT_OPTION} onValueChange={(next) => onChange(next === DEFAULT_OPTION ? '' : next)}>
       <SelectTrigger className="w-auto max-w-60 shrink-0 rounded-lg" aria-label={t(key)}>
-        <SelectValue>{selectedName ?? t('settings.desktopPet.chat_model_default')}</SelectValue>
+        <SelectValue>{selectedName ?? t(fallbackLabelKey)}</SelectValue>
       </SelectTrigger>
       <SelectContent align="end" position="popper">
-        <SelectItem value={DEFAULT_OPTION}>{t('settings.desktopPet.chat_model_default')}</SelectItem>
+        <SelectItem value={DEFAULT_OPTION}>{t(fallbackLabelKey)}</SelectItem>
         {models.map((model) => (
           <SelectItem key={model.id} value={model.id}>
             {model.name}
@@ -569,7 +575,8 @@ const DesktopPetSettings: React.FC = () => {
                 'settings.desktopPet.whisper_model',
                 whisperModelId,
                 (next) => void setWhisperModelId(next),
-                selectedWhisperModel?.name ?? null
+                selectedWhisperModel?.name ?? null,
+                'settings.desktopPet.whisper_model_default'
               )}
             </SettingRow>
             <SettingDivider />
@@ -603,6 +610,18 @@ const DesktopPetSettings: React.FC = () => {
                 />
               </SettingRowTitle>
               <Switch checked={chatAnimationEnabled} onCheckedChange={(value) => void setChatAnimationEnabled(value)} />
+            </SettingRow>
+            <SettingDivider />
+            <SettingRow>
+              <SettingRowTitle className="flex items-center gap-1">
+                <span>{t('settings.desktopPet.work_status_enabled')}</span>
+                <InfoTooltip
+                  content={t('settings.desktopPet.work_status_enabled_hint')}
+                  placement="right"
+                  iconProps={{ className: 'cursor-pointer' }}
+                />
+              </SettingRowTitle>
+              <Switch checked={workStatusEnabled} onCheckedChange={(value) => void setWorkStatusEnabled(value)} />
             </SettingRow>
             <SettingDivider />
             <SettingRow>
@@ -706,7 +725,11 @@ const DesktopPetSettings: React.FC = () => {
                 <Input
                   value={weatherCity}
                   placeholder={t('settings.desktopPet.weather_city_placeholder')}
-                  onChange={(event) => void setWeatherCity(event.target.value)}
+                  onChange={(event) => {
+                    // A stale result under a new city name is worse than no result.
+                    setWeatherProbe(null)
+                    void setWeatherCity(event.target.value)
+                  }}
                 />
                 <button
                   type="button"
