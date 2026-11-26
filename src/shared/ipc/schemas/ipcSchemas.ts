@@ -14,6 +14,7 @@ import { citationRequestSchemas } from './citation'
 import { codeCliRequestSchemas } from './codeCli'
 import { type ComputerUseEventSchemas, computerUseRequestSchemas } from './computerUse'
 import { deepSeekHarnessRequestSchemas } from './deepSeekHarness'
+import { type DesktopPetEventSchemas, desktopPetRequestSchemas } from './desktopPet'
 import { diagnosticsRequestSchemas } from './diagnostics'
 import { doctorRequestSchemas } from './doctor'
 import { doctorAgentRequestSchemas } from './doctorAgent'
@@ -76,6 +77,7 @@ export const ipcRequestSchemas = {
   ...codeCliRequestSchemas,
   ...computerUseRequestSchemas,
   ...deepSeekHarnessRequestSchemas,
+  ...desktopPetRequestSchemas,
   ...diagnosticsRequestSchemas,
   ...doctorRequestSchemas,
   ...doctorAgentRequestSchemas,
@@ -134,6 +136,7 @@ export type IpcEventSchemas = AiEventSchemas &
   ChannelEventSchemas &
   CherryCloudEventSchemas &
   ComputerUseEventSchemas &
+  DesktopPetEventSchemas &
   FileEventSchemas &
   FileObservationEventSchemas &
   McpEventSchemas &

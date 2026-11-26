@@ -352,11 +352,26 @@
       "targetKey": "ui.sidebar.favorites",
       "type": "PreferenceTypes.SidebarFavoriteItem[]",
       "defaultValue": [
-        { "id": "agents", "type": "app" },
-        { "id": "assistants", "type": "app" },
-        { "id": "translate", "type": "app" },
-        { "id": "paintings", "type": "app" },
-        { "id": "knowledge", "type": "app" }
+        {
+          "id": "agents",
+          "type": "app"
+        },
+        {
+          "id": "assistants",
+          "type": "app"
+        },
+        {
+          "id": "translate",
+          "type": "app"
+        },
+        {
+          "id": "paintings",
+          "type": "app"
+        },
+        {
+          "id": "knowledge",
+          "type": "app"
+        }
       ],
       "status": "classified",
       "description": "Legacy sidebar favorites, preserved as the source for shortcut migration"
@@ -367,32 +382,68 @@
       "defaultValue": [
         {
           "id": "sidebar-shortcut:core.app:agents",
-          "target": { "kind": "resource", "locator": { "providerId": "core.app", "resourceId": "agents" } },
+          "target": {
+            "kind": "resource",
+            "locator": {
+              "providerId": "core.app",
+              "resourceId": "agents"
+            }
+          },
           "type": "shortcut"
         },
         {
           "id": "sidebar-shortcut:core.app:assistants",
-          "target": { "kind": "resource", "locator": { "providerId": "core.app", "resourceId": "assistants" } },
+          "target": {
+            "kind": "resource",
+            "locator": {
+              "providerId": "core.app",
+              "resourceId": "assistants"
+            }
+          },
           "type": "shortcut"
         },
         {
           "id": "sidebar-shortcut:core.app:scheduled_tasks",
-          "target": { "kind": "resource", "locator": { "providerId": "core.app", "resourceId": "scheduled_tasks" } },
+          "target": {
+            "kind": "resource",
+            "locator": {
+              "providerId": "core.app",
+              "resourceId": "scheduled_tasks"
+            }
+          },
           "type": "shortcut"
         },
         {
           "id": "sidebar-shortcut:core.app:translate",
-          "target": { "kind": "resource", "locator": { "providerId": "core.app", "resourceId": "translate" } },
+          "target": {
+            "kind": "resource",
+            "locator": {
+              "providerId": "core.app",
+              "resourceId": "translate"
+            }
+          },
           "type": "shortcut"
         },
         {
           "id": "sidebar-shortcut:core.app:paintings",
-          "target": { "kind": "resource", "locator": { "providerId": "core.app", "resourceId": "paintings" } },
+          "target": {
+            "kind": "resource",
+            "locator": {
+              "providerId": "core.app",
+              "resourceId": "paintings"
+            }
+          },
           "type": "shortcut"
         },
         {
           "id": "sidebar-shortcut:core.app:knowledge",
-          "target": { "kind": "resource", "locator": { "providerId": "core.app", "resourceId": "knowledge" } },
+          "target": {
+            "kind": "resource",
+            "locator": {
+              "providerId": "core.app",
+              "resourceId": "knowledge"
+            }
+          },
           "type": "shortcut"
         }
       ],
@@ -874,7 +925,10 @@
       "targetKey": "shortcut.chat.input.focus",
       "type": "PreferenceTypes.PreferenceShortcutType",
       "defaultValue": {
-        "binding": ["CommandOrControl", "I"],
+        "binding": [
+          "CommandOrControl",
+          "I"
+        ],
         "enabled": true
       },
       "status": "classified",
@@ -973,6 +1027,20 @@
       },
       "status": "classified",
       "description": "Command shortcut: quick_assistant.toggle (unified command system)"
+    },
+    {
+      "targetKey": "shortcut.desktop_pet.toggle",
+      "type": "PreferenceTypes.PreferenceShortcutType",
+      "defaultValue": {
+        "binding": [
+          "CommandOrControl",
+          "Shift",
+          "P"
+        ],
+        "enabled": false
+      },
+      "status": "classified",
+      "description": "Command shortcut: desktop_pet.toggle (unified command system)"
     },
     {
       "targetKey": "shortcut.resource.delete_permanently",
@@ -1594,6 +1662,48 @@
       },
       "status": "classified",
       "description": "Independent conversation list sorting"
+    },
+    {
+      "targetKey": "feature.desktop_pet.enabled",
+      "type": "boolean",
+      "defaultValue": false,
+      "status": "classified",
+      "description": "Enable the desktop pet floating companion window"
+    },
+    {
+      "targetKey": "feature.desktop_pet.opacity",
+      "type": "number",
+      "defaultValue": 1,
+      "status": "classified",
+      "description": "Desktop pet window opacity (0.2 - 1)"
+    },
+    {
+      "targetKey": "feature.desktop_pet.scale",
+      "type": "number",
+      "defaultValue": 1,
+      "status": "classified",
+      "description": "Desktop pet size scale factor (0.5 - 2)"
+    },
+    {
+      "targetKey": "feature.desktop_pet.auto_hide_fullscreen",
+      "type": "boolean",
+      "defaultValue": true,
+      "status": "classified",
+      "description": "Hide the desktop pet automatically when another app enters fullscreen"
+    },
+    {
+      "targetKey": "feature.desktop_pet.auto_launch",
+      "type": "boolean",
+      "defaultValue": false,
+      "status": "classified",
+      "description": "Auto start Tianshu at login and show the desktop pet"
+    },
+    {
+      "targetKey": "topic.naming.enabled",
+      "type": "boolean",
+      "defaultValue": false,
+      "status": "classified",
+      "description": "Off by default: naming rides on CherryAI cloud credentials this build has none of, so every new conversation would surface a naming error. Users can switch it on."
     }
   ]
 }

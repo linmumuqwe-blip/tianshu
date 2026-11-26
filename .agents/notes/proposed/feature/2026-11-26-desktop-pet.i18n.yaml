@@ -1,0 +1,5 @@
+# Bilingual-pair consistency record (docs/dev/i18n/README.md).
+# After editing either side, update its counterpart and re-record with:
+#   pnpm docs:check-pairing --write .agents/notes/proposed/feature/2026-11-26-desktop-pet.md
+2026-11-26-desktop-pet.md: 1b2b573af715d7aaa88afa1b09be64b7d114f98d
+2026-11-26-desktop-pet.zh.md: 3e878faa714c2bab5ff601bdd959ab502dc0c4cf

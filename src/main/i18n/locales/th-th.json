@@ -278,6 +278,7 @@
   "tray.computer_use.title": "การควบคุมเดสก์ท็อป",
   "tray.computer_use.unconfirmed": "ยืนยันการล้างไม่สำเร็จ",
   "tray.quit": "ออก",
+  "tray.show_desktop_pet": "สัตว์เลี้ยงบนเดสก์ท็อป",
   "tray.show_quick_assistant": "ผู้ช่วยด่วน",
   "tray.show_window": "แสดงหน้าต่าง"
 }

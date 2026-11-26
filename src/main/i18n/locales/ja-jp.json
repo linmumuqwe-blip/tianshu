@@ -278,6 +278,7 @@
   "tray.computer_use.title": "デスクトップ操作",
   "tray.computer_use.unconfirmed": "リソース解放を確認できません",
   "tray.quit": "終了",
+  "tray.show_desktop_pet": "デスクトップペット",
   "tray.show_quick_assistant": "クイックアシスタント",
   "tray.show_window": "ウィンドウを表示"
 }

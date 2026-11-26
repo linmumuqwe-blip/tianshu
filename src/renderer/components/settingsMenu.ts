@@ -14,6 +14,7 @@ import {
   MousePointer2,
   Package,
   Palette,
+  PawPrint,
   PictureInPicture2,
   Radio,
   ScanText,
@@ -175,6 +176,12 @@ export const settingsMenu: readonly SettingsMenuEntry[] = [
     route: '/settings/quick-assistant',
     titleKey: 'settings.quickAssistant.title',
     icon: createElement(PictureInPicture2),
+    groupKey: 'settings.menuGroups.automation'
+  },
+  {
+    route: '/settings/desktop-pet',
+    titleKey: 'settings.desktopPet.title',
+    icon: createElement(PawPrint),
     groupKey: 'settings.menuGroups.automation'
   },
   {

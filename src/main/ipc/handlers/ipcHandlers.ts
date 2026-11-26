@@ -16,6 +16,7 @@ import { citationHandlers } from './citation'
 import { codeCliHandlers } from './codeCli'
 import { computerUseHandlers } from './computerUse'
 import { deepSeekHarnessHandlers } from './deepSeekHarness'
+import { desktopPetHandlers } from './desktopPet'
 import { diagnosticsHandlers } from './diagnostics'
 import { doctorHandlers } from './doctor'
 import { doctorAgentHandlers } from './doctorAgent'
@@ -80,6 +81,7 @@ export const ipcHandlers: IpcHandlersFor<IpcRequestSchemas> = {
   ...codeCliHandlers,
   ...computerUseHandlers,
   ...deepSeekHarnessHandlers,
+  ...desktopPetHandlers,
   ...diagnosticsHandlers,
   ...doctorHandlers,
   ...doctorAgentHandlers,

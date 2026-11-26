@@ -144,6 +144,7 @@ export class TrayService extends BaseService implements Activatable {
   private updateContextMenu() {
     const preferenceService = application.get('PreferenceService')
     const quickAssistantEnabled = preferenceService.get('feature.quick_assistant.enabled')
+    const desktopPetEnabled = preferenceService.get('feature.desktop_pet.enabled')
     const selectionAssistantEnabled = preferenceService.get('feature.selection.enabled')
 
     const template = [
@@ -154,6 +155,12 @@ export class TrayService extends BaseService implements Activatable {
       quickAssistantEnabled && {
         label: t('tray.show_quick_assistant'),
         click: () => application.get('QuickAssistantService').showQuickAssistant()
+      },
+      desktopPetEnabled && {
+        label: t('tray.show_desktop_pet'),
+        click: () => {
+          void application.get('DesktopPetService').revealPet()
+        }
       },
       (isWin || isMac) && {
         label: t('selection.name') + (selectionAssistantEnabled ? ' - On' : ' - Off'),
@@ -245,6 +252,11 @@ export class TrayService extends BaseService implements Activatable {
     )
     this.registerDisposable(
       preferenceService.subscribeChange('feature.quick_assistant.enabled', () => {
+        if (this.isActivated) this.updateContextMenu()
+      })
+    )
+    this.registerDisposable(
+      preferenceService.subscribeChange('feature.desktop_pet.enabled', () => {
         if (this.isActivated) this.updateContextMenu()
       })
     )

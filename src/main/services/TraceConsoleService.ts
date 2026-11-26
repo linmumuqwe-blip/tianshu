@@ -1,6 +1,6 @@
 import { application } from '@application'
 import { loggerService } from '@logger'
-import { BaseService, DependsOn, Injectable, ServicePhase, Phase } from '@main/core/lifecycle'
+import { BaseService, DependsOn, Emitter, type Event, Injectable, ServicePhase, Phase } from '@main/core/lifecycle'
 import { isMac } from '@main/core/platform'
 import type { WindowOptions } from '@main/core/window/types'
 import { WindowType } from '@main/core/window/types'
@@ -46,6 +46,13 @@ export class TraceConsoleService extends BaseService {
   private windowId: WindowId | null = null
 
   /**
+   * Fired for every accepted progress update so other features (the desktop pet)
+   * can mirror app activity without depending on the console window being open.
+   */
+  private readonly _onProgress = new Emitter<TraceConsoleProgressEvent>()
+  public readonly onProgress: Event<TraceConsoleProgressEvent> = this._onProgress.event
+
+  /**
    * Last update per progress id, for coalescing. A model download reports hundreds of
    * times a second and every hop is a cross-process send, so sub-1% updates that arrive
    * within a quarter second of the previous one are dropped here rather than in the window.
@@ -64,6 +71,7 @@ export class TraceConsoleService extends BaseService {
   private static readonly MAX_RECENT_PROGRESS = 100
 
   protected async onInit() {
+    this.registerDisposable(this._onProgress)
     const wm = application.get('WindowManager')
     this.registerDisposable(
       wm.onWindowCreatedByType(WindowType.TraceConsole, ({ window }) => {
@@ -146,6 +154,11 @@ export class TraceConsoleService extends BaseService {
     // not worth remembering. Without this the recording path would take every chunk of a
     // model download while the send path dropped most of them.
     if (!this.acceptUpdate(event)) return
+
+    // Mirror to any feature that wants to reflect app activity (desktop pet).
+    // Fired after coalescing but before the window check: the pet cares about
+    // activity even when the console itself is closed.
+    this._onProgress.fire(event)
 
     // Recorded before the window check too: the console is opened mid-operation far more
     // often than it is opened first, and the recorded state is what makes that case show

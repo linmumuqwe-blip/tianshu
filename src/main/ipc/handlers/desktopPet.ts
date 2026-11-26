@@ -1,0 +1,46 @@
+import { application } from '@application'
+import type { desktopPetRequestSchemas } from '@shared/ipc/schemas/desktopPet'
+import type { IpcHandlersFor } from '@shared/ipc/types'
+
+/**
+ * Desktop pet handlers — thin delegates to DesktopPetService, where window
+ * lifecycle + appearance policy lives.
+ */
+export const desktopPetHandlers: IpcHandlersFor<typeof desktopPetRequestSchemas> = {
+  'desktop_pet.show': async () => {
+    application.get('DesktopPetService').showPet()
+  },
+  'desktop_pet.hide': async () => {
+    application.get('DesktopPetService').hidePet()
+  },
+  'desktop_pet.toggle': async () => {
+    application.get('DesktopPetService').togglePet()
+  },
+  'desktop_pet.close': async () => {
+    application.get('DesktopPetService').closePet()
+  },
+  'desktop_pet.set_opacity': async ({ opacity }) => {
+    application.get('DesktopPetService').setOpacity(opacity)
+  },
+  'desktop_pet.set_scale': async ({ scale }) => {
+    application.get('DesktopPetService').setScale(scale)
+  },
+  'desktop_pet.set_input_lock': async ({ locked }) => {
+    application.get('DesktopPetService').setInputLock(locked)
+  },
+  'desktop_pet.set_hit_mask': async ({ cols, rows, cells }) => {
+    application.get('DesktopPetService').setHitMask({ cols, rows, cells })
+  },
+  'desktop_pet.drag_start': async ({ screenX, screenY }) => {
+    application.get('DesktopPetService').dragStart(screenX, screenY)
+  },
+  'desktop_pet.drag_move': async ({ screenX, screenY }) => {
+    application.get('DesktopPetService').dragMove(screenX, screenY)
+  },
+  'desktop_pet.drag_end': async () => {
+    application.get('DesktopPetService').dragEnd()
+  },
+  'desktop_pet.open_main_window': async () => {
+    application.get('DesktopPetService').openMainWindow()
+  }
+}

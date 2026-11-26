@@ -766,6 +766,66 @@ export const WINDOW_TYPE_REGISTRY: Partial<Record<WindowType, WindowTypeMetadata
     behavior: {
       macShowInDock: true
     }
+  },
+
+  // Desktop pet — singleton, frameless, transparent, always-on-top companion.
+  // Managed by DesktopPetService: visibility is driven by the
+  // `feature.desktop_pet.enabled` preference; the renderer owns drag/animation and
+  // asks the service to hide/close through IPC. Position is restored via rememberBounds.
+  [WindowType.DesktopPet]: {
+    type: WindowType.DesktopPet,
+    lifecycle: 'singleton',
+    htmlPath: 'windows/desktopPet/index.html',
+    // preload omitted → defaults to 'preload.js' (full API preload for IPC).
+    showMode: 'manual',
+    rememberBounds: true,
+    windowOptions: {
+      width: 240,
+      height: 280,
+      minWidth: 120,
+      minHeight: 140,
+      frame: false,
+      transparent: true,
+      alwaysOnTop: true,
+      skipTaskbar: true,
+      resizable: true,
+      minimizable: false,
+      maximizable: false,
+      fullscreen: false,
+      // macOS crashes when a transparent window is fullscreenable.
+      fullscreenable: false,
+      hasShadow: false,
+      // Removes WS_THICKFRAME on Windows so the frameless window has no resize border.
+      thickFrame: false,
+      backgroundColor: '#00000000',
+      useContentSize: true,
+      autoHideMenuBar: true,
+      acceptFirstMouse: true,
+      platformOverrides: {
+        mac: {
+          // Panel stays above other windows without stealing app activation.
+          type: 'panel',
+          roundedCorners: false
+        },
+        win: {
+          type: 'toolbar'
+        }
+      },
+      webPreferences: {
+        contextIsolation: true,
+        nodeIntegration: false,
+        sandbox: false,
+        webSecurity: false
+      }
+    },
+    behavior: {
+      alwaysOnTop: { level: 'floating' },
+      visibleOnAllWorkspaces: { enabled: true, visibleOnFullScreen: true, skipTransformProcessType: true },
+      macShowInDock: false
+    },
+    quirks: {
+      reapplyAlwaysOnTop: true
+    }
   }
 }
 

@@ -278,6 +278,7 @@
   "tray.computer_use.title": "Control desktop",
   "tray.computer_use.unconfirmed": "Eliberarea resurselor nu este confirmată",
   "tray.quit": "Ieșire",
+  "tray.show_desktop_pet": "Animal desktop",
   "tray.show_quick_assistant": "Asistent rapid",
   "tray.show_window": "Afișează fereastra"
 }

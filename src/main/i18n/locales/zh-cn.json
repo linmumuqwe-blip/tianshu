@@ -278,6 +278,7 @@
   "tray.computer_use.title": "桌面控制",
   "tray.computer_use.unconfirmed": "尚未确认清理完成",
   "tray.quit": "退出",
+  "tray.show_desktop_pet": "桌面宠物",
   "tray.show_quick_assistant": "快捷助手",
   "tray.show_window": "显示窗口"
 }

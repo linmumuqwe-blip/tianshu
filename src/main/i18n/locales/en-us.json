@@ -278,6 +278,7 @@
   "tray.computer_use.title": "Desktop control",
   "tray.computer_use.unconfirmed": "Cleanup unconfirmed",
   "tray.quit": "Quit",
+  "tray.show_desktop_pet": "Desktop Pet",
   "tray.show_quick_assistant": "Quick Assistant",
   "tray.show_window": "Show Window"
 }

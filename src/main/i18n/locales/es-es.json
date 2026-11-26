@@ -278,6 +278,7 @@
   "tray.computer_use.title": "Control del escritorio",
   "tray.computer_use.unconfirmed": "Limpieza sin confirmar",
   "tray.quit": "Salir",
+  "tray.show_desktop_pet": "Mascota de escritorio",
   "tray.show_quick_assistant": "Asistente rápido",
   "tray.show_window": "Mostrar ventana"
 }

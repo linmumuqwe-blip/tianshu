@@ -89,6 +89,11 @@ export class CommandService extends BaseService {
       application.get('QuickAssistantService').toggleQuickAssistant()
     })
 
+    // Returns the promise so execute() can log a rejection instead of dropping it.
+    this.registerHandler('desktop_pet.toggle', () =>
+      application.get('DesktopPetService').togglePetFromShortcut()
+    )
+
     this.registerHandler('app.zoom.in', (window) => {
       handleZoomFactor(getCommandTargetWindows(window), 0.1)
     })
@@ -117,6 +122,7 @@ export class CommandService extends BaseService {
     const preferenceService = application.get('PreferenceService')
     return {
       'feature.quick_assistant.enabled': Boolean(preferenceService.get('feature.quick_assistant.enabled')),
+      'feature.desktop_pet.enabled': Boolean(preferenceService.get('feature.desktop_pet.enabled')),
       'feature.selection.enabled': Boolean(preferenceService.get('feature.selection.enabled')),
       'feature.screenshot.enabled': Boolean(preferenceService.get('feature.screenshot.enabled')),
       platform: process.platform

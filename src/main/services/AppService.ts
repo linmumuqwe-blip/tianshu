@@ -37,15 +37,23 @@ export class AppService extends BaseService {
     this.acceptingPreferenceChanges = true
     this.appliedLaunchOnBoot = undefined
     const preferenceService = application.get('PreferenceService')
+
+    // There is a single OS login item. The generic startup switch and the desktop
+    // pet's own auto-launch switch are OR-ed so either one keeps Tianshu registered.
+    const syncDesiredLaunchOnBoot = () => {
+      if (!this.acceptingPreferenceChanges) return
+      this.desiredLaunchOnBoot =
+        Boolean(preferenceService.get('app.launch_on_boot')) ||
+        Boolean(preferenceService.get('feature.desktop_pet.auto_launch'))
+      this.launchOnBootReconciler.request()
+    }
+
+    this.registerDisposable(preferenceService.subscribeChange('app.launch_on_boot', syncDesiredLaunchOnBoot))
     this.registerDisposable(
-      preferenceService.subscribeChange('app.launch_on_boot', (isLaunchOnBoot) => {
-        if (!this.acceptingPreferenceChanges) return
-        this.desiredLaunchOnBoot = isLaunchOnBoot
-        this.launchOnBootReconciler.request()
-      })
+      preferenceService.subscribeChange('feature.desktop_pet.auto_launch', syncDesiredLaunchOnBoot)
     )
-    this.desiredLaunchOnBoot = preferenceService.get('app.launch_on_boot')
-    this.launchOnBootReconciler.request()
+    // subscribeChange does not fire immediately — read once explicitly (as before).
+    syncDesiredLaunchOnBoot()
   }
 
   protected async onStop(): Promise<void> {

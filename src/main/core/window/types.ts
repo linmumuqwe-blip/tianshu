@@ -21,7 +21,13 @@ export enum WindowType {
    * window that streams the live AI work output (reasoning + tool calls) for the
    * active conversation as a single interleaved code-style log.
    */
-  TraceConsole = 'traceConsole'
+  TraceConsole = 'traceConsole',
+  /**
+   * Desktop pet — a small frameless, transparent, always-on-top companion that
+   * lives on the desktop. Managed by DesktopPetService; visibility is driven by
+   * the `feature.desktop_pet.enabled` preference.
+   */
+  DesktopPet = 'desktopPet'
 }
 
 /** Window lifecycle mode — determines how WindowManager handles creation, reuse, and destruction */

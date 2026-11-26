@@ -1,0 +1,20 @@
+import '@renderer/assets/styles/index.css'
+import { createRoot } from 'react-dom/client'
+
+import { prepareWindow } from '@renderer/windows/prepareWindow'
+
+import './desktopPet.css'
+import DesktopPetApp from './DesktopPetApp'
+
+await prepareWindow({
+  preference: [
+    'app.language',
+    'feature.desktop_pet.opacity',
+    'feature.desktop_pet.scale',
+    'feature.desktop_pet.auto_hide_fullscreen',
+    'ui.theme_mode'
+  ]
+})
+
+const root = createRoot(document.getElementById('root') as HTMLElement)
+root.render(<DesktopPetApp />)

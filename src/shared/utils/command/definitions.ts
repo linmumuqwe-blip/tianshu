@@ -288,6 +288,18 @@ export const COMMAND_DEFINITIONS = [
     }
   }),
   defineCommand({
+    id: 'desktop_pet.toggle',
+    titleKey: 'settings.shortcuts.desktop_pet_toggle',
+    categoryKey: 'settings.shortcuts.feature.desktop_pet',
+    scope: 'main',
+    enablement: 'feature.desktop_pet.enabled',
+    keybinding: {
+      defaultBinding: ['CommandOrControl', 'Shift', 'P'],
+      global: true,
+      when: 'feature.desktop_pet.enabled'
+    }
+  }),
+  defineCommand({
     id: 'selection.capture_text',
     titleKey: 'settings.shortcuts.selection_assistant_select_text',
     categoryKey: 'settings.shortcuts.feature.selection',

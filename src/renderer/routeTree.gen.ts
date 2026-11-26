@@ -35,6 +35,7 @@ import { Route as SettingsCodeExecutionRouteImport } from './routes/settings/cod
 import { Route as SettingsComputerUseRouteImport } from './routes/settings/computer-use'
 import { Route as SettingsDataRouteImport } from './routes/settings/data'
 import { Route as SettingsDependenciesRouteImport } from './routes/settings/dependencies'
+import { Route as SettingsDesktopPetRouteImport } from './routes/settings/desktop-pet'
 import { Route as SettingsFileProcessingRouteImport } from './routes/settings/file-processing'
 import { Route as SettingsGeneralRouteImport } from './routes/settings/general'
 import { Route as SettingsLocalModelsRouteImport } from './routes/settings/local-models'
@@ -200,6 +201,11 @@ const SettingsDataRoute = SettingsDataRouteImport.update({
 const SettingsDependenciesRoute = SettingsDependenciesRouteImport.update({
   id: '/dependencies',
   path: '/dependencies',
+  getParentRoute: () => SettingsRoute,
+} as any)
+const SettingsDesktopPetRoute = SettingsDesktopPetRouteImport.update({
+  id: '/desktop-pet',
+  path: '/desktop-pet',
   getParentRoute: () => SettingsRoute,
 } as any)
 const SettingsFileProcessingRoute = SettingsFileProcessingRouteImport.update({
@@ -413,6 +419,7 @@ export interface FileRoutesByFullPath {
   '/settings/computer-use': typeof SettingsComputerUseRoute
   '/settings/data': typeof SettingsDataRoute
   '/settings/dependencies': typeof SettingsDependenciesRoute
+  '/settings/desktop-pet': typeof SettingsDesktopPetRoute
   '/settings/file-processing': typeof SettingsFileProcessingRoute
   '/settings/general': typeof SettingsGeneralRoute
   '/settings/local-models': typeof SettingsLocalModelsRoute
@@ -476,6 +483,7 @@ export interface FileRoutesByTo {
   '/settings/computer-use': typeof SettingsComputerUseRoute
   '/settings/data': typeof SettingsDataRoute
   '/settings/dependencies': typeof SettingsDependenciesRoute
+  '/settings/desktop-pet': typeof SettingsDesktopPetRoute
   '/settings/file-processing': typeof SettingsFileProcessingRoute
   '/settings/general': typeof SettingsGeneralRoute
   '/settings/local-models': typeof SettingsLocalModelsRoute
@@ -538,6 +546,7 @@ export interface FileRoutesById {
   '/settings/computer-use': typeof SettingsComputerUseRoute
   '/settings/data': typeof SettingsDataRoute
   '/settings/dependencies': typeof SettingsDependenciesRoute
+  '/settings/desktop-pet': typeof SettingsDesktopPetRoute
   '/settings/file-processing': typeof SettingsFileProcessingRoute
   '/settings/general': typeof SettingsGeneralRoute
   '/settings/local-models': typeof SettingsLocalModelsRoute
@@ -604,6 +613,7 @@ export interface FileRouteTypes {
     | '/settings/computer-use'
     | '/settings/data'
     | '/settings/dependencies'
+    | '/settings/desktop-pet'
     | '/settings/file-processing'
     | '/settings/general'
     | '/settings/local-models'
@@ -667,6 +677,7 @@ export interface FileRouteTypes {
     | '/settings/computer-use'
     | '/settings/data'
     | '/settings/dependencies'
+    | '/settings/desktop-pet'
     | '/settings/file-processing'
     | '/settings/general'
     | '/settings/local-models'
@@ -728,6 +739,7 @@ export interface FileRouteTypes {
     | '/settings/computer-use'
     | '/settings/data'
     | '/settings/dependencies'
+    | '/settings/desktop-pet'
     | '/settings/file-processing'
     | '/settings/general'
     | '/settings/local-models'
@@ -954,6 +966,13 @@ declare module '@tanstack/react-router' {
       path: '/dependencies'
       fullPath: '/settings/dependencies'
       preLoaderRoute: typeof SettingsDependenciesRouteImport
+      parentRoute: typeof SettingsRoute
+    }
+    '/settings/desktop-pet': {
+      id: '/settings/desktop-pet'
+      path: '/desktop-pet'
+      fullPath: '/settings/desktop-pet'
+      preLoaderRoute: typeof SettingsDesktopPetRouteImport
       parentRoute: typeof SettingsRoute
     }
     '/settings/file-processing': {
@@ -1320,6 +1339,7 @@ interface SettingsRouteChildren {
   SettingsComputerUseRoute: typeof SettingsComputerUseRoute
   SettingsDataRoute: typeof SettingsDataRoute
   SettingsDependenciesRoute: typeof SettingsDependenciesRoute
+  SettingsDesktopPetRoute: typeof SettingsDesktopPetRoute
   SettingsFileProcessingRoute: typeof SettingsFileProcessingRoute
   SettingsGeneralRoute: typeof SettingsGeneralRoute
   SettingsLocalModelsRoute: typeof SettingsLocalModelsRoute
@@ -1354,6 +1374,7 @@ const SettingsRouteChildren: SettingsRouteChildren = {
   SettingsComputerUseRoute: SettingsComputerUseRoute,
   SettingsDataRoute: SettingsDataRoute,
   SettingsDependenciesRoute: SettingsDependenciesRoute,
+  SettingsDesktopPetRoute: SettingsDesktopPetRoute,
   SettingsFileProcessingRoute: SettingsFileProcessingRoute,
   SettingsGeneralRoute: SettingsGeneralRoute,
   SettingsLocalModelsRoute: SettingsLocalModelsRoute,

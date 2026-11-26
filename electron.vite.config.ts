@@ -383,7 +383,8 @@ export default defineConfig({
           userDataRelocation: resolve(__dirname, 'src/renderer/windows/userDataRelocation/index.html'),
           subWindow: resolve(__dirname, 'src/renderer/windows/subWindow/index.html'),
           traceConsole: resolve(__dirname, 'src/renderer/windows/traceConsole/index.html'),
-          screenshot: resolve(__dirname, 'src/renderer/windows/screenshot/index.html')
+          screenshot: resolve(__dirname, 'src/renderer/windows/screenshot/index.html'),
+          desktopPet: resolve(__dirname, 'src/renderer/windows/desktopPet/index.html')
         },
         onwarn(warning, warn) {
           if (warning.code === 'COMMONJS_VARIABLE_IN_ESM') return

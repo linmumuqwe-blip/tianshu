@@ -1,0 +1,287 @@
+/* Desktop pet animations & bubble. Kept local to the pet window to avoid touching global styles.
+ *
+ * IMPORTANT: this window's HTML does NOT load the app's `tailwind-*.css` bundle
+ * (only this file + styles-*.css). Utility classes like `flex`, `h-screen`,
+ * `h-full`, `object-contain` and the `hsl(var(--border))` theme tokens therefore
+ * do NOT exist here. Everything the pet renders must be expressed with plain
+ * CSS in this file, with local fallbacks for the theme variables.
+ */
+
+:root {
+  --pet-border: hsl(var(--border, 240 6% 82%));
+  --pet-background: hsl(var(--background, 0 0% 100%) / 0.95);
+  --pet-foreground: hsl(var(--foreground, 240 10% 10%));
+  --pet-muted: hsl(var(--muted-foreground, 240 4% 46%));
+  --pet-primary: hsl(var(--primary, 240 6% 16%));
+  --pet-primary-foreground: hsl(var(--primary-foreground, 0 0% 98%));
+  --pet-input: hsl(var(--input, 240 6% 90%));
+}
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  overflow: hidden;
+}
+
+/* Root fills the window and centers the sprite. Replaces the Tailwind
+ * `relative flex h-screen w-screen items-center justify-center overflow-hidden`. */
+.pet-root {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden;
+}
+
+/* The sprite must scale down to fit the (small) pet window. Without this the
+ * 796x806 source PNG renders at native size and the window crops it to a corner.
+ * Replaces `h-full w-full select-none object-contain drop-shadow-lg`. */
+.pet-sprite {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  user-select: none;
+  -webkit-user-drag: none;
+  filter: drop-shadow(0 4px 6px rgb(0 0 0 / 0.35));
+}
+
+/* Custom right-click menu. Replaces the Tailwind utility string used before. */
+.pet-menu {
+  position: absolute;
+  top: 0.25rem;
+  right: 0.25rem;
+  z-index: 10;
+  width: 9rem;
+  overflow: hidden;
+  border: 1px solid var(--pet-border);
+  border-radius: 0.5rem;
+  background: var(--pet-background);
+  padding: 0.25rem;
+  font-size: 0.875rem;
+  color: var(--pet-foreground);
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.35);
+  backdrop-filter: blur(6px);
+}
+
+.pet-idle {
+  height: 92%;
+  width: 92%;
+  animation: pet-float 3.2s ease-in-out infinite;
+  transform-origin: center bottom;
+}
+
+@keyframes pet-float {
+  0%,
+  100% {
+    transform: translateY(0) scale(1, 1);
+  }
+  50% {
+    transform: translateY(-6px) scale(1.015, 0.985);
+  }
+}
+
+.pet-bounce {
+  height: 92%;
+  width: 92%;
+  animation: pet-bounce 0.42s cubic-bezier(0.28, 0.84, 0.42, 1);
+  transform-origin: center bottom;
+}
+
+@keyframes pet-bounce {
+  0% {
+    transform: translateY(0) scale(1, 1);
+  }
+  40% {
+    transform: translateY(-16px) scale(0.96, 1.05);
+  }
+  70% {
+    transform: translateY(0) scale(1.05, 0.94);
+  }
+  100% {
+    transform: translateY(0) scale(1, 1);
+  }
+}
+
+/* Busy: a quick, restless shiver while a task is running. */
+.pet-busy {
+  height: 92%;
+  width: 92%;
+  animation: pet-shiver 0.5s ease-in-out infinite;
+  transform-origin: center bottom;
+}
+
+@keyframes pet-shiver {
+  0%,
+  100% {
+    transform: translateY(0) rotate(0);
+  }
+  25% {
+    transform: translateY(-3px) rotate(-2.5deg);
+  }
+  75% {
+    transform: translateY(-3px) rotate(2.5deg);
+  }
+}
+
+/* Done: a short happy double jump. */
+.pet-done {
+  height: 92%;
+  width: 92%;
+  animation: pet-jump 0.6s cubic-bezier(0.28, 0.84, 0.42, 1) 2;
+  transform-origin: center bottom;
+}
+
+@keyframes pet-jump {
+  0%,
+  100% {
+    transform: translateY(0) scale(1, 1);
+  }
+  40% {
+    transform: translateY(-24px) scale(1.04, 0.95);
+  }
+  70% {
+    transform: translateY(0) scale(0.96, 1.05);
+  }
+}
+
+/* Error: an anxious head-shake with a soft red glow. */
+.pet-error {
+  height: 92%;
+  width: 92%;
+  animation: pet-shake 0.45s ease-in-out infinite;
+  transform-origin: center bottom;
+  filter: drop-shadow(0 0 8px rgb(239 68 68 / 0.55));
+}
+
+@keyframes pet-shake {
+  0%,
+  100% {
+    transform: rotate(0);
+  }
+  25% {
+    transform: rotate(-6deg);
+  }
+  75% {
+    transform: rotate(6deg);
+  }
+}
+
+/* Speech bubble pinned above the sprite; never steals pointer events. */
+.pet-bubble {
+  position: absolute;
+  top: 1%;
+  left: 50%;
+  z-index: 5;
+  max-width: 94%;
+  max-height: 7rem;
+  transform: translateX(-50%);
+  overflow-y: auto;
+  border: 1px solid var(--pet-border);
+  border-radius: 0.75rem;
+  background: var(--pet-background);
+  padding: 0.25rem 0.5rem;
+  color: var(--pet-foreground);
+  font-size: 0.7rem;
+  line-height: 1.15;
+  white-space: normal;
+  word-break: break-word;
+  box-shadow: 0 4px 12px rgb(0 0 0 / 0.25);
+  pointer-events: none;
+  backdrop-filter: blur(4px);
+}
+
+.pet-bubble-done {
+  border-color: hsl(142 70% 45% / 0.7);
+}
+
+.pet-bubble-error {
+  border-color: hsl(0 84% 60% / 0.75);
+  color: hsl(0 72% 55%);
+}
+
+/* One-shot chat panel that replaces the bubble while the user types. */
+.pet-chat {
+  position: absolute;
+  bottom: 2%;
+  left: 50%;
+  z-index: 10;
+  width: 92%;
+  transform: translateX(-50%);
+  border: 1px solid var(--pet-border);
+  border-radius: 0.75rem;
+  background: var(--pet-background);
+  padding: 0.375rem;
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.3);
+  backdrop-filter: blur(6px);
+}
+
+.pet-chat-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 0.125rem 0.25rem;
+  color: var(--pet-muted);
+  font-size: 0.7rem;
+}
+
+.pet-chat-close {
+  cursor: pointer;
+  border: none;
+  background: transparent;
+  color: var(--pet-muted);
+  font-size: 1rem;
+  line-height: 1;
+}
+
+.pet-chat-input {
+  width: 100%;
+  resize: none;
+  border: 1px solid var(--pet-border);
+  border-radius: 0.375rem;
+  background: var(--pet-input);
+  padding: 0.25rem 0.375rem;
+  color: var(--pet-foreground);
+  font-size: 0.75rem;
+  outline: none;
+}
+
+.pet-chat-input:focus {
+  border-color: var(--pet-primary);
+}
+
+.pet-chat-send {
+  margin-top: 0.25rem;
+  width: 100%;
+  cursor: pointer;
+  border: none;
+  border-radius: 0.375rem;
+  background: var(--pet-primary);
+  padding: 0.25rem;
+  color: var(--pet-primary-foreground);
+  font-size: 0.75rem;
+}
+
+.pet-chat-send:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.pet-menu-item {
+  display: block;
+  width: 100%;
+  border-radius: 0.375rem;
+  padding: 0.375rem 0.625rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.pet-menu-item:hover {
+  background-color: var(--pet-muted);
+}

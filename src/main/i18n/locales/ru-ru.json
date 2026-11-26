@@ -278,6 +278,7 @@
   "tray.computer_use.title": "Управление рабочим столом",
   "tray.computer_use.unconfirmed": "Освобождение ресурсов не подтверждено",
   "tray.quit": "Выйти",
+  "tray.show_desktop_pet": "Рабочий питомец",
   "tray.show_quick_assistant": "Быстрый помощник",
   "tray.show_window": "Показать окно"
 }
