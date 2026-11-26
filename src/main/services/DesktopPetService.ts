@@ -18,7 +18,7 @@
  * polls the cursor position to toggle mouse passthrough. That keeps the windows
  * transparent margins click-through without depending on event forwarding.
  */
-import { BrowserWindow, screen } from 'electron'
+import { BrowserWindow, net, screen } from 'electron'
 
 import { application } from '@application'
 import { loggerService } from '@logger'
@@ -48,6 +48,35 @@ const THROW_MIN_SPEED = 260
 const THROW_MAX_SPEED = 3600
 /** Pointer samples older than this do not contribute to the release velocity. */
 const THROW_SAMPLE_WINDOW_MS = 130
+
+/** Weather answers are reused for this long before another request is made. */
+const WEATHER_CACHE_TTL_MS = 10 * 60_000
+
+/**
+ * WMO weather interpretation codes, collapsed into categories the pet window can
+ * localize. Anything unlisted is treated as cloudy rather than inventing a label.
+ */
+export type PetWeatherCondition = 'clear' | 'cloudy' | 'fog' | 'drizzle' | 'rain' | 'snow' | 'thunder'
+
+function weatherConditionOf(code: number): PetWeatherCondition {
+  if (code === 0) return 'clear'
+  if (code === 1 || code === 2) return 'clear'
+  if (code === 3) return 'cloudy'
+  if (code === 45 || code === 48) return 'fog'
+  if ((code >= 51 && code <= 57) || code === 80 || code === 81) return 'drizzle'
+  if ((code >= 61 && code <= 67) || (code >= 82 && code <= 86)) return 'rain'
+  if (code >= 71 && code <= 77) return 'snow'
+  if (code >= 95) return 'thunder'
+  return 'cloudy'
+}
+
+export interface PetWeather {
+  city: string
+  temperature: number
+  condition: PetWeatherCondition
+  code: number
+  fetchedAt: number
+}
 
 /**
  * Coarse alpha mask uploaded by the renderer: one byte per cell, row-major,
@@ -84,6 +113,9 @@ export class DesktopPetService extends BaseService implements Activatable {
   private fullscreenPollTimer: ReturnType<typeof setInterval> | null = null
   private fullscreenActive = false
   private hiddenByFullscreen = false
+
+  /** Last weather answer per requested city; Open-Meteo is keyless and rate limited. */
+  private weatherCache = new Map<string, PetWeather>()
 
   protected async onInit() {
     const wm = application.get('WindowManager')
@@ -569,5 +601,55 @@ export class DesktopPetService extends BaseService implements Activatable {
   /** Bring the main application window to the front (pet double-click). */
   openMainWindow(): void {
     application.get('MainWindowService').showMainWindow()
+  }
+
+  /**
+   * Current weather for one city name.
+   *
+   * Resolved server-less through Open-Meteo (geocoding + forecast, no API key) because
+   * the app ships no weather provider of its own. Failures propagate: the pet treats a
+   * missing answer as "do not mention the weather" rather than showing a made-up one.
+   */
+  async weather(city: string): Promise<PetWeather> {
+    const query = city.trim()
+    const key = query.toLowerCase()
+    const cached = this.weatherCache.get(key)
+    if (cached && Date.now() - cached.fetchedAt < WEATHER_CACHE_TTL_MS) return cached
+
+    const geoResponse = await net.fetch(
+      `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(query)}&count=1&language=zh&format=json`
+    )
+    if (!geoResponse.ok) throw new Error(`Geocoding failed: HTTP ${geoResponse.status}`)
+    const geo = (await geoResponse.json()) as {
+      results?: { name?: string; latitude?: number; longitude?: number }[]
+    }
+    const place = geo.results?.[0]
+    if (!place || typeof place.latitude !== 'number' || typeof place.longitude !== 'number') {
+      throw new Error(`Unknown city: ${query}`)
+    }
+
+    const forecastResponse = await net.fetch(
+      `https://api.open-meteo.com/v1/forecast?latitude=${place.latitude}&longitude=${place.longitude}&current=temperature_2m,weather_code&timezone=auto`
+    )
+    if (!forecastResponse.ok) throw new Error(`Weather failed: HTTP ${forecastResponse.status}`)
+    const forecast = (await forecastResponse.json()) as {
+      current?: { temperature_2m?: number; weather_code?: number }
+    }
+    const temperature = forecast.current?.temperature_2m
+    if (typeof temperature !== 'number' || !Number.isFinite(temperature)) {
+      throw new Error('Weather response without a temperature')
+    }
+    const code = typeof forecast.current?.weather_code === 'number' ? forecast.current.weather_code : 3
+
+    const result: PetWeather = {
+      city: place.name ?? query,
+      temperature,
+      condition: weatherConditionOf(code),
+      code,
+      fetchedAt: Date.now()
+    }
+    this.weatherCache.set(key, result)
+    logger.info('resolved desktop pet weather', { city: result.city, code, temperature })
+    return result
   }
 }

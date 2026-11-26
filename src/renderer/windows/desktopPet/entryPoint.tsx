@@ -19,6 +19,12 @@ await prepareWindow({
     'feature.desktop_pet.whisper_enabled',
     'feature.desktop_pet.whisper_interval_minutes',
     'feature.desktop_pet.whisper_prompt',
+    'feature.desktop_pet.chat_model_id',
+    'feature.desktop_pet.chat_memory_rounds',
+    'feature.desktop_pet.click_sound',
+    'feature.desktop_pet.notify_enabled',
+    'feature.desktop_pet.tts_enabled',
+    'feature.desktop_pet.weather_city',
     'ui.theme_mode'
   ]
 })

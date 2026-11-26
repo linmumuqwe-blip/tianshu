@@ -42,5 +42,6 @@ export const desktopPetHandlers: IpcHandlersFor<typeof desktopPetRequestSchemas>
   },
   'desktop_pet.open_main_window': async () => {
     application.get('DesktopPetService').openMainWindow()
-  }
+  },
+  'desktop_pet.weather': async ({ city }) => application.get('DesktopPetService').weather(city)
 }

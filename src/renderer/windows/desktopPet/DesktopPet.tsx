@@ -2,6 +2,8 @@ import { usePreference } from '@data/hooks/usePreference'
 import { ipcApi, useIpcOn } from '@renderer/ipc'
 import { getErrorMessage } from '@renderer/utils/error'
 import { readDefaultModel } from '@renderer/utils/model'
+import { isUniqueModelId, type UniqueModelId } from '@shared/data/types/model'
+import type { ModelMessage } from 'ai'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -34,6 +36,11 @@ const HIT_MASK_ALPHA = 8
 const WHISPER_MAX_CHARS = 60
 /** A whisper line stays on screen this long. */
 const WHISPER_HOLD_MS = 7000
+
+/** A fetched weather answer is reused this long before asking again. */
+const WEATHER_CACHE_MS = 10 * 60_000
+/** Longest text handed to the speech synthesizer; a chat reply can be long. */
+const TTS_MAX_CHARS = 300
 
 /**
  * Desktop pet sprite.
@@ -68,6 +75,12 @@ const DesktopPet: React.FC = () => {
   const [whisperEnabled] = usePreference('feature.desktop_pet.whisper_enabled')
   const [whisperIntervalMinutes] = usePreference('feature.desktop_pet.whisper_interval_minutes')
   const [whisperPrompt] = usePreference('feature.desktop_pet.whisper_prompt')
+  const [chatModelId] = usePreference('feature.desktop_pet.chat_model_id')
+  const [chatMemoryRounds] = usePreference('feature.desktop_pet.chat_memory_rounds')
+  const [clickSound] = usePreference('feature.desktop_pet.click_sound')
+  const [notifyEnabled] = usePreference('feature.desktop_pet.notify_enabled')
+  const [ttsEnabled] = usePreference('feature.desktop_pet.tts_enabled')
+  const [weatherCity] = usePreference('feature.desktop_pet.weather_city')
 
   const imgRef = useRef<HTMLImageElement>(null)
   const clickTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -86,6 +99,13 @@ const DesktopPet: React.FC = () => {
   const chatOpenRef = useRef(false)
   const menuOpenRef = useRef(false)
   const whisperBusyRef = useRef(false)
+  /** Web Audio context for the synthesized click; created lazily on first use. */
+  const audioCtxRef = useRef<AudioContext | null>(null)
+  /** Currently playing TTS element, so a new line can cut the previous one. */
+  const speechAudioRef = useRef<HTMLAudioElement | null>(null)
+  /** Pet chat memory, capped by feature.desktop_pet.chat_memory_rounds. */
+  const historyRef = useRef<{ role: 'user' | 'assistant'; content: string }[]>([])
+  const weatherRef = useRef<{ at: number; text: string } | null>(null)
 
   useEffect(() => {
     statusRef.current = status
@@ -197,6 +217,11 @@ const DesktopPet: React.FC = () => {
       if (bubbleTimer.current) clearTimeout(bubbleTimer.current)
       if (idleTimer.current) clearTimeout(idleTimer.current)
       if (clickTimer.current) clearTimeout(clickTimer.current)
+      if (speechAudioRef.current) {
+        speechAudioRef.current.pause()
+        speechAudioRef.current = null
+      }
+      void audioCtxRef.current?.close().catch(() => undefined)
     }
   }, [])
 
@@ -242,6 +267,108 @@ const DesktopPet: React.FC = () => {
     },
     [t]
   )
+
+  /** Soft "pet me" blip, synthesized here so no audio asset has to ship. */
+  const playClick = useCallback(() => {
+    if (!clickSound) return
+    try {
+      audioCtxRef.current ??= new AudioContext()
+      const ctx = audioCtxRef.current
+      const osc = ctx.createOscillator()
+      const gain = ctx.createGain()
+      osc.type = 'sine'
+      osc.frequency.setValueAtTime(880, ctx.currentTime)
+      gain.gain.setValueAtTime(0.0001, ctx.currentTime)
+      gain.gain.exponentialRampToValueAtTime(0.06, ctx.currentTime + 0.012)
+      gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.1)
+      osc.connect(gain)
+      gain.connect(ctx.destination)
+      osc.start()
+      osc.stop(ctx.currentTime + 0.12)
+    } catch {
+      // Audio is optional: a blocked AudioContext must never break the pet.
+    }
+  }, [clickSound])
+
+  /** System toast for finished or failed work — the pet is often the only surface on screen. */
+  const notify = useCallback(
+    (type: 'success' | 'error', message: string) => {
+      if (!notifyEnabled) return
+      void ipcApi
+        .request('notification.send', {
+          id: crypto.randomUUID(),
+          type,
+          title: t('pet.notify.title'),
+          message,
+          timestamp: Date.now(),
+          source: 'assistant'
+        })
+        .catch(() => undefined)
+    },
+    [notifyEnabled, t]
+  )
+
+  /**
+   * Read a line aloud through the app's local TTS model. Speech is a nicety: a
+   * missing model, a muted system or a failed synthesis leaves the pet silent.
+   */
+  const speak = useCallback(
+    async (text: string) => {
+      if (!ttsEnabled) return
+      const line = text.trim()
+      if (!line) return
+      const sessionId = crypto.randomUUID()
+      try {
+        const result = await ipcApi.request('ai.speech.generate', {
+          sessionId,
+          requestId: crypto.randomUUID(),
+          text: line.slice(0, TTS_MAX_CHARS),
+          preferenceResolution: true,
+          preferStream: false,
+          trigger: 'auto_read'
+        })
+        if (result.output.kind !== 'audio') return
+        const outputId = result.output.id
+        const audio = new Audio(result.output.url)
+        speechAudioRef.current?.pause()
+        speechAudioRef.current = audio
+        audio.onended = () => {
+          void ipcApi.request('ai.voice.output.release', { sessionId, outputId }).catch(() => undefined)
+          void ipcApi.request('ai.voice.session.discard', { sessionId }).catch(() => undefined)
+        }
+        await audio.play()
+      } catch {
+        // A silent fallback needs no bubble: the line is already on screen.
+      }
+    },
+    [ttsEnabled]
+  )
+
+  /** Model the pet talks with: an explicit choice, otherwise the default chat model. */
+  const resolveModelId = useCallback(async (): Promise<UniqueModelId | undefined> => {
+    const explicit = typeof chatModelId === 'string' ? chatModelId.trim() : ''
+    if (explicit && isUniqueModelId(explicit)) return explicit
+    const model = await readDefaultModel()
+    return model?.id
+  }, [chatModelId])
+
+  /** One weather clause for the whisper prompt, or null when no city is configured. */
+  const weatherLine = useCallback(async (): Promise<string | null> => {
+    const city = typeof weatherCity === 'string' ? weatherCity.trim() : ''
+    if (!city) return null
+    const cached = weatherRef.current
+    if (cached && Date.now() - cached.at < WEATHER_CACHE_MS) return cached.text
+    try {
+      const weather = await ipcApi.request('desktop_pet.weather', { city })
+      const condition = t('pet.weather.' + weather.condition)
+      const text = weather.city + ' ' + Math.round(weather.temperature) + '℃ ' + condition
+      weatherRef.current = { at: Date.now(), text }
+      return text
+    } catch {
+      // Offline or an unknown city: whisper without mentioning weather.
+      return null
+    }
+  }, [t, weatherCity])
 
   // ─── Sleep / wake ────────────────────────────────────────────────────────
 
@@ -309,20 +436,24 @@ const DesktopPet: React.FC = () => {
       whisperBusyRef.current = true
       const dreaming = sleepingRef.current
       try {
-        const model = await readDefaultModel()
-        if (!model) return
+        const modelId = await resolveModelId()
+        if (!modelId) return
         const persona =
           typeof whisperPrompt === 'string' && whisperPrompt.trim()
             ? whisperPrompt.trim()
             : t('pet.chat.system_prompt')
+        const weather = dreaming ? null : await weatherLine()
+        const setting = weather
+          ? `现在是 ${new Date().toLocaleString()}。当前天气：${weather}。`
+          : `现在是 ${new Date().toLocaleString()}。`
         const system = dreaming
           ? `${persona}\n\n你的名字叫「天枢桌宠」。你此刻正在睡觉，说梦话。`
-          : `${persona}\n\n你的名字叫「天枢桌宠」。现在是 ${new Date().toLocaleString()}。`
+          : `${persona}\n\n你的名字叫「天枢桌宠」。${setting}`
         const prompt = dreaming
           ? '说一句梦话，20 字以内，只输出这句话本身。'
           : '说一句你现在想说的碎碎念，20 字以内，只输出这句话本身。'
         const { text } = await ipcApi.request('ai.text.generate', {
-          uniqueModelId: model.id,
+          uniqueModelId: modelId,
           reasoningEffort: 'none',
           system,
           prompt
@@ -331,6 +462,7 @@ const DesktopPet: React.FC = () => {
         if (!line) return
         showBubble(line, 'info', WHISPER_HOLD_MS)
         if (!dreaming) playBounce()
+        void speak(line)
       } catch {
         // A whisper is a nicety: no key, no model or a failed call stays silent.
         if (manual) showBubble(t('pet.whisper.failed'), 'error', 3000)
@@ -338,7 +470,7 @@ const DesktopPet: React.FC = () => {
         whisperBusyRef.current = false
       }
     },
-    [playBounce, showBubble, t, whisperEnabled, whisperPrompt]
+    [playBounce, resolveModelId, showBubble, speak, t, weatherLine, whisperEnabled, whisperPrompt]
   )
 
   useEffect(() => {
@@ -351,23 +483,45 @@ const DesktopPet: React.FC = () => {
 
   // ─── Chat ────────────────────────────────────────────────────────────────
 
-  /** One-shot AI chat, reusing the user's current default model (no new topic). */
+  /**
+   * AI chat with optional short-term memory. The remembered turns are replayed as
+   * model messages, so the pet can follow up on what was just said.
+   */
   const askPet = async (question: string) => {
     setChatBusy(true)
     setChatOpen(false)
+    chatOpenRef.current = false
     setStatus('busy')
-    setBubble({ text: '···', kind: 'info' })
+    setBubble({ text: pickLine('pet.work.waiting') ?? '···', kind: 'info' })
     clearBubbleTimer()
     try {
-      const model = await readDefaultModel()
-      if (!model) throw new Error(t('error.model.not_exists'))
+      const modelId = await resolveModelId()
+      if (!modelId) throw new Error(t('error.model.not_exists'))
+      const rounds = Math.max(0, Math.floor(Number(chatMemoryRounds) || 0))
+      const memory = rounds > 0 ? historyRef.current.slice(-rounds * 2) : []
+      const messages: ModelMessage[] = [
+        ...memory.map((entry) => ({
+          role: entry.role,
+          content: [{ type: 'text' as const, text: entry.content }]
+        })),
+        { role: 'user' as const, content: [{ type: 'text' as const, text: question }] }
+      ]
       const { text } = await ipcApi.request('ai.text.generate', {
-        uniqueModelId: model.id,
+        uniqueModelId: modelId,
         reasoningEffort: 'none',
         system: t('pet.chat.system_prompt'),
-        prompt: question
+        messages
       })
-      settle('done', text || t('pet.chat.empty'), 'done')
+      const answer = text || t('pet.chat.empty')
+      if (rounds > 0) {
+        historyRef.current = [
+          ...historyRef.current,
+          { role: 'user' as const, content: question },
+          { role: 'assistant' as const, content: answer }
+        ].slice(-rounds * 2)
+      }
+      settle('done', answer, 'done')
+      void speak(answer)
     } catch (error) {
       settle('error', getErrorMessage(error), 'error')
     } finally {
@@ -380,6 +534,7 @@ const DesktopPet: React.FC = () => {
   const handleClick = () => {
     if (clickTimer.current) clearTimeout(clickTimer.current)
     clickTimer.current = setTimeout(() => {
+      playClick()
       if (sleepingRef.current) {
         wakeUp(true)
         scheduleIdle()
@@ -448,7 +603,7 @@ const DesktopPet: React.FC = () => {
       activeOps.current.add(id)
       setStatus('busy')
       const statusLine =
-        phase === 'start' ? (pickLine('pet.work.busy') ?? label) : busyText(label, fraction)
+        phase === 'start' ? (pickLine('pet.work.thinking') ?? label) : busyText(label, fraction)
       showBubble(statusLine, 'info')
       if (statusTimer.current) clearTimeout(statusTimer.current)
       return
@@ -461,10 +616,14 @@ const DesktopPet: React.FC = () => {
     }
 
     if (phase === 'done') {
-      settle('done', pickLine('pet.work.done') ?? t('pet.status.done'), 'done')
+      const line = pickLine('pet.work.done') ?? t('pet.status.done')
+      settle('done', line, 'done')
+      notify('success', line)
     } else {
       const reason = detail ? ` · ${detail}` : ''
-      settle('error', `${pickLine('pet.work.error') ?? t('pet.status.error')}${reason}`, 'error')
+      const line = `${pickLine('pet.work.error') ?? t('pet.status.error')}${reason}`
+      settle('error', line, 'error')
+      notify('error', line)
     }
   })
 

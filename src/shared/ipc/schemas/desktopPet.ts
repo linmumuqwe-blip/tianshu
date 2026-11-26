@@ -31,7 +31,19 @@ export const desktopPetRequestSchemas = {
     output: z.void()
   }),
   'desktop_pet.drag_end': defineRoute({ input: z.void(), output: z.void() }),
-  'desktop_pet.open_main_window': defineRoute({ input: z.void(), output: z.void() })
+  'desktop_pet.open_main_window': defineRoute({ input: z.void(), output: z.void() }),
+  // Current weather for the city the pet was told to care about. Fetched in the main
+  // process so the pet window does not need network access of its own.
+  'desktop_pet.weather': defineRoute({
+    input: z.object({ city: z.string().trim().min(1).max(64) }),
+    output: z.object({
+      city: z.string(),
+      temperature: z.number(),
+      condition: z.enum(['clear', 'cloudy', 'fog', 'drizzle', 'rain', 'snow', 'thunder']),
+      code: z.number().int(),
+      fetchedAt: z.number()
+    })
+  })
 }
 
 // Directed events pushed from the service to the pet window.

@@ -240,20 +240,24 @@ artifactBuildCompleted: scripts/packaging/artifact-build-completed.js
 releaseInfo:
   releaseNotes: |-
     <!--LANG:en-->
-    Tianshu 2.2.25 - Architecture diagrams from plain text
+    Tianshu 2.2.26 - A livelier desktop pet
 
-    🀄 Tianshu fork - build 42 (this build)
+    🀄 Tianshu fork - build 43 (this build)
 
-    - [Chat] A plain-text architecture diagram made of boxes and arrows is now recognised and rendered as a pastel flow card, with a source/diagram toggle. Ordinary text blocks are unchanged.
-    - [Formatting] The assistant is told to use Mermaid for processes and architecture instead of ASCII art; the plain-text fallback keeps older answers readable.
+    - [Desktop pet] Chat now remembers recent turns (configurable) and can use a model of its own instead of the default one.
+    - [Desktop pet] Finished or failed background work also raises a system notification, and replies can be read out loud through the local TTS model.
+    - [Desktop pet] A soft click sound, six stages of work commentary, and small talk that mentions the current time and local weather.
+    - [Settings] New desktop pet section for chat model, memory, click sound, notifications, speech and weather city.
     - [Fork] All Tianshu customization is preserved.
 
     <!--LANG:zh-CN-->
-    天枢 2.2.25 - 纯文本架构图自动美化成流程图
+    天枢 2.2.26 - 桌宠更会聊天，也更懂天气
 
-    🀄 天枢定制（本版为第 42 次构建）
+    🀄 天枢定制（本版为第 43 次构建）
 
-    - [对话] 由方框和箭头组成的纯文本架构图现在会被识别并渲染成柔和色流程图卡片，可在「代码 / 预览」之间切换；普通文本块保持原样。
-    - [回答格式] 助手被要求用 Mermaid 表达流程与架构，不再画 ASCII 图；纯文本回退让旧回答也能正常看。
+    - [桌面宠物] 聊天会记住最近几轮对话（轮数可调），也可以指定专用模型，不必跟着默认模型走。
+    - [桌面宠物] 后台任务结束或失败时会发系统通知，回答还能用本地 TTS 模型念出来。
+    - [桌面宠物] 新增点击音效、六档工作状态台词，碎碎念会带上当前时间和当地天气。
+    - [设置] 桌面宠物新增一节：对话模型、记忆轮数、点击音效、系统通知、语音朗读、天气城市。
     - [天枢] 保留全部天枢改造。
     <!--LANG:END-->

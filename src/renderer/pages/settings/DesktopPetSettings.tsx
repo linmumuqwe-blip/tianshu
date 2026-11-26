@@ -1,4 +1,4 @@
-import { InfoTooltip, Slider, Switch } from '@cherrystudio/ui'
+import { InfoTooltip, Input, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Slider, Switch } from '@cherrystudio/ui'
 import { usePreference } from '@data/hooks/usePreference'
 import {
   SettingDivider,
@@ -8,10 +8,14 @@ import {
   SettingsContentColumn,
   SettingTitle
 } from '@renderer/components/SettingsPrimitives'
+import { useModels } from '@renderer/hooks/useModel'
 import { useTheme } from '@renderer/hooks/useTheme'
 import { ipcApi } from '@renderer/ipc'
 import type React from 'react'
 import { useTranslation } from 'react-i18next'
+
+/** Sentinel for the "follow the default model" choice; Select cannot hold an empty value. */
+const DEFAULT_OPTION = '__default__'
 
 const DesktopPetSettings: React.FC = () => {
   const { t } = useTranslation()
@@ -27,6 +31,14 @@ const DesktopPetSettings: React.FC = () => {
   const [whisperEnabled, setWhisperEnabled] = usePreference('feature.desktop_pet.whisper_enabled')
   const [whisperInterval, setWhisperInterval] = usePreference('feature.desktop_pet.whisper_interval_minutes')
   const [whisperPrompt, setWhisperPrompt] = usePreference('feature.desktop_pet.whisper_prompt')
+  const [chatModelId, setChatModelId] = usePreference('feature.desktop_pet.chat_model_id')
+  const [chatMemoryRounds, setChatMemoryRounds] = usePreference('feature.desktop_pet.chat_memory_rounds')
+  const [clickSound, setClickSound] = usePreference('feature.desktop_pet.click_sound')
+  const [notifyEnabled, setNotifyEnabled] = usePreference('feature.desktop_pet.notify_enabled')
+  const [ttsEnabled, setTtsEnabled] = usePreference('feature.desktop_pet.tts_enabled')
+  const [weatherCity, setWeatherCity] = usePreference('feature.desktop_pet.weather_city')
+  const { models } = useModels({ enabled: true })
+  const selectedModel = models.find((model) => model.id === chatModelId) ?? null
 
   const handleEnable = async (value: boolean) => {
     await setEnabled(value)
@@ -176,6 +188,97 @@ const DesktopPetSettings: React.FC = () => {
                 </div>
               </>
             )}
+            <SettingDivider />
+            <SettingRow>
+              <SettingRowTitle className="flex items-center gap-1">
+                <span>{t('settings.desktopPet.chat_model')}</span>
+                <InfoTooltip
+                  content={t('settings.desktopPet.chat_model_hint')}
+                  placement="right"
+                  iconProps={{ className: 'cursor-pointer' }}
+                />
+              </SettingRowTitle>
+              <Select
+                value={chatModelId || DEFAULT_OPTION}
+                onValueChange={(value) => void setChatModelId(value === DEFAULT_OPTION ? '' : value)}>
+                <SelectTrigger className="w-auto max-w-60 shrink-0 rounded-lg" aria-label={t('settings.desktopPet.chat_model')}>
+                  <SelectValue>{selectedModel?.name ?? t('settings.desktopPet.chat_model_default')}</SelectValue>
+                </SelectTrigger>
+                <SelectContent align="end" position="popper">
+                  <SelectItem value={DEFAULT_OPTION}>{t('settings.desktopPet.chat_model_default')}</SelectItem>
+                  {models.map((model) => (
+                    <SelectItem key={model.id} value={model.id}>
+                      {model.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </SettingRow>
+            <SettingDivider />
+            <SettingRow>
+              <SettingRowTitle className="flex items-center gap-1">
+                <span>{t('settings.desktopPet.chat_memory_rounds')}</span>
+                <InfoTooltip
+                  content={t('settings.desktopPet.chat_memory_rounds_hint')}
+                  placement="right"
+                  iconProps={{ className: 'cursor-pointer' }}
+                />
+              </SettingRowTitle>
+              <div className="mr-4">{Math.round(chatMemoryRounds)}</div>
+              <Slider
+                className="w-25"
+                min={0}
+                max={20}
+                step={1}
+                value={[Math.round(chatMemoryRounds)]}
+                onValueCommit={(value) => void setChatMemoryRounds(value[0])}
+              />
+            </SettingRow>
+            <SettingDivider />
+            <SettingRow>
+              <SettingRowTitle>{t('settings.desktopPet.click_sound')}</SettingRowTitle>
+              <Switch checked={clickSound} onCheckedChange={(value) => void setClickSound(value)} />
+            </SettingRow>
+            <SettingDivider />
+            <SettingRow>
+              <SettingRowTitle className="flex items-center gap-1">
+                <span>{t('settings.desktopPet.notify_enabled')}</span>
+                <InfoTooltip
+                  content={t('settings.desktopPet.notify_enabled_hint')}
+                  placement="right"
+                  iconProps={{ className: 'cursor-pointer' }}
+                />
+              </SettingRowTitle>
+              <Switch checked={notifyEnabled} onCheckedChange={(value) => void setNotifyEnabled(value)} />
+            </SettingRow>
+            <SettingDivider />
+            <SettingRow>
+              <SettingRowTitle className="flex items-center gap-1">
+                <span>{t('settings.desktopPet.tts_enabled')}</span>
+                <InfoTooltip
+                  content={t('settings.desktopPet.tts_enabled_hint')}
+                  placement="right"
+                  iconProps={{ className: 'cursor-pointer' }}
+                />
+              </SettingRowTitle>
+              <Switch checked={ttsEnabled} onCheckedChange={(value) => void setTtsEnabled(value)} />
+            </SettingRow>
+            <SettingDivider />
+            <div className="flex flex-col gap-1 px-4 py-2">
+              <SettingRowTitle className="flex items-center gap-1">
+                <span>{t('settings.desktopPet.weather_city')}</span>
+                <InfoTooltip
+                  content={t('settings.desktopPet.weather_city_hint')}
+                  placement="right"
+                  iconProps={{ className: 'cursor-pointer' }}
+                />
+              </SettingRowTitle>
+              <Input
+                value={weatherCity}
+                placeholder={t('settings.desktopPet.weather_city_placeholder')}
+                onChange={(event) => void setWeatherCity(event.target.value)}
+              />
+            </div>
           </>
         )}
       </SettingGroup>

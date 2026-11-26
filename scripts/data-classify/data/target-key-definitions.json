@@ -1734,6 +1734,48 @@
       "description": "Minutes between two desktop pet whisper lines"
     },
     {
+      "targetKey": "feature.desktop_pet.chat_model_id",
+      "type": "string",
+      "defaultValue": "",
+      "status": "classified",
+      "description": "Model used by the desktop pet chat and whisper (empty = the default chat model)"
+    },
+    {
+      "targetKey": "feature.desktop_pet.chat_memory_rounds",
+      "type": "number",
+      "defaultValue": 6,
+      "status": "classified",
+      "description": "How many chat turns the desktop pet remembers (0 = no memory)"
+    },
+    {
+      "targetKey": "feature.desktop_pet.click_sound",
+      "type": "boolean",
+      "defaultValue": true,
+      "status": "classified",
+      "description": "Play a soft click sound when the desktop pet is petted"
+    },
+    {
+      "targetKey": "feature.desktop_pet.notify_enabled",
+      "type": "boolean",
+      "defaultValue": false,
+      "status": "classified",
+      "description": "Post a system notification when a traced task finishes or fails"
+    },
+    {
+      "targetKey": "feature.desktop_pet.tts_enabled",
+      "type": "boolean",
+      "defaultValue": false,
+      "status": "classified",
+      "description": "Read desktop pet lines aloud with the configured text-to-speech voice"
+    },
+    {
+      "targetKey": "feature.desktop_pet.weather_city",
+      "type": "string",
+      "defaultValue": "",
+      "status": "classified",
+      "description": "City whose current weather the desktop pet mentions when it whispers (empty = off)"
+    },
+    {
       "targetKey": "feature.desktop_pet.whisper_prompt",
       "type": "string",
       "defaultValue": "你是主人桌面上的Q版小女仆，会时不时碎碎念一句。说话要自然随意、短短一句（20字以内），温柔乖巧带点俏皮，说人话不啰嗦，不要解释你自己，不要提你是AI。",
