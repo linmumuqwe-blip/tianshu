@@ -137,7 +137,9 @@ describe('WorkspaceRootService', () => {
     it('names <drive>:\\TianshuData when the profile lives inside the installation', () => {
       stubInstallPaths(path.join('D:\\', 'Tianshu', 'Tianshu.exe'), path.join('D:\\', 'Tianshu', 'data'))
 
-      expect(new Exposed().plan()).toBe(path.join('D:\\', 'TianshuData'))
+      // The session folders hang off Data/Agents/system inside it: the relocation code only
+      // recognises a root with that shape, so the visible folder alone is not enough.
+      expect(new Exposed().plan()).toBe(path.join('D:\\', 'TianshuData', 'Data', 'Agents', 'system'))
     })
 
     it('declines when the profile lives somewhere else', () => {

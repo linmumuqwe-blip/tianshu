@@ -727,3 +727,84 @@ describe('resolveUserDataLocation', () => {
     })
   })
 })
+
+describe('orphan parked profile adoption', () => {
+  const itWin = it.runIf(process.platform === 'win32')
+  const APP_DATA = 'C:\\Users\\u\\AppData\\Roaming'
+
+  itWin('adopts a profile parked on another drive when the install folder cannot hold data', async () => {
+    stubConstants({ isLinux: false, isWin: true, isPortable: false })
+    stubElectron({ exePath: 'C:\\Program Files\\Tianshu\\Tianshu.exe', appData: APP_DATA })
+    stubBootConfig({})
+    const legacyDir = join(APP_DATA, 'tianshu')
+    const parkedRoot = 'D:\\Tianshu-DataKeep'
+    const parkedDb = join(parkedRoot, 'Data', 'tianshu.sqlite')
+    const adoptedDb = join(legacyDir, 'Data', 'tianshu.sqlite')
+    let copied = false
+    const { mkdirSync } = stubFs({
+      existsSyncImpl: (p) => p === 'D:\\' || p === parkedDb || (copied && p === adoptedDb),
+      statSyncImpl: () => {
+        throw new Error('ENOENT: no such file or directory')
+      },
+      cpSyncImpl: () => {
+        copied = true
+      }
+    })
+    // A per-machine install in Program Files: the folder cannot be created there.
+    mkdirSync.mockImplementation(() => {
+      throw new Error('EPERM: operation not permitted')
+    })
+
+    const { resolveUserDataLocation } = await loadModule()
+    resolveUserDataLocation()
+
+    expect(cpSyncMock).toHaveBeenCalledWith(parkedRoot, legacyDir, expect.objectContaining({ recursive: true }))
+    expect(setPathMock).toHaveBeenCalledWith('userData', legacyDir)
+  })
+
+  itWin('adopts into the installation folder when that folder is writable', async () => {
+    stubConstants({ isLinux: false, isWin: true, isPortable: false })
+    stubElectron({ exePath: 'D:\\Tianshu\\Tianshu.exe', appData: APP_DATA })
+    stubBootConfig({})
+    const dataDir = join('D:\\Tianshu', 'data')
+    const parkedRoot = 'E:\\Tianshu-DataKeep'
+    const parkedDb = join(parkedRoot, 'Data', 'tianshu.sqlite')
+    const adoptedDb = join(dataDir, 'Data', 'tianshu.sqlite')
+    let copied = false
+    stubFs({
+      existsSyncImpl: (p) => p === 'D:\\' || p === 'E:\\' || p === parkedDb || (copied && p === adoptedDb),
+      statSyncImpl: () => {
+        throw new Error('ENOENT: no such file or directory')
+      },
+      cpSyncImpl: () => {
+        copied = true
+      }
+    })
+
+    const { resolveUserDataLocation } = await loadModule()
+    resolveUserDataLocation()
+
+    expect(cpSyncMock).toHaveBeenCalledWith(parkedRoot, dataDir, expect.objectContaining({ recursive: true }))
+    expect(setPathMock).toHaveBeenCalledWith('userData', dataDir)
+  })
+
+  itWin('never re-adopts a parked folder that still carries the adoption note', async () => {
+    stubConstants({ isLinux: false, isWin: true, isPortable: false })
+    stubElectron({ exePath: 'D:\\Tianshu\\Tianshu.exe', appData: APP_DATA })
+    stubBootConfig({})
+    const parkedRoot = 'E:\\Tianshu-DataKeep'
+    stubFs({
+      existsSyncImpl: (p) =>
+        p === 'D:\\' || p === 'E:\\' || p === join(parkedRoot, 'Data', 'tianshu.sqlite') || p === join(parkedRoot, '.adopted-into.json'),
+      statSyncImpl: () => {
+        throw new Error('ENOENT: no such file or directory')
+      }
+    })
+
+    const { resolveUserDataLocation } = await loadModule()
+    resolveUserDataLocation()
+
+    expect(cpSyncMock).not.toHaveBeenCalled()
+    expect(setPathMock).toHaveBeenCalledWith('userData', join('D:\\Tianshu', 'data'))
+  })
+})

@@ -4,7 +4,12 @@ import path from 'node:path'
 import { app } from 'electron'
 
 import { loggerService } from '@logger'
-import { installDataDir, legacyInstallProfileDir, parkedInstallDataDir } from '@main/core/preboot/installDataLayout'
+import {
+  PARKED_DATA_DIRNAME,
+  installDataDir,
+  legacyInstallProfileDir,
+  parkedInstallDataDir
+} from '@main/core/preboot/installDataLayout'
 import { DEV_PROFILE_ROOT, resolveDevUserDataPath } from '@main/core/paths/constants'
 import { isLinux, isPortable, isWin } from '@main/core/platform'
 import { bootConfigService } from '@main/data/bootConfig'
@@ -40,8 +45,20 @@ const LEGACY_USER_DATA_DIRNAME = 'tianshu'
  */
 const LEGACY_PROFILE_MARKERS = [path.join('Data', 'tianshu.sqlite'), 'Preferences'] as const
 
+/** Name of the note written into a parked folder once its profile has been copied out. */
+const ADOPTED_MARKER = '.adopted-into.json'
+
+/** The first marker file found in `dir`, or null when the folder holds no profile. */
+function profileMarkerOf(dir: string): string | null {
+  for (const marker of LEGACY_PROFILE_MARKERS) {
+    const candidate = path.join(dir, marker)
+    if (fs.existsSync(candidate)) return candidate
+  }
+  return null
+}
+
 function hasProfile(dir: string): boolean {
-  return LEGACY_PROFILE_MARKERS.some((marker) => fs.existsSync(path.join(dir, marker)))
+  return profileMarkerOf(dir) !== null
 }
 
 export function canonicalizeUserDataPath(userDataPath: string): string {
@@ -126,6 +143,13 @@ export function resolveUserDataLocation(): void {
   // means the first launch already has a writable home.
   try {
     fs.mkdirSync(dataDir, { recursive: true })
+    // An earlier installation on another drive may have parked its profile beside itself
+    // before it was removed. Adopting it is what stops a reinstall elsewhere from starting
+    // on an empty profile, which reads as 'all my providers and chats disappeared'.
+    if (adoptOrphanParkedProfile(exe, dataDir)) {
+      adoptInstallDataDir(dataDir, 'adopted')
+      return
+    }
     adoptInstallDataDir(dataDir, 'created')
   } catch (error) {
     // A per-user install on a protected drive cannot create the folder; the default
@@ -134,6 +158,12 @@ export function resolveUserDataLocation(): void {
       dataDir,
       error
     })
+    // The default per-user directory is the profile home now, so an orphaned parked
+    // profile belongs there just as well as inside the installation.
+    if (adoptOrphanParkedProfile(exe, legacyDir)) {
+      app.setPath('userData', legacyDir)
+      logger.info('userData adopted into the default location', { legacyDir })
+    }
   }
 }
 
@@ -149,8 +179,81 @@ function recoverParkedDataDir(exe: string, dataDir: string): void {
   }
 }
 
-/** Point Electron at `dir` and record how the folder came to exist. */
-function adoptInstallDataDir(dir: string, source: 'existing' | 'created'): void {
+
+/**
+ * Parked profiles left behind by the uninstaller of *any* earlier installation.
+ *
+ * The uninstaller renames the data folder to a sibling 'Tianshu-DataKeep' folder before
+ * removing the app folder, which ties the folder to the old install location. Reinstalling
+ * somewhere else (another drive, or a per-machine folder that cannot host data) would
+ * otherwise never look at it.
+ */
+function orphanParkedDataDirs(exe: string): string[] {
+  const found = new Set<string>()
+  const sibling = parkedInstallDataDir(exe)
+  if (sibling) found.add(sibling)
+  for (let code = 'A'.charCodeAt(0); code <= 'Z'.charCodeAt(0); code++) {
+    const drive = String.fromCharCode(code) + ':' + path.sep
+    // A letter with no drive answers false immediately; this stays cheap on every launch.
+    if (!fs.existsSync(drive)) continue
+    found.add(path.join(drive, PARKED_DATA_DIRNAME))
+  }
+  return [...found]
+}
+
+/** Last write time of a parked profile's database, 0 when it has none. */
+function parkedProfileAge(dir: string): number {
+  try {
+    return fs.statSync(path.join(dir, 'Data', 'tianshu.sqlite')).mtimeMs
+  } catch {
+    return 0
+  }
+}
+
+/**
+ * Copy the newest orphaned parked profile into the target when the target has no profile yet.
+ *
+ * Copy rather than rename: the source may sit on another volume, and a failed copy has to
+ * leave the parked folder exactly as it was. A note is written into the source afterwards so
+ * a later launch does not adopt the same folder twice.
+ */
+function adoptOrphanParkedProfile(exe: string, target: string): boolean {
+  if (hasProfile(target)) return false
+  const candidates = orphanParkedDataDirs(exe).filter(
+    (dir) => hasProfile(dir) && !fs.existsSync(path.join(dir, ADOPTED_MARKER))
+  )
+  if (!candidates.length) return false
+  candidates.sort((left, right) => parkedProfileAge(right) - parkedProfileAge(left))
+  const source = candidates[0]
+  try {
+    fs.cpSync(source, target, { recursive: true, force: true, errorOnExist: false })
+    if (!hasProfile(target)) throw new Error('adopted profile has no database')
+  } catch (error) {
+    logger.error('parked profile found but could not be adopted; it is left untouched', {
+      source,
+      target,
+      error
+    })
+    return false
+  }
+  try {
+    fs.writeFileSync(
+      path.join(source, ADOPTED_MARKER),
+      JSON.stringify({ target, adoptedAt: new Date().toISOString() }, null, 2) + '\n',
+      'utf8'
+    )
+  } catch {
+    // A read-only parked folder still gives us its data; only the note is lost.
+  }
+  logger.warn('adopted the profile an earlier installation parked before it was removed', {
+    source,
+    target
+  })
+  return true
+}
+
+/** Point Electron at the folder and record how it came to exist. */
+function adoptInstallDataDir(dir: string, source: 'existing' | 'created' | 'adopted'): void {
   app.setPath('userData', dir)
   logger.info('userData set inside the installation', { dataDir: dir, source })
 }

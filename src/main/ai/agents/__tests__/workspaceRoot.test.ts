@@ -27,6 +27,9 @@ const D_DRIVE = `D:${path.sep}`
 const E_DRIVE = `E:${path.sep}`
 const F_DRIVE = `F:${path.sep}`
 
+/** Layout every system workspace root has to end with (see workspaceRootBesideInstall). */
+const SYSTEM_WORKSPACES_LAYOUT = path.join('Data', 'Agents', 'system')
+
 describe('workspace root override', () => {
   let userData: string
   let root: string
@@ -134,13 +137,15 @@ describe('workspaceRootBesideInstall', () => {
   const itWin = it.runIf(process.platform === 'win32')
 
   itWin('names the installer folder on the installation drive', () => {
+    // The sessions live one level of the app layout deeper than the visible folder, because
+    // the relocation code only recognises a root that ends with Data/Agents/system.
     expect(workspaceRootBesideInstall(path.join(D_DRIVE, 'Tianshu', 'data'))).toBe(
-      path.join(D_DRIVE, INSTALL_WORKSPACE_DIR_NAME)
+      path.join(D_DRIVE, INSTALL_WORKSPACE_DIR_NAME, SYSTEM_WORKSPACES_LAYOUT)
     )
     // It follows the data directory rather than the system drive, so an app installed on
     // E: never sends session files back to C:.
     expect(workspaceRootBesideInstall(path.join(E_DRIVE, 'Apps', 'Tianshu', 'data'))).toBe(
-      path.join(E_DRIVE, INSTALL_WORKSPACE_DIR_NAME)
+      path.join(E_DRIVE, INSTALL_WORKSPACE_DIR_NAME, SYSTEM_WORKSPACES_LAYOUT)
     )
   })
 

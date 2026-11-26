@@ -131,8 +131,23 @@ export function suggestedWorkspaceDirectory(
 }
 
 /**
- * `<drive>:\TianshuData` for an install-contained data directory (`<install dir>\data`),
- * or null when the path has no drive root (POSIX, UNC share).
+ * Tail every system workspace root must end with.
+ *
+ * A system workspace is stored at `<root>/<date>/<sessionId>` and the relocation code
+ * recognises one by walking up the path to `Data/Agents/system` (see
+ * `ai/agentSession/relocateSystemWorkspaces.ts#workspaceLayout`). A root that does not end
+ * there makes every stored workspace look unrecognised, so the install-provided root spells
+ * the whole chain out instead of pointing at the visible folder.
+ */
+const SYSTEM_WORKSPACES_SUBPATH = ['Data', 'Agents', 'system'] as const
+
+/**
+ * `<drive>:\TianshuData\Data\Agents\system` for an install-contained data directory
+ * (`<install dir>\data`), or null when the path has no drive root (POSIX, UNC share).
+ *
+ * The visible folder stays `<drive>:\TianshuData`; only the per-session directories live
+ * in the sub-path below it, which keeps them out of the drive root while matching the layout
+ * the relocation code parses.
  *
  * Deliberately derived from the data directory rather than from `app.getPath('exe')`: the
  * data directory is the fact that proves this is an install-contained profile, so the two
@@ -144,7 +159,7 @@ export function workspaceRootBesideInstall(dataDir: string): string | null {
   // Windows' parser also reports "/" as the root of a POSIX-style path; only a drive root
   // ("D:\") can carry the workspace folder beside the installation.
   if (!/^[A-Za-z]:[\\/]$/.test(driveRoot)) return null
-  return path.join(driveRoot, INSTALL_WORKSPACE_DIR_NAME)
+  return path.join(driveRoot, INSTALL_WORKSPACE_DIR_NAME, ...SYSTEM_WORKSPACES_SUBPATH)
 }
 
 /**
