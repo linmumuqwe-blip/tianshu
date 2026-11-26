@@ -1,4 +1,18 @@
-import { InfoTooltip, Input, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Slider, Switch } from '@cherrystudio/ui'
+import type React from 'react'
+import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
+
+import {
+  InfoTooltip,
+  Input,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+  Slider,
+  Switch
+} from '@cherrystudio/ui'
 import { usePreference } from '@data/hooks/usePreference'
 import {
   SettingDivider,
@@ -11,14 +25,15 @@ import {
 import { useModels } from '@renderer/hooks/useModel'
 import { useTheme } from '@renderer/hooks/useTheme'
 import { ipcApi } from '@renderer/ipc'
-import type React from 'react'
-import { useTranslation } from 'react-i18next'
 
 /** Sentinel for the "follow the default model" choice; Select cannot hold an empty value. */
 const DEFAULT_OPTION = '__default__'
 
 /** Screen corners offered by the corner pinning setting. */
 const CORNERS = ['none', 'top_left', 'top_right', 'bottom_left', 'bottom_right'] as const
+
+/** Font stacks the pet's bubbles and menus can use. */
+const FONT_FAMILIES = ['candy', 'yahei', 'youyuan', 'kaiti', 'simsun', 'comic', 'system'] as const
 
 const DesktopPetSettings: React.FC = () => {
   const { t } = useTranslation()
@@ -31,6 +46,9 @@ const DesktopPetSettings: React.FC = () => {
   const [bubbleFontSize, setBubbleFontSize] = usePreference('feature.desktop_pet.bubble_font_size')
   const [cornerPosition, setCornerPosition] = usePreference('feature.desktop_pet.corner_position')
   const [idleActions, setIdleActions] = usePreference('feature.desktop_pet.idle_actions')
+  const [petName, setPetName] = usePreference('feature.desktop_pet.pet_name')
+  const [fontFamily, setFontFamily] = usePreference('feature.desktop_pet.font_family')
+  const [fontFollowScale, setFontFollowScale] = usePreference('feature.desktop_pet.font_follow_scale')
 
   const [physicsEnabled, setPhysicsEnabled] = usePreference('feature.desktop_pet.physics_enabled')
   const [physicsGravity, setPhysicsGravity] = usePreference('feature.desktop_pet.physics_gravity')
@@ -51,16 +69,20 @@ const DesktopPetSettings: React.FC = () => {
   const [chatModelId, setChatModelId] = usePreference('feature.desktop_pet.chat_model_id')
   const [whisperModelId, setWhisperModelId] = usePreference('feature.desktop_pet.whisper_model_id')
   const [chatMemoryRounds, setChatMemoryRounds] = usePreference('feature.desktop_pet.chat_memory_rounds')
+  const [chatAnimationEnabled, setChatAnimationEnabled] = usePreference('feature.desktop_pet.chat_animation_enabled')
 
   const [ttsEnabled, setTtsEnabled] = usePreference('feature.desktop_pet.tts_enabled')
   const [ttsVolume, setTtsVolume] = usePreference('feature.desktop_pet.tts_volume')
   const [speakWhispers, setSpeakWhispers] = usePreference('feature.desktop_pet.speak_whispers')
   const [speakReplies, setSpeakReplies] = usePreference('feature.desktop_pet.speak_replies')
+  const [speakStatus, setSpeakStatus] = usePreference('feature.desktop_pet.speak_status')
 
   const [clickSound, setClickSound] = usePreference('feature.desktop_pet.click_sound')
   const [notifyEnabled, setNotifyEnabled] = usePreference('feature.desktop_pet.notify_enabled')
   const [notifyWhenFocused, setNotifyWhenFocused] = usePreference('feature.desktop_pet.notify_when_focused')
   const [weatherCity, setWeatherCity] = usePreference('feature.desktop_pet.weather_city')
+  const [weatherProbe, setWeatherProbe] = useState<string | null>(null)
+  const [weatherBusy, setWeatherBusy] = useState(false)
 
   const { models } = useModels({ enabled: true })
   const selectedChatModel = models.find((model) => model.id === chatModelId) ?? null
@@ -81,6 +103,20 @@ const DesktopPetSettings: React.FC = () => {
     const normalized = value / 100
     await setScale(normalized)
     void ipcApi.request('desktop_pet.set_scale', { scale: normalized })
+  }
+
+  /** Try the weather lookup right away, so a mistyped city is obvious. */
+  const handleWeatherProbe = async () => {
+    setWeatherBusy(true)
+    try {
+      const result = await ipcApi.request('desktop_pet.weather', { city: weatherCity })
+      const condition = t(`pet.weather.${result.condition}`)
+      setWeatherProbe(`${result.city} ${Math.round(result.temperature)}℃ ${condition}`)
+    } catch (error) {
+      setWeatherProbe(error instanceof Error ? error.message : String(error))
+    } finally {
+      setWeatherBusy(false)
+    }
   }
 
   /** Shared model picker for the chat model and the (optional) whisper model. */
@@ -185,6 +221,61 @@ const DesktopPetSettings: React.FC = () => {
             <SettingDivider />
             <SettingRow>
               <SettingRowTitle className="flex items-center gap-1">
+                <span>{t('settings.desktopPet.pet_name')}</span>
+                <InfoTooltip
+                  content={t('settings.desktopPet.pet_name_hint')}
+                  placement="right"
+                  iconProps={{ className: 'cursor-pointer' }}
+                />
+              </SettingRowTitle>
+              <div className="w-44">
+                <Input
+                  value={petName}
+                  placeholder={t('settings.desktopPet.pet_name_placeholder')}
+                  onChange={(event) => void setPetName(event.target.value)}
+                />
+              </div>
+            </SettingRow>
+            <SettingDivider />
+            <SettingRow>
+              <SettingRowTitle className="flex items-center gap-1">
+                <span>{t('settings.desktopPet.font_family')}</span>
+                <InfoTooltip
+                  content={t('settings.desktopPet.font_family_hint')}
+                  placement="right"
+                  iconProps={{ className: 'cursor-pointer' }}
+                />
+              </SettingRowTitle>
+              <Select value={fontFamily} onValueChange={(value) => void setFontFamily(value)}>
+                <SelectTrigger
+                  className="w-auto max-w-60 shrink-0 rounded-lg"
+                  aria-label={t('settings.desktopPet.font_family')}>
+                  <SelectValue>{t(`settings.desktopPet.font_${fontFamily}`)}</SelectValue>
+                </SelectTrigger>
+                <SelectContent align="end" position="popper">
+                  {FONT_FAMILIES.map((family) => (
+                    <SelectItem key={family} value={family}>
+                      {t(`settings.desktopPet.font_${family}`)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </SettingRow>
+            <SettingDivider />
+            <SettingRow>
+              <SettingRowTitle className="flex items-center gap-1">
+                <span>{t('settings.desktopPet.font_follow_scale')}</span>
+                <InfoTooltip
+                  content={t('settings.desktopPet.font_follow_scale_hint')}
+                  placement="right"
+                  iconProps={{ className: 'cursor-pointer' }}
+                />
+              </SettingRowTitle>
+              <Switch checked={fontFollowScale} onCheckedChange={(value) => void setFontFollowScale(value)} />
+            </SettingRow>
+            <SettingDivider />
+            <SettingRow>
+              <SettingRowTitle className="flex items-center gap-1">
                 <span>{t('settings.desktopPet.corner_position')}</span>
                 <InfoTooltip
                   content={t('settings.desktopPet.corner_position_hint')}
@@ -193,7 +284,9 @@ const DesktopPetSettings: React.FC = () => {
                 />
               </SettingRowTitle>
               <Select value={cornerPosition} onValueChange={(value) => void setCornerPosition(value)}>
-                <SelectTrigger className="w-auto max-w-60 shrink-0 rounded-lg" aria-label={t('settings.desktopPet.corner_position')}>
+                <SelectTrigger
+                  className="w-auto max-w-60 shrink-0 rounded-lg"
+                  aria-label={t('settings.desktopPet.corner_position')}>
                   <SelectValue>{t(`settings.desktopPet.corner_${cornerPosition}`)}</SelectValue>
                 </SelectTrigger>
                 <SelectContent align="end" position="popper">
@@ -441,9 +534,7 @@ const DesktopPetSettings: React.FC = () => {
                     placeholder={t('settings.desktopPet.whisper_prompt_placeholder')}
                     onChange={(event) => setWhisperPrompt(event.target.value)}
                   />
-                  <span className="text-muted-foreground text-xs">
-                    {t('settings.desktopPet.whisper_prompt_hint')}
-                  </span>
+                  <span className="text-muted-foreground text-xs">{t('settings.desktopPet.whisper_prompt_hint')}</span>
                 </div>
               </>
             )}
@@ -504,6 +595,18 @@ const DesktopPetSettings: React.FC = () => {
             <SettingDivider />
             <SettingRow>
               <SettingRowTitle className="flex items-center gap-1">
+                <span>{t('settings.desktopPet.chat_animation_enabled')}</span>
+                <InfoTooltip
+                  content={t('settings.desktopPet.chat_animation_enabled_hint')}
+                  placement="right"
+                  iconProps={{ className: 'cursor-pointer' }}
+                />
+              </SettingRowTitle>
+              <Switch checked={chatAnimationEnabled} onCheckedChange={(value) => void setChatAnimationEnabled(value)} />
+            </SettingRow>
+            <SettingDivider />
+            <SettingRow>
+              <SettingRowTitle className="flex items-center gap-1">
                 <span>{t('settings.desktopPet.tts_enabled')}</span>
                 <InfoTooltip
                   content={t('settings.desktopPet.tts_enabled_hint')}
@@ -537,6 +640,18 @@ const DesktopPetSettings: React.FC = () => {
                 <SettingRow>
                   <SettingRowTitle>{t('settings.desktopPet.speak_replies')}</SettingRowTitle>
                   <Switch checked={speakReplies} onCheckedChange={(value) => void setSpeakReplies(value)} />
+                </SettingRow>
+                <SettingDivider />
+                <SettingRow>
+                  <SettingRowTitle className="flex items-center gap-1">
+                    <span>{t('settings.desktopPet.speak_status')}</span>
+                    <InfoTooltip
+                      content={t('settings.desktopPet.speak_status_hint')}
+                      placement="right"
+                      iconProps={{ className: 'cursor-pointer' }}
+                    />
+                  </SettingRowTitle>
+                  <Switch checked={speakStatus} onCheckedChange={(value) => void setSpeakStatus(value)} />
                 </SettingRow>
               </>
             )}
@@ -587,11 +702,21 @@ const DesktopPetSettings: React.FC = () => {
                   iconProps={{ className: 'cursor-pointer' }}
                 />
               </SettingRowTitle>
-              <Input
-                value={weatherCity}
-                placeholder={t('settings.desktopPet.weather_city_placeholder')}
-                onChange={(event) => void setWeatherCity(event.target.value)}
-              />
+              <div className="flex items-center gap-2">
+                <Input
+                  value={weatherCity}
+                  placeholder={t('settings.desktopPet.weather_city_placeholder')}
+                  onChange={(event) => void setWeatherCity(event.target.value)}
+                />
+                <button
+                  type="button"
+                  className="shrink-0 rounded-md border border-border px-3 py-1 text-xs hover:bg-accent disabled:opacity-50"
+                  disabled={weatherBusy}
+                  onClick={() => void handleWeatherProbe()}>
+                  {t('settings.desktopPet.weather_city_test')}
+                </button>
+              </div>
+              {weatherProbe && <span className="text-muted-foreground text-xs">{weatherProbe}</span>}
             </div>
           </SettingGroup>
         </>

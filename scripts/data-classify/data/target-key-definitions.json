@@ -1783,6 +1783,41 @@
       "description": "Persona prompt used when the desktop pet whispers"
     },
     {
+      "targetKey": "feature.desktop_pet.pet_name",
+      "type": "string",
+      "defaultValue": "天枢",
+      "status": "classified",
+      "description": "Name the desktop pet calls itself when talking to the model"
+    },
+    {
+      "targetKey": "feature.desktop_pet.font_family",
+      "type": "string",
+      "defaultValue": "candy",
+      "status": "classified",
+      "description": "Font preset used by the desktop pet bubbles, chat panel and menu"
+    },
+    {
+      "targetKey": "feature.desktop_pet.font_follow_scale",
+      "type": "boolean",
+      "defaultValue": true,
+      "status": "classified",
+      "description": "Scale the desktop pet bubble font together with the pet size"
+    },
+    {
+      "targetKey": "feature.desktop_pet.chat_animation_enabled",
+      "type": "boolean",
+      "defaultValue": true,
+      "status": "classified",
+      "description": "Let the model pick a desktop pet reaction gesture when a chat reply calls for one"
+    },
+    {
+      "targetKey": "feature.desktop_pet.speak_status",
+      "type": "boolean",
+      "defaultValue": false,
+      "status": "classified",
+      "description": "Read the desktop pet work-status lines aloud when a task finishes or fails"
+    },
+    {
       "targetKey": "feature.desktop_pet.physics_gravity",
       "type": "number",
       "defaultValue": 1400,

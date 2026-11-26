@@ -240,26 +240,32 @@ artifactBuildCompleted: scripts/packaging/artifact-build-completed.js
 releaseInfo:
   releaseNotes: |-
     <!--LANG:en-->
-    Tianshu 2.2.27 - A desktop pet you can really push around
+    Tianshu 2.2.28 - A desktop pet with its own name and sense of time
 
-    🀄 Tianshu fork - build 44 (this build)
+    🀄 Tianshu fork - build 45 (this build)
 
-    - [Desktop pet] Drag physics is now adjustable: throw power, gravity, bounciness, ground friction, ceiling bounce and "keep on one screen". The pet also springs after the cursor while you carry it.
-    - [Desktop pet] Sleep talk runs on its own schedule, a sleeping pet only mumbles a refusal instead of waking up, and whispers can use a model of their own.
-    - [Desktop pet] Pet toasts stay quiet while the app is in front, speech has a volume slider plus separate switches for whispers and replies, and the weather falls back to this machine's own city.
-    - [Desktop pet] Speech bubble font size, screen-corner pinning, idle gestures and click reactions (five gestures) round out the behaviour.
-    - [Settings] The desktop pet section is grouped into appearance, physics, sleep, voice, and alerts, with every new knob exposed.
+    - [Desktop pet] The pet has a name of its own now: every line it says and how it introduces itself follow the setting.
+    - [Desktop pet] Whispers and chat replies know the date, weekday, time of day, weekday/weekend and public holidays.
+    - [Desktop pet] Chat can finish a reply with a matching gesture (hop, wave, tilt, peek, squish, stretch, sway, look).
+    - [Desktop pet] Bubble font family is selectable: playful, YaHei, YouYuan, KaiTi, SimSun, handwriting, or system default.
+    - [Desktop pet] Bubble text can scale together with the pet size.
+    - [Desktop pet] Click sound is debounced, so a fast double click does not stack two beeps.
+    - [Desktop pet] Task finished / failed lines can be read aloud on their own switch.
+    - [Desktop pet] The weather city has a Test button that reports the resolved city and temperature right away.
     - [Fork] All Tianshu customization is preserved.
 
     <!--LANG:zh-CN-->
-    天枢 2.2.27 - 能把桌宠甩来甩去，还能调手感
+    天枢 2.2.28 - 桌宠有了自己的名字和时间感
 
-    🀄 天枢定制（本版为第 44 次构建）
+    🀄 天枢定制（本版为第 45 次构建）
 
-    - [桌面宠物] 拖拽物理可调：抛掷力度、重力、弹性、地面摩擦、撞顶回弹，以及「限定在本屏」。拎着的时候还会弹性跟手，不再硬贴光标。
-    - [桌面宠物] 说梦话有了独立间隔；睡着时点它只会迷迷糊糊地拒绝，不会被直接叫醒；碎碎念可以指定专用模型。
-    - [桌面宠物] 应用在前台时不再弹提示，语音可以调音量，碎碎念和聊天回复分别开关朗读；没填城市时按本机公网 IP 自动定位天气。
-    - [桌面宠物] 新增气泡字号、贴角固定、待机小动作，以及五种点击回应手势。
-    - [设置] 桌面宠物设置按外观、物理、睡眠、说话与声音、提示与天气分组，新参数全部可调。
+    - [桌面宠物] 桌宠有了自己的名字，所有台词与自我介绍都用上它。
+    - [桌面宠物] 碎碎念与聊天回复会带上日期、星期、时段、工作日/周末与节日背景。
+    - [桌面宠物] 聊天可在回复结尾配一个小动作（跳、挥手、偏头、探头、压扁、伸懒腰、摇摆、张望）。
+    - [桌面宠物] 气泡字体可选：俏皮、微软雅黑、幼圆、楷体、宋体、手写、系统默认。
+    - [桌面宠物] 气泡字号可跟随桌宠缩放一起放大。
+    - [桌面宠物] 点击音效加了去抖，快速连点不会叠出两声。
+    - [桌面宠物] 任务完成与失败的台词可以单独开关朗读。
+    - [桌面宠物] 天气城市增加「检测」按钮，直接显示解析到的城市与温度。
     - [天枢] 保留全部天枢改造。
     <!--LANG:END-->

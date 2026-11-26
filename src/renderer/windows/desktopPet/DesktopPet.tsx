@@ -1,13 +1,13 @@
-import { usePreference } from '@data/hooks/usePreference'
-import { ipcApi, useIpcOn } from '@renderer/ipc'
-import { getErrorMessage } from '@renderer/utils/error'
-import { readDefaultModel } from '@renderer/utils/model'
-import { isUniqueModelId, type UniqueModelId } from '@shared/data/types/model'
 import type { ModelMessage } from 'ai'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { usePreference } from '@data/hooks/usePreference'
 import petImage from '@renderer/assets/images/desktopPet/pet.png'
+import { ipcApi, useIpcOn } from '@renderer/ipc'
+import { getErrorMessage } from '@renderer/utils/error'
+import { readDefaultModel } from '@renderer/utils/model'
+import { isUniqueModelId, type UniqueModelId } from '@shared/data/types/model'
 
 /** Coarse activity state the sprite can express. */
 type PetStatus = 'idle' | 'busy' | 'done' | 'error'
@@ -115,6 +115,12 @@ const DesktopPet: React.FC = () => {
   const [sleepTalkIntervalMinutes] = usePreference('feature.desktop_pet.sleep_talk_interval_minutes')
   const [cornerPosition] = usePreference('feature.desktop_pet.corner_position')
   const [idleActions] = usePreference('feature.desktop_pet.idle_actions')
+  const [petName] = usePreference('feature.desktop_pet.pet_name')
+  const [fontFamily] = usePreference('feature.desktop_pet.font_family')
+  const [fontFollowScale] = usePreference('feature.desktop_pet.font_follow_scale')
+  const [chatAnimation] = usePreference('feature.desktop_pet.chat_animation_enabled')
+  const [speakStatusEnabled] = usePreference('feature.desktop_pet.speak_status')
+  const [petScale] = usePreference('feature.desktop_pet.scale')
 
   const imgRef = useRef<HTMLImageElement>(null)
   const clickTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -140,6 +146,8 @@ const DesktopPet: React.FC = () => {
   /** Pet chat memory, capped by feature.desktop_pet.chat_memory_rounds. */
   const historyRef = useRef<{ role: 'user' | 'assistant'; content: string }[]>([])
   const weatherRef = useRef<{ at: number; text: string } | null>(null)
+  /** Last click blip, so a fast double-tap does not stack two sounds. */
+  const lastClickAt = useRef(0)
   const reactionTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   /** Guards the scheduled fidget so it never stacks on top of work. */
   const idleActionTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -310,6 +318,9 @@ const DesktopPet: React.FC = () => {
   /** Soft "pet me" blip, synthesized here so no audio asset has to ship. */
   const playClick = useCallback(() => {
     if (!clickSound) return
+    const now = Date.now()
+    if (now - lastClickAt.current < 100) return
+    lastClickAt.current = now
     try {
       audioCtxRef.current ??= new AudioContext()
       const ctx = audioCtxRef.current
@@ -342,9 +353,7 @@ const DesktopPet: React.FC = () => {
       if (!notifyEnabled) return
       // Routed through the service, which knows whether the app window is in front and
       // stays quiet while the user is already looking at it (notify_when_focused).
-      void ipcApi
-        .request('desktop_pet.notify', { type, title: t('pet.notify.title'), message })
-        .catch(() => undefined)
+      void ipcApi.request('desktop_pet.notify', { type, title: t('pet.notify.title'), message }).catch(() => undefined)
     },
     [notifyEnabled, t]
   )
@@ -427,6 +436,83 @@ const DesktopPet: React.FC = () => {
       return null
     }
   }, [t, weatherCity])
+
+  /**
+   * A short scene-setting clause for the model: date, weekday, time of day, working
+   * day or weekend and the nearest holiday. The pet reads as present instead of
+   * replaying a canned line at three in the morning.
+   */
+  const timeContext = useCallback((): string => {
+    const now = new Date()
+    const hour = now.getHours()
+    const weekday = now.getDay()
+    const weekdays = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六']
+    const phase =
+      hour < 5
+        ? '凌晨'
+        : hour < 9
+          ? '清晨'
+          : hour < 12
+            ? '上午'
+            : hour < 14
+              ? '中午'
+              : hour < 18
+                ? '下午'
+                : hour < 23
+                  ? '晚上'
+                  : '深夜'
+    const dayKind = weekday === 0 || weekday === 6 ? '周末' : '工作日'
+    const month = now.getMonth() + 1
+    const date = now.getDate()
+    const holidays: Record<string, string> = {
+      '1-1': '元旦',
+      '2-14': '情人节',
+      '3-8': '妇女节',
+      '5-1': '劳动节',
+      '6-1': '儿童节',
+      '9-10': '教师节',
+      '10-1': '国庆节',
+      '12-24': '平安夜',
+      '12-25': '圣诞节'
+    }
+    const holiday = holidays[`${month}-${date}`]
+    const clock = `${String(hour).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`
+    const parts = [`${month} 月 ${date} 日`, weekdays[weekday], `${phase} ${clock}`, dayKind]
+    if (holiday) parts.push(`今天是${holiday}`)
+    return `现在是 ${parts.join('，')}。`
+  }, [])
+
+  /** Gestures the model may ask for when a chat reply calls for one. */
+  const CHAT_GESTURES: { id: string; className: string; hint: string }[] = [
+    { id: 'hop', className: 'pet-react-hop', hint: '高兴地跳一下' },
+    { id: 'wave', className: 'pet-react-wave', hint: '挥手打招呼' },
+    { id: 'tilt', className: 'pet-react-tilt', hint: '歪头疑惑' },
+    { id: 'peek', className: 'pet-react-peek', hint: '探头偷看' },
+    { id: 'squish', className: 'pet-react-squish', hint: '被夸得缩成一团' },
+    { id: 'stretch', className: 'pet-react-stretch', hint: '伸个懒腰' },
+    { id: 'sway', className: 'pet-react-sway', hint: '悠闲地晃来晃去' },
+    { id: 'look', className: 'pet-react-look', hint: '东张西望' }
+  ]
+
+  /**
+   * Play the gesture the model appended and strip the marker. Models do not always
+   * copy `[act:hop]` faithfully, so `[hop]`, `[动作：hop]` and full-width colons are
+   * accepted too — only the known gesture ids match, so normal brackets survive.
+   */
+  const takeGesture = useCallback((reply: string): { text: string; gesture: string | null } => {
+    const ids = CHAT_GESTURES.map((gesture) => gesture.id).join('|')
+    const pattern = `\\[(?:(?:act|动作)\\s*[:：]\\s*)?(${ids})\\]`
+    let gesture: string | null = null
+    for (const match of reply.matchAll(new RegExp(pattern, 'gi'))) {
+      const found = CHAT_GESTURES.find((item) => item.id === match[1].toLowerCase())
+      if (found) gesture = found.className
+    }
+    const text = reply
+      .replace(new RegExp(pattern, 'gi'), '')
+      .replace(/[ \t]{2,}/g, ' ')
+      .trim()
+    return { text, gesture }
+  }, [])
 
   // ─── Sleep / wake ────────────────────────────────────────────────────────
 
@@ -511,16 +597,13 @@ const DesktopPet: React.FC = () => {
         const modelId = await resolveModelId('whisper')
         if (!modelId) return
         const persona =
-          typeof whisperPrompt === 'string' && whisperPrompt.trim()
-            ? whisperPrompt.trim()
-            : t('pet.chat.system_prompt')
+          typeof whisperPrompt === 'string' && whisperPrompt.trim() ? whisperPrompt.trim() : t('pet.chat.system_prompt')
         const weather = dreaming ? null : await weatherLine()
-        const setting = weather
-          ? `现在是 ${new Date().toLocaleString()}。当前天气：${weather}。`
-          : `现在是 ${new Date().toLocaleString()}。`
+        const setting = weather ? `${timeContext()}当前天气：${weather}。` : timeContext()
+        const displayName = (typeof petName === 'string' && petName.trim()) || '天枢'
         const system = dreaming
-          ? `${persona}\n\n你的名字叫「天枢桌宠」。你此刻正在睡觉，说梦话。`
-          : `${persona}\n\n你的名字叫「天枢桌宠」。${setting}`
+          ? `${persona}\n\n你的名字叫「${displayName}」。你此刻正在睡觉，说梦话。`
+          : `${persona}\n\n你的名字叫「${displayName}」。${setting}`
         const prompt = dreaming
           ? '说一句梦话，20 字以内，只输出这句话本身。'
           : '说一句你现在想说的碎碎念，20 字以内，只输出这句话本身。'
@@ -530,7 +613,10 @@ const DesktopPet: React.FC = () => {
           system,
           prompt
         })
-        const line = (text ?? '').trim().replace(/^["'「]|["'」]$/g, '').slice(0, WHISPER_MAX_CHARS)
+        const line = (text ?? '')
+          .trim()
+          .replace(/^["'「]|["'」]$/g, '')
+          .slice(0, WHISPER_MAX_CHARS)
         if (!line) return
         showBubble(line, 'info', WHISPER_HOLD_MS)
         if (!dreaming) playBounce()
@@ -543,12 +629,14 @@ const DesktopPet: React.FC = () => {
       }
     },
     [
+      petName,
       playBounce,
       resolveModelId,
       showBubble,
       sleepTalkEnabled,
       speak,
       t,
+      timeContext,
       weatherLine,
       whisperEnabled,
       whisperPrompt
@@ -636,13 +724,24 @@ const DesktopPet: React.FC = () => {
         })),
         { role: 'user' as const, content: [{ type: 'text' as const, text: question }] }
       ]
+      const displayName = (typeof petName === 'string' && petName.trim()) || '天枢'
+      const systemParts = [t('pet.chat.system_prompt'), `你的名字叫「${displayName}」。`, timeContext()]
+      if (chatAnimation) {
+        const hints = CHAT_GESTURES.map((gesture) => `${gesture.id}（${gesture.hint}）`).join('、')
+        systemParts.push(
+          '如果这句话适合配一个动作，就在回复最后写上标记，格式严格为 [act:动作id]，' +
+            `例如「好呀～[act:hop]」。动作 id 只能取：${hints}。` +
+            '不需要动作时不要加任何标记。'
+        )
+      }
       const { text } = await ipcApi.request('ai.text.generate', {
         uniqueModelId: modelId,
         reasoningEffort: 'none',
-        system: t('pet.chat.system_prompt'),
+        system: systemParts.join('\n\n'),
         messages
       })
-      const answer = text || t('pet.chat.empty')
+      const parsed = chatAnimation ? takeGesture(text || '') : { text: text || '', gesture: null }
+      const answer = parsed.text || t('pet.chat.empty')
       if (rounds > 0) {
         historyRef.current = [
           ...historyRef.current,
@@ -651,6 +750,7 @@ const DesktopPet: React.FC = () => {
         ].slice(-rounds * 2)
       }
       settle('done', answer, 'done')
+      if (parsed.gesture) playReaction([parsed.gesture], REACTION_HOLD_MS)
       void speak(answer, 'reply')
     } catch (error) {
       settle('error', getErrorMessage(error), 'error')
@@ -711,6 +811,21 @@ const DesktopPet: React.FC = () => {
     return mask.data[(py * mask.w + px) * 4 + 3] > HIT_MASK_ALPHA
   }
 
+  /** Font stacks for the pet's own text surfaces; ids keep the setting checkable. */
+  const FONT_STACKS: Record<string, string> = {
+    candy: '"Comic Sans MS", "Segoe UI", "Microsoft YaHei", system-ui, sans-serif',
+    yahei: '"Microsoft YaHei", "PingFang SC", system-ui, sans-serif',
+    youyuan: '"YouYuan", "幼圆", "Microsoft YaHei", sans-serif',
+    kaiti: '"KaiTi", "楷体", "STKaiti", serif',
+    simsun: '"SimSun", "宋体", serif',
+    comic: '"Comic Sans MS", "Chalkboard SE", cursive',
+    system: 'system-ui, -apple-system, "Segoe UI", sans-serif'
+  }
+  const petFont = FONT_STACKS[typeof fontFamily === 'string' ? fontFamily : 'candy'] ?? FONT_STACKS.candy
+  const baseFontSize = Number(bubbleFontSize) || 12
+  const scaleFactor = Number(petScale) || 1
+  const bubbleFontPx = fontFollowScale ? Math.round(baseFontSize * scaleFactor) : baseFontSize
+
   const settle = (next: 'done' | 'error', text: string, kind: Bubble['kind']) => {
     setStatus(next)
     showBubble(text, kind, STATE_HOLD_MS[next])
@@ -732,8 +847,7 @@ const DesktopPet: React.FC = () => {
       scheduleIdle()
       activeOps.current.add(id)
       setStatus('busy')
-      const statusLine =
-        phase === 'start' ? (pickLine('pet.work.thinking') ?? label) : busyText(label, fraction)
+      const statusLine = phase === 'start' ? (pickLine('pet.work.thinking') ?? label) : busyText(label, fraction)
       showBubble(statusLine, 'info')
       if (statusTimer.current) clearTimeout(statusTimer.current)
       return
@@ -749,11 +863,13 @@ const DesktopPet: React.FC = () => {
       const line = pickLine('pet.work.done') ?? t('pet.status.done')
       settle('done', line, 'done')
       notify('success', line)
+      if (speakStatusEnabled) void speak(line, 'reply')
     } else {
       const reason = detail ? ` · ${detail}` : ''
       const line = `${pickLine('pet.work.error') ?? t('pet.status.error')}${reason}`
       settle('error', line, 'error')
       notify('error', line)
+      if (speakStatusEnabled) void speak(line, 'reply')
     }
   })
 
@@ -825,22 +941,22 @@ const DesktopPet: React.FC = () => {
     setMenuOpen((open) => !open)
   }
 
-  const animation =
-    sleeping
-      ? 'pet-sleep'
-      : status === 'busy'
-        ? 'pet-busy'
-        : status === 'done'
-          ? 'pet-done'
-          : status === 'error'
-            ? 'pet-error'
-            : bounce
-              ? 'pet-bounce'
-              : 'pet-idle'
+  const animation = sleeping
+    ? 'pet-sleep'
+    : status === 'busy'
+      ? 'pet-busy'
+      : status === 'done'
+        ? 'pet-done'
+        : status === 'error'
+          ? 'pet-error'
+          : bounce
+            ? 'pet-bounce'
+            : 'pet-idle'
 
   return (
     <div
       className="pet-root"
+      style={{ fontFamily: petFont }}
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}
@@ -851,7 +967,7 @@ const DesktopPet: React.FC = () => {
         <div
           className={`pet-bubble pet-bubble-${bubble.kind}`}
           title={bubble.text}
-          style={{ fontSize: `${Number(bubbleFontSize) || 12}px` }}>
+          style={{ fontSize: `${bubbleFontPx}px` }}>
           {bubble.text}
         </div>
       )}
@@ -891,13 +1007,7 @@ const DesktopPet: React.FC = () => {
       )}
 
       <div className={reaction ? animation + ' ' + reaction : animation}>
-        <img
-          ref={imgRef}
-          src={petImage}
-          alt="desktop pet"
-          draggable={false}
-          className="pet-sprite"
-        />
+        <img ref={imgRef} src={petImage} alt="desktop pet" draggable={false} className="pet-sprite" />
       </div>
 
       {menuOpen && (
