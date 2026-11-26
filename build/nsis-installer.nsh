@@ -80,7 +80,157 @@
   FunctionEnd
 !endif
 
+; ---------------------------------------------------------------------------
+; Installation folder safety net
+;
+; $INSTDIR is resolved by initMultiUser from InstallLocation in the registry (or from a
+; /D= switch). When that value is missing, empty, or a bare drive root, every RMDir and
+; Rename below would run against the drive instead of the application folder - which is
+; how an earlier build deleted a user profile. No destructive step may run before this
+; macro has accepted the path.
+; ---------------------------------------------------------------------------
+!define INSTALL_DIR_MIN_LEN 6
+
+!macro installDirUnsafe context
+  ; Reached only from assertInstallDirSafe. Abort regardless of silent mode: a MessageBox
+  ; is suppressed when /S is used, but Abort is not.
+  MessageBox MB_ICONSTOP|MB_OK "$\r$\n\
+    ${PRODUCT_NAME} stopped for safety.$\r$\n$\r$\n\
+    The installation folder could not be validated.$\r$\n\
+    Check: ${context}. Value: [$INSTDIR].$\r$\n$\r$\n\
+    Continuing could delete files outside the application, so nothing was changed.$\r$\n\
+    Reinstall into a folder such as D:\Tianshu and try again." /SD IDOK
+  SetErrorLevel 2
+  Abort
+!macroend
+
+!macro assertInstallDirSafe context
+  ; Tolerate a trailing separator so the shape checks below are unambiguous.
+  StrCpy $R9 "$INSTDIR" "" -1
+  ${If} $R9 == "\"
+    StrCpy $INSTDIR "$INSTDIR" -1
+  ${EndIf}
+
+  ${If} $INSTDIR == ""
+    !insertmacro installDirUnsafe "${context}"
+  ${EndIf}
+
+  ; Must look like <drive>:\... - neither a bare drive root nor a UNC path.
+  StrCpy $R7 "$INSTDIR" 1 1
+  StrCpy $R6 "$INSTDIR" 1 2
+  ${If} $R7 != ":"
+    !insertmacro installDirUnsafe "${context}"
+  ${EndIf}
+  ${If} $R6 != "\"
+    !insertmacro installDirUnsafe "${context}"
+  ${EndIf}
+
+  ; A drive root ("D:\") has no folder segment past the separator; requiring at least one
+  ; makes the difference between an application folder and the whole volume.
+  StrLen $R5 "$INSTDIR"
+  ${If} $R5 < ${INSTALL_DIR_MIN_LEN}
+    !insertmacro installDirUnsafe "${context}"
+  ${EndIf}
+
+  ; Shape alone still allows "some other real folder". A directory that already has content
+  ; counts as ours only when it holds the application executable - or the data folder a
+  ; previous install left behind, which is a legitimate reinstall target. An empty or missing
+  ; directory is a fresh install with nothing to delete, so it passes.
+  ;
+  ; The enumeration is deliberate: ${FileExists} "$INSTDIR\*.*" also reports true for an
+  ; empty directory, and FindFirst may hand back "." as the first entry, so the loop below
+  ; looks for the first real entry before deciding anything.
+  StrCpy $R3 ""
+  FindFirst $R1 $R2 "$INSTDIR\*.*"
+  ${Do}
+    ${If} $R2 == ""
+      ${ExitDo}
+    ${EndIf}
+    ${If} $R2 != "."
+    ${AndIf} $R2 != ".."
+      StrCpy $R3 $R2
+      ${ExitDo}
+    ${EndIf}
+    FindNext $R1 $R2
+  ${Loop}
+  FindClose $R1
+  ${If} $R3 != ""
+    ${IfNot} ${FileExists} "$INSTDIR\${APP_EXECUTABLE_FILENAME}"
+    ${AndIfNot} ${FileExists} "$INSTDIR\data\*.*"
+      !insertmacro installDirUnsafe "${context}"
+    ${EndIf}
+  ${EndIf}
+!macroend
+
+; ---------------------------------------------------------------------------
+; Keeping the profile across an upgrade
+;
+; The app keeps its data in $INSTDIR\data, and the electron-builder NSIS uninstaller
+; removes $INSTDIR recursively when it replaces an existing version. Anything inside
+; $INSTDIR is therefore gone by the time the new files are extracted, so the folder is
+; moved out of $INSTDIR before the removal and moved back after the extraction. It parks
+; next to the installation, on the same volume, so the move is a rename however large the
+; profile is.
+;
+; The app repeats the move back on startup, which covers an install that is cancelled
+; between the two steps - see src/main/core/preboot/userDataLocation.ts.
+; ---------------------------------------------------------------------------
+!define INSTALL_DATA_DIR "$INSTDIR\data"
+!define PARKED_DATA_DIR "$INSTDIR\..\Tianshu-DataKeep"
+
+!macro parkInstallDataDir
+  !insertmacro assertInstallDirSafe "parkInstallDataDir"
+  ${If} ${FileExists} "${INSTALL_DATA_DIR}\*.*"
+    ${IfNot} ${FileExists} "${PARKED_DATA_DIR}\*.*"
+      ClearErrors
+      Rename "${INSTALL_DATA_DIR}" "${PARKED_DATA_DIR}"
+      ${If} ${Errors}
+        ; Not cosmetic: carrying on would let the uninstaller delete the profile.
+        MessageBox MB_ICONSTOP|MB_OK "$\r$\n\
+          The existing data folder could not be moved aside:$\r$\n\
+          ${INSTALL_DATA_DIR}$\r$\n$\r$\n\
+          This update would delete its contents, so the installation was stopped.$\r$\n$\r$\n\
+          Close ${PRODUCT_NAME}, then run this installer again." /SD IDOK
+        SetErrorLevel 2
+        Abort
+      ${EndIf}
+    ${EndIf}
+  ${EndIf}
+!macroend
+
+!macro restoreInstallDataDir
+  !insertmacro assertInstallDirSafe "restoreInstallDataDir"
+  ${If} ${FileExists} "${PARKED_DATA_DIR}\*.*"
+    ; The installer ships no data folder of its own, so this only ever clears a stub.
+    RMDir /r "${INSTALL_DATA_DIR}"
+    ClearErrors
+    Rename "${PARKED_DATA_DIR}" "${INSTALL_DATA_DIR}"
+    ${If} ${Errors}
+      ; The profile is intact next to the installation and the app moves it back on the
+      ; next start, so this is a warning rather than a reason to undo the install.
+      MessageBox MB_ICONEXCLAMATION|MB_OK "$\r$\n\
+        ${PRODUCT_NAME} was installed, but the existing data folder could not be moved back:$\r$\n\
+        ${PARKED_DATA_DIR}$\r$\n$\r$\n\
+        It will be restored automatically the next time ${PRODUCT_NAME} starts."
+    ${EndIf}
+  ${EndIf}
+!macroend
+
+; A standalone uninstall from Explorer never runs customInit, so the same guard has to
+; sit in front of the uninstaller removal. Aborting here leaves the app in place rather
+; than guessing at a folder.
+!macro customUnInstall
+  !insertmacro assertInstallDirSafe "uninstall"
+
+  ; Uninstalling removes $INSTDIR wholesale, and the profile lives inside it. Move the
+  ; folder beside the installation first so an uninstall is recoverable: the next install
+  ; picks it up again, and the user can also copy it out by hand.
+  !insertmacro parkInstallDataDir
+!macroend
+
 !macro customInit
+  ; Nothing may be renamed or removed before the installation folder has been validated.
+  !insertmacro assertInstallDirSafe "install"
   ; If a per-machine (all users) installation exists, ensure we have admin privileges.
   ; Without elevation, the installer cannot close the running app or manage the
   ; per-machine installation, causing "cannot close app" errors during both
@@ -167,6 +317,10 @@
     Pop $2
     Pop $1
     Pop $0
+
+  ; An update replaces the whole application folder, so the profile it contains has to be
+  ; out of the way before the previous version uninstaller runs.
+  !insertmacro parkInstallDataDir
 !macroend
 
 ; Windows caches an executable's icon per file path, so replacing Tianshu.exe with
@@ -175,6 +329,10 @@
 ; icon.ico that ships next to the app gives the shell a different icon source, which
 ; it resolves immediately - no cache invalidation needed on the user's machine.
 !macro customInstall
+  ; The new files are in place, so the profile the previous version left aside goes back
+  ; where the app expects to find it.
+  !insertmacro restoreInstallDataDir
+
   ; Data lives beside the installation, on the same drive (<drive>:\TianshuData). Creating
   ; it here means the first launch already has a writable home. Failure is not fatal: a
   ; per-user install on a protected drive root keeps the default %APPDATA% location.

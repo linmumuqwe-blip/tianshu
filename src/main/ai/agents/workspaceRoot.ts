@@ -24,6 +24,14 @@ const WORKSPACE_ROOT_TMP_FILE = 'workspace-root.json.tmp'
  */
 export const WORKSPACE_ROOT_DIR_NAME = '天枢工作目录'
 
+/**
+ * Folder the installer creates beside the installation for session files. It is the
+ * workspace root of any install that keeps its data inside the app folder: the folder is
+ * already on the install drive — the reason the picker exists — and the user should not
+ * be asked a question the installation has answered.
+ */
+export const INSTALL_WORKSPACE_DIR_NAME = 'TianshuData'
+
 /** Drive letters offered as the first-launch default, in preference order. */
 export const CANDIDATE_WORKSPACE_DRIVES = ['D', 'E', 'F'] as const
 
@@ -120,6 +128,23 @@ export function suggestedWorkspaceDirectory(
   const named = path.join(base, WORKSPACE_ROOT_DIR_NAME)
   if (exists(named)) return named
   return exists(base) ? base : documents
+}
+
+/**
+ * `<drive>:\TianshuData` for an install-contained data directory (`<install dir>\data`),
+ * or null when the path has no drive root (POSIX, UNC share).
+ *
+ * Deliberately derived from the data directory rather than from `app.getPath('exe')`: the
+ * data directory is the fact that proves this is an install-contained profile, so the two
+ * can never disagree about which drive the workspace belongs on.
+ */
+export function workspaceRootBesideInstall(dataDir: string): string | null {
+  if (!path.isAbsolute(dataDir)) return null
+  const driveRoot = path.parse(dataDir).root
+  // Windows' parser also reports "/" as the root of a POSIX-style path; only a drive root
+  // ("D:\") can carry the workspace folder beside the installation.
+  if (!/^[A-Za-z]:[\\/]$/.test(driveRoot)) return null
+  return path.join(driveRoot, INSTALL_WORKSPACE_DIR_NAME)
 }
 
 /**

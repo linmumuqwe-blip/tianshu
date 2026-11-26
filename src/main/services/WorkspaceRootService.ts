@@ -1,3 +1,5 @@
+import path from 'node:path'
+
 import type { BrowserWindow } from 'electron'
 import { app, dialog } from 'electron'
 
@@ -9,9 +11,12 @@ import {
   getSystemWorkspacesRoot,
   readWorkspaceRootOverride,
   suggestedWorkspaceDirectory,
+  workspaceRootBesideInstall,
   writeWorkspaceRootOverride
 } from '@main/ai/agents/workspaceRoot'
 import { BaseService, DependsOn, Injectable, Phase, ServicePhase } from '@main/core/lifecycle'
+import { isPortable } from '@main/core/platform'
+import { installDataDir } from '@main/core/preboot/installDataLayout'
 import { WindowType } from '@main/core/window/types'
 import { t } from '@main/i18n'
 
@@ -28,6 +33,11 @@ const WINDOW_SHOW_TIMEOUT_MS = 8_000
  * long-lived session tree is a poor default. So the very first launch asks once
  * where the user wants it, stores the answer in `workspace-root.json` (see
  * `ai/agents/workspaceRoot`), and never asks again.
+ *
+ * One installation shape answers the question itself: when the data folder lives inside
+ * the installation (see `core/preboot/userDataLocation`), session files are already off
+ * the system drive and the installer has created `<drive>:\TianshuData` for exactly this
+ * purpose. Asking there would only be ceremony, so the picker is skipped.
  *
  * Deliberately NOT awaited by the lifecycle: the picker is a user interaction,
  * and blocking the WhenReady phase would hold back IPC registration and leave a
@@ -59,6 +69,13 @@ export class WorkspaceRootService extends BaseService {
       return
     }
 
+    const installRoot = this.installWorkspaceRoot()
+    if (installRoot) {
+      writeWorkspaceRootOverride(installRoot)
+      logger.info('System workspace root configured beside the installation', { root: installRoot })
+      return
+    }
+
     const fallback = getSystemWorkspacesRoot()
     const picked = await this.pickDirectory(
       suggestedWorkspaceDirectory(firstAvailableWorkspaceDrive(), app.getPath('documents'))
@@ -66,6 +83,35 @@ export class WorkspaceRootService extends BaseService {
     const root = picked ? asWorkspaceRoot(picked) : fallback
     writeWorkspaceRootOverride(root)
     logger.info('System workspace root configured', { root, source: picked ? 'user' : 'default' })
+  }
+
+  /**
+   * Workspace root for an install-contained profile, or null when the data directory was
+   * taken from somewhere else (a legacy `%APPDATA%` profile or a relocation) — those cases
+   * keep the picker, because the app has no evidence about where the user wants files.
+   *
+   * Protected rather than private so tests can answer it directly instead of touching the
+   * machine's real install and data paths.
+   */
+  protected installWorkspaceRoot(): string | null {
+    // A portable build keeps its data beside the exe by design; adopting a folder on the
+    // drive root there would surprise a build that is meant to be self-contained in one
+    // directory. Those stay on the picker.
+    if (isPortable) return null
+
+    const dataDir = installDataDir(app.getPath('exe'))
+    if (!dataDir) return null
+    // Only the install-contained profile gets the silent answer. A legacy %APPDATA% profile
+    // or a relocated data directory means the app has no evidence about where session files
+    // should live, so the question is still worth asking.
+    if (path.resolve(app.getPath('userData')) !== path.resolve(dataDir)) return null
+    // An installation on the system drive has not answered anything: the session tree would
+    // still land on C:, and the drive root there is usually not writable per-user anyway.
+    const systemDrive = process.env.SystemDrive?.replace(/[\\/]+$/, '')
+    if (systemDrive && path.parse(dataDir).root.toUpperCase() === `${systemDrive.toUpperCase()}${path.sep}`) {
+      return null
+    }
+    return workspaceRootBesideInstall(dataDir)
   }
 
   /** The root new sessions use right now (override file, else the app default). */

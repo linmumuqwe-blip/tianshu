@@ -125,6 +125,9 @@ function stubFs(opts: FsStubOptions = {}) {
   const existsSync = vi.fn(opts.existsSyncImpl ?? (() => true))
   const accessSync = vi.fn(opts.accessSyncImpl ?? (() => undefined))
   const mkdirSync = vi.fn()
+  // The parked-data recovery renames the folder the installer set aside back into the
+  // installation, so the mock needs a rename to observe.
+  const renameSync = vi.fn()
   // isUsableDataDir() gates on statSync().isDirectory(); default to a directory.
   const statSync = vi.fn(opts.statSyncImpl ?? (() => ({ isDirectory: () => true, isFile: () => false })))
   cpSyncMock.mockImplementation(opts.cpSyncImpl ?? (() => undefined))
@@ -143,11 +146,12 @@ function stubFs(opts: FsStubOptions = {}) {
       },
       readFileSync: vi.fn(),
       writeFileSync: vi.fn(),
-      mkdirSync
+      mkdirSync,
+      renameSync
     }
     return { ...fsMock, default: fsMock }
   })
-  return { mkdirSync }
+  return { mkdirSync, renameSync }
 }
 
 async function loadModule() {
@@ -231,25 +235,46 @@ describe('getNormalizedExecutablePath', () => {
   })
 })
 
-describe('install-drive data directory', () => {
+describe('install-directory data folder', () => {
   /**
-   * Windows-only: the rule is "`<drive>:\TianshuData` beside the executable", and a POSIX
-   * path has no drive root, so `installDriveDataDir` correctly declines there.
+   * Windows-only: the folder is `<install dir>\data`, and a POSIX path has no drive root,
+   * so `installDataDir` correctly declines there.
    */
   const itWin = it.runIf(process.platform === 'win32')
 
-  itWin('adopts <drive>:\\TianshuData for a fresh installation', async () => {
+  itWin('creates <install dir>\\data for a fresh installation', async () => {
     stubConstants({ isLinux: false, isWin: true, isPortable: false })
     stubElectron({ exePath: 'D:\\TianshuTest\\Tianshu.exe', appData: 'C:\\Users\\u\\AppData\\Roaming' })
     stubBootConfig({})
-    // No legacy directory: everything the app asks about is missing.
-    const { mkdirSync } = stubFs({ existsSyncImpl: () => false })
+    // Nothing exists yet: no profile in %APPDATA%, no folder inside the installation.
+    const { mkdirSync } = stubFs({
+      existsSyncImpl: () => false,
+      statSyncImpl: () => {
+        throw new Error('ENOENT: no such file or directory')
+      }
+    })
 
     const { resolveUserDataLocation } = await loadModule()
     resolveUserDataLocation()
 
-    expect(setPathMock).toHaveBeenCalledWith('userData', 'D:\\TianshuData')
-    expect(mkdirSync).toHaveBeenCalledWith('D:\\TianshuData', { recursive: true })
+    expect(setPathMock).toHaveBeenCalledWith('userData', join('D:\\TianshuTest', 'data'))
+    expect(mkdirSync).toHaveBeenCalledWith(join('D:\\TianshuTest', 'data'), { recursive: true })
+  })
+
+  itWin('keeps a profile that already lives inside the installation', async () => {
+    stubConstants({ isLinux: false, isWin: true, isPortable: false })
+    stubElectron({ exePath: 'D:\\TianshuTest\\Tianshu.exe', appData: 'C:\\Users\\u\\AppData\\Roaming' })
+    stubBootConfig({})
+    // The second and every later launch: the folder is there and writable.
+    const { mkdirSync } = stubFs({
+      existsSyncImpl: (p) => !p.endsWith('tianshu.sqlite') && !p.endsWith('Preferences')
+    })
+
+    const { resolveUserDataLocation } = await loadModule()
+    resolveUserDataLocation()
+
+    expect(setPathMock).toHaveBeenCalledWith('userData', join('D:\\TianshuTest', 'data'))
+    expect(mkdirSync).not.toHaveBeenCalled()
   })
 
   itWin('leaves an existing installation on its legacy per-user directory', async () => {
@@ -273,21 +298,78 @@ describe('install-drive data directory', () => {
     // Electron makes the default userData dir before this module runs, so existence alone
     // must not count as "this user already has a profile" — the folder exists, its markers do not.
     const { mkdirSync } = stubFs({
-      existsSyncImpl: (p) => !p.endsWith('tianshu.sqlite') && !p.endsWith('Preferences')
+      existsSyncImpl: () => false,
+      statSyncImpl: () => {
+        throw new Error('ENOENT: no such file or directory')
+      }
     })
 
     const { resolveUserDataLocation } = await loadModule()
     resolveUserDataLocation()
 
-    expect(setPathMock).toHaveBeenCalledWith('userData', 'D:\\TianshuData')
-    expect(mkdirSync).toHaveBeenCalledWith('D:\\TianshuData', { recursive: true })
+    expect(setPathMock).toHaveBeenCalledWith('userData', join('D:\\TianshuTest', 'data'))
+    expect(mkdirSync).toHaveBeenCalledWith(join('D:\\TianshuTest', 'data'), { recursive: true })
   })
 
-  itWin('falls back to the Electron default when the drive root refuses the folder', async () => {
+  itWin('recovers the folder the installer parked beside the installation', async () => {
+    stubConstants({ isLinux: false, isWin: true, isPortable: false })
+    stubElectron({ exePath: 'D:\\TianshuTest\\Tianshu.exe', appData: 'C:\\Users\\u\\AppData\\Roaming' })
+    stubBootConfig({})
+
+    // An update was interrupted after the old version was removed: the profile sits in
+    // D:\Tianshu-DataKeep and the installation has no data folder yet.
+    let movedBack = false
+    const parked = join('D:\\Tianshu-DataKeep')
+    const dataDir = join('D:\\TianshuTest', 'data')
+    const fsMock = stubFs({
+      existsSyncImpl: () => false,
+      statSyncImpl: (p: string) => {
+        if (p === parked || (movedBack && p === dataDir)) return { isDirectory: () => true, isFile: () => false }
+        throw new Error('ENOENT: no such file or directory')
+      }
+    })
+    fsMock.renameSync.mockImplementation((from: string, to: string) => {
+      if (from === parked && to === dataDir) movedBack = true
+    })
+
+    const { resolveUserDataLocation } = await loadModule()
+    resolveUserDataLocation()
+
+    expect(fsMock.renameSync).toHaveBeenCalledWith(parked, dataDir)
+    expect(setPathMock).toHaveBeenCalledWith('userData', dataDir)
+  })
+
+  itWin('keeps reading the interim <drive>:\\TianshuData profile after an upgrade', async () => {
+    stubConstants({ isLinux: false, isWin: true, isPortable: false })
+    stubElectron({ exePath: 'D:\\TianshuTest\\Tianshu.exe', appData: 'C:\\Users\\u\\AppData\\Roaming' })
+    stubBootConfig({})
+    // Builds before this change kept the profile at D:\TianshuData; switching to an empty
+    // D:\TianshuTest\data would hide every stored conversation.
+    const interim = join('D:\\TianshuData')
+    const { mkdirSync } = stubFs({
+      existsSyncImpl: (p) => p === join(interim, 'Data', 'tianshu.sqlite'),
+      statSyncImpl: () => {
+        throw new Error('ENOENT: no such file or directory')
+      }
+    })
+
+    const { resolveUserDataLocation } = await loadModule()
+    resolveUserDataLocation()
+
+    expect(setPathMock).toHaveBeenCalledWith('userData', interim)
+    expect(mkdirSync).not.toHaveBeenCalled()
+  })
+
+  itWin('falls back to the Electron default when the installation refuses the folder', async () => {
     stubConstants({ isLinux: false, isWin: true, isPortable: false })
     stubElectron({ exePath: 'C:\\Program Files\\Tianshu\\Tianshu.exe', appData: 'C:\\Users\\u\\AppData\\Roaming' })
     stubBootConfig({})
-    stubFs({ existsSyncImpl: () => false })
+    stubFs({
+      existsSyncImpl: () => false,
+      statSyncImpl: () => {
+        throw new Error('ENOENT: no such file or directory')
+      }
+    })
     const fsMock = await import('node:fs')
     vi.mocked(fsMock.mkdirSync).mockImplementationOnce(() => {
       throw Object.assign(new Error('EPERM: operation not permitted'), { code: 'EPERM' })
@@ -298,16 +380,17 @@ describe('install-drive data directory', () => {
     expect(setPathMock).not.toHaveBeenCalled()
   })
 
-  it('installDriveDataDir declines paths without a drive root', async () => {
+  it('installDataDir and parkedInstallDataDir decline paths without a drive root', async () => {
     stubConstants({ isLinux: false, isWin: true, isPortable: false })
     stubElectron()
     stubBootConfig()
     stubFs()
-    const { installDriveDataDir } = await loadModule()
-    expect(installDriveDataDir('Tianshu.exe')).toBeNull()
+    const { installDataDir, parkedInstallDataDir } = await import('../installDataLayout')
+    expect(installDataDir('Tianshu.exe')).toBeNull()
+    expect(installDataDir('\\server\\share\\Tianshu.exe')).toBeNull()
+    expect(parkedInstallDataDir('Tianshu.exe')).toBeNull()
   })
 })
-
 describe('isUsableDataDir', () => {
   async function loadWithFs(opts: FsStubOptions = {}) {
     stubConstants({ isLinux: false, isWin: false, isPortable: false })

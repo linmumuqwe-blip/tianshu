@@ -16,6 +16,19 @@ vi.mock('@application', async () => {
   return mockApplicationFactory()
 })
 
+// The service asks the platform module whether this is a portable build; a hoisted flag lets
+// one test answer yes without replacing the real module for every other test.
+const platformState = vi.hoisted(() => ({ isPortable: false }))
+vi.mock('@main/core/platform', async () => {
+  const actual = await vi.importActual<typeof import('@main/core/platform')>('@main/core/platform')
+  return {
+    ...actual,
+    get isPortable() {
+      return platformState.isPortable
+    }
+  }
+})
+
 const openDialog = vi.mocked(dialog.showOpenDialog)
 
 describe('WorkspaceRootService', () => {
@@ -60,7 +73,10 @@ describe('WorkspaceRootService', () => {
     // one, else under Documents — the exact base is covered in workspaceRoot.test.
     const options = openDialog.mock.calls[0][0]
     expect(options.properties).toEqual(['openDirectory', 'createDirectory'])
-    expect(options.defaultPath?.endsWith(`天枢工作目录`)).toBe(true)
+    // Which base the suggestion comes from depends on the drives the host has (the app folder
+    // on a candidate drive, else Documents — covered in workspaceRoot.test), so assert only
+    // the invariant that holds on every host.
+    expect(path.isAbsolute(options.defaultPath ?? '')).toBe(true)
   })
 
   it('falls back to the app default when the picker is dismissed', async () => {
@@ -90,6 +106,64 @@ describe('WorkspaceRootService', () => {
     expect(openDialog).not.toHaveBeenCalled()
     await expect(readFile(path.join(userData, 'workspace-root.json'), 'utf8')).rejects.toMatchObject({
       code: 'ENOENT'
+    })
+  })
+
+  describe('installation that answers the question itself', () => {
+    /**
+     * The decision is a pure function of two paths plus the platform, so it is exercised
+     * directly: writing a root for real would create folders on whichever drive the
+     * installation happens to be on.
+     */
+    class Exposed extends WorkspaceRootService {
+      plan(): string | null {
+        return this.installWorkspaceRoot()
+      }
+    }
+
+    function stubInstallPaths(exePath: string, userDataPath: string) {
+      vi.spyOn(app, 'getPath').mockImplementation((key: string) => {
+        if (key === 'exe') return exePath
+        if (key === 'userData') return userDataPath
+        if (key === 'documents') return documents
+        return '/mock/' + key
+      })
+    }
+
+    afterEach(() => {
+      platformState.isPortable = false
+    })
+
+    it('names <drive>:\\TianshuData when the profile lives inside the installation', () => {
+      stubInstallPaths(path.join('D:\\', 'Tianshu', 'Tianshu.exe'), path.join('D:\\', 'Tianshu', 'data'))
+
+      expect(new Exposed().plan()).toBe(path.join('D:\\', 'TianshuData'))
+    })
+
+    it('declines when the profile lives somewhere else', () => {
+      // A %APPDATA% profile or a relocated data directory: the app has no evidence about
+      // where session files belong, so the question is still worth asking.
+      stubInstallPaths(
+        path.join('D:\\', 'Tianshu', 'Tianshu.exe'),
+        path.join('C:\\', 'Users', 'u', 'AppData', 'Roaming', 'tianshu')
+      )
+
+      expect(new Exposed().plan()).toBeNull()
+    })
+
+    it('declines for an installation on the system drive', () => {
+      const systemDrive = (process.env.SystemDrive ?? 'C:') + '\\'
+      stubInstallPaths(path.join(systemDrive, 'Tianshu', 'Tianshu.exe'), path.join(systemDrive, 'Tianshu', 'data'))
+
+      // The session tree would still land on C:, so nothing has been answered.
+      expect(new Exposed().plan()).toBeNull()
+    })
+
+    it('declines for a portable build, which keeps everything in its own folder', () => {
+      platformState.isPortable = true
+      stubInstallPaths(path.join('D:\\', 'Tianshu', 'Tianshu.exe'), path.join('D:\\', 'Tianshu', 'data'))
+
+      expect(new Exposed().plan()).toBeNull()
     })
   })
 

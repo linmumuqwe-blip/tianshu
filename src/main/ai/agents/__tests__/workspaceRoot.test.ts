@@ -13,9 +13,11 @@ import {
   CANDIDATE_WORKSPACE_DRIVES,
   firstAvailableWorkspaceDrive,
   getSystemWorkspacesRoot,
+  INSTALL_WORKSPACE_DIR_NAME,
   readWorkspaceRootOverride,
   suggestedWorkspaceDirectory,
   WORKSPACE_ROOT_DIR_NAME,
+  workspaceRootBesideInstall,
   workspaceRootFilePath,
   writeWorkspaceRootOverride
 } from '../workspaceRoot'
@@ -125,6 +127,26 @@ describe('suggestedWorkspaceDirectory', () => {
     expect(suggestedWorkspaceDirectory(undefined, documents, (t) => t === documents)).toBe(documents)
     // Documents itself may be missing (unusual but not our call to create it).
     expect(suggestedWorkspaceDirectory(undefined, documents, () => false)).toBe(documents)
+  })
+})
+
+describe('workspaceRootBesideInstall', () => {
+  const itWin = it.runIf(process.platform === 'win32')
+
+  itWin('names the installer folder on the installation drive', () => {
+    expect(workspaceRootBesideInstall(path.join(D_DRIVE, 'Tianshu', 'data'))).toBe(
+      path.join(D_DRIVE, INSTALL_WORKSPACE_DIR_NAME)
+    )
+    // It follows the data directory rather than the system drive, so an app installed on
+    // E: never sends session files back to C:.
+    expect(workspaceRootBesideInstall(path.join(E_DRIVE, 'Apps', 'Tianshu', 'data'))).toBe(
+      path.join(E_DRIVE, INSTALL_WORKSPACE_DIR_NAME)
+    )
+  })
+
+  it('declines a path that has no drive root to place the folder on', () => {
+    expect(workspaceRootBesideInstall('/usr/lib/tianshu/data')).toBeNull()
+    expect(workspaceRootBesideInstall('relative/data')).toBeNull()
   })
 })
 

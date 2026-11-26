@@ -4,6 +4,7 @@ import path from 'node:path'
 import { app } from 'electron'
 
 import { loggerService } from '@logger'
+import { installDataDir, legacyInstallProfileDir, parkedInstallDataDir } from '@main/core/preboot/installDataLayout'
 import { DEV_PROFILE_ROOT, resolveDevUserDataPath } from '@main/core/paths/constants'
 import { isLinux, isPortable, isWin } from '@main/core/platform'
 import { bootConfigService } from '@main/data/bootConfig'
@@ -27,17 +28,11 @@ export function getNormalizedExecutablePath(): string {
   return app.getPath('exe')
 }
 
-/**
- * Directory name the installer creates on the installation drive and the app adopts as
- * its userData for a fresh install.
- */
-export const INSTALL_DATA_DIRNAME = 'TianshuData'
-
 /** Electron's default userData folder name, i.e. what an earlier version used. */
 const LEGACY_USER_DATA_DIRNAME = 'tianshu'
 
 /**
- * Files that mean "this legacy folder is somebody's profile", not an empty shell.
+ * Files that mean "this folder is somebody's profile", not an empty shell.
  *
  * Electron creates its default userData directory very early — before this module runs —
  * so `existsSync(legacy)` is always true and cannot tell a real installation from a
@@ -45,22 +40,8 @@ const LEGACY_USER_DATA_DIRNAME = 'tianshu'
  */
 const LEGACY_PROFILE_MARKERS = [path.join('Data', 'tianshu.sqlite'), 'Preferences'] as const
 
-function hasLegacyProfile(legacyDir: string): boolean {
-  return LEGACY_PROFILE_MARKERS.some((marker) => fs.existsSync(path.join(legacyDir, marker)))
-}
-
-/**
- * `<drive>:\TianshuData` for an executable on that drive, or null when the path has no
- * usable root (a bare filename, a UNC share without a drive).
- */
-export function installDriveDataDir(exePath: string): string | null {
-  if (!path.isAbsolute(exePath)) return null
-  const driveRoot = path.parse(exePath).root
-  if (!driveRoot || driveRoot === path.sep) {
-    // POSIX root is not a drive; this rule is a Windows install-shape convenience.
-    return null
-  }
-  return path.join(driveRoot, INSTALL_DATA_DIRNAME)
+function hasProfile(dir: string): boolean {
+  return LEGACY_PROFILE_MARKERS.some((marker) => fs.existsSync(path.join(dir, marker)))
 }
 
 export function canonicalizeUserDataPath(userDataPath: string): string {
@@ -109,26 +90,69 @@ export function resolveUserDataLocation(): void {
     return
   }
 
-  // Fresh installation: keep the data beside the app on the same drive, in the folder the
-  // installer creates. An installation that already has data in the legacy per-user
-  // directory is deliberately left alone — re-pointing it would look like "all my
-  // conversations disappeared", and moving it is the relocation UI's job.
-  const installDataDir = installDriveDataDir(exe)
+  // An installation that already has a profile in the legacy per-user directory is
+  // deliberately left alone — re-pointing it would look like "all my conversations
+  // disappeared", and moving it is the relocation UI's job.
   const legacyDir = path.join(app.getPath('appData'), LEGACY_USER_DATA_DIRNAME)
-  if (installDataDir && !hasLegacyProfile(legacyDir)) {
-    try {
-      fs.mkdirSync(installDataDir, { recursive: true })
-      app.setPath('userData', installDataDir)
-      logger.info('userData set beside the installation', { installDataDir })
-    } catch (error) {
-      // A per-user install on a protected drive cannot create the folder; the default
-      // Electron location is still perfectly usable, so this is a warning, not a failure.
-      logger.warn('install-drive data directory unusable, falling back to the default', {
-        installDataDir,
-        error
-      })
-    }
+  if (hasProfile(legacyDir)) return
+
+  const dataDir = installDataDir(exe)
+  if (!dataDir) return
+
+  // An update parks the folder beside the installation (the NSIS uninstaller deletes
+  // $INSTDIR wholesale). If the move back never ran — an install that was cancelled
+  // after the old version was removed — this is what puts the profile back in place.
+  recoverParkedDataDir(exe, dataDir)
+
+  // A profile already living inside the installation is the intended final shape: keep it.
+  if (isUsableDataDir(dataDir)) {
+    adoptInstallDataDir(dataDir, 'existing')
+    return
   }
+
+  // Upgrades from the interim layout, which kept the profile at `<drive>:\TianshuData`.
+  // Keep reading that folder rather than switching to an empty one; re-homing it is the
+  // relocation UI's job, and it cannot be the workspace root while it holds the database.
+  const interimDir = legacyInstallProfileDir(exe)
+  if (interimDir && hasProfile(interimDir)) {
+    app.setPath('userData', interimDir)
+    logger.warn('legacy install-drive profile kept; relocate it to finish the migration', {
+      interimDir
+    })
+    return
+  }
+
+  // Fresh installation: the data folder belongs inside the app folder. Creating it here
+  // means the first launch already has a writable home.
+  try {
+    fs.mkdirSync(dataDir, { recursive: true })
+    adoptInstallDataDir(dataDir, 'created')
+  } catch (error) {
+    // A per-user install on a protected drive cannot create the folder; the default
+    // Electron location is still perfectly usable, so this is a warning, not a failure.
+    logger.warn('install-directory data folder unusable, falling back to the default', {
+      dataDir,
+      error
+    })
+  }
+}
+
+function recoverParkedDataDir(exe: string, dataDir: string): void {
+  if (isUsableDataDir(dataDir)) return
+  const parked = parkedInstallDataDir(exe)
+  if (!parked || !isUsableDataDir(parked)) return
+  try {
+    fs.renameSync(parked, dataDir)
+    logger.warn('recovered the data folder parked by an interrupted installer run', { parked, dataDir })
+  } catch (error) {
+    logger.error('parked data folder could not be moved back; it is left untouched', error as Error)
+  }
+}
+
+/** Point Electron at `dir` and record how the folder came to exist. */
+function adoptInstallDataDir(dir: string, source: 'existing' | 'created'): void {
+  app.setPath('userData', dir)
+  logger.info('userData set inside the installation', { dataDir: dir, source })
 }
 
 /**
