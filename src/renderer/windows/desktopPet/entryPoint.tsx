@@ -25,6 +25,15 @@ await prepareWindow({
     'feature.desktop_pet.notify_enabled',
     'feature.desktop_pet.tts_enabled',
     'feature.desktop_pet.weather_city',
+    'feature.desktop_pet.whisper_model_id',
+    'feature.desktop_pet.speak_whispers',
+    'feature.desktop_pet.speak_replies',
+    'feature.desktop_pet.tts_volume',
+    'feature.desktop_pet.bubble_font_size',
+    'feature.desktop_pet.sleep_talk_enabled',
+    'feature.desktop_pet.sleep_talk_interval_minutes',
+    'feature.desktop_pet.corner_position',
+    'feature.desktop_pet.idle_actions',
     'ui.theme_mode'
   ]
 })

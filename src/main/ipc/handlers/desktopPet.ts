@@ -43,5 +43,11 @@ export const desktopPetHandlers: IpcHandlersFor<typeof desktopPetRequestSchemas>
   'desktop_pet.open_main_window': async () => {
     application.get('DesktopPetService').openMainWindow()
   },
+  'desktop_pet.snap_corner': async ({ corner }) => {
+    application.get('DesktopPetService').snapToCorner(corner)
+  },
+  'desktop_pet.notify': async ({ type, title, message }) => {
+    await application.get('DesktopPetService').notifyForPet(type, title, message)
+  },
   'desktop_pet.weather': async ({ city }) => application.get('DesktopPetService').weather(city)
 }

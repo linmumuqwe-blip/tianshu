@@ -240,24 +240,26 @@ artifactBuildCompleted: scripts/packaging/artifact-build-completed.js
 releaseInfo:
   releaseNotes: |-
     <!--LANG:en-->
-    Tianshu 2.2.26 - A livelier desktop pet
+    Tianshu 2.2.27 - A desktop pet you can really push around
 
-    🀄 Tianshu fork - build 43 (this build)
+    🀄 Tianshu fork - build 44 (this build)
 
-    - [Desktop pet] Chat now remembers recent turns (configurable) and can use a model of its own instead of the default one.
-    - [Desktop pet] Finished or failed background work also raises a system notification, and replies can be read out loud through the local TTS model.
-    - [Desktop pet] A soft click sound, six stages of work commentary, and small talk that mentions the current time and local weather.
-    - [Settings] New desktop pet section for chat model, memory, click sound, notifications, speech and weather city.
+    - [Desktop pet] Drag physics is now adjustable: throw power, gravity, bounciness, ground friction, ceiling bounce and "keep on one screen". The pet also springs after the cursor while you carry it.
+    - [Desktop pet] Sleep talk runs on its own schedule, a sleeping pet only mumbles a refusal instead of waking up, and whispers can use a model of their own.
+    - [Desktop pet] Pet toasts stay quiet while the app is in front, speech has a volume slider plus separate switches for whispers and replies, and the weather falls back to this machine's own city.
+    - [Desktop pet] Speech bubble font size, screen-corner pinning, idle gestures and click reactions (five gestures) round out the behaviour.
+    - [Settings] The desktop pet section is grouped into appearance, physics, sleep, voice, and alerts, with every new knob exposed.
     - [Fork] All Tianshu customization is preserved.
 
     <!--LANG:zh-CN-->
-    天枢 2.2.26 - 桌宠更会聊天，也更懂天气
+    天枢 2.2.27 - 能把桌宠甩来甩去，还能调手感
 
-    🀄 天枢定制（本版为第 43 次构建）
+    🀄 天枢定制（本版为第 44 次构建）
 
-    - [桌面宠物] 聊天会记住最近几轮对话（轮数可调），也可以指定专用模型，不必跟着默认模型走。
-    - [桌面宠物] 后台任务结束或失败时会发系统通知，回答还能用本地 TTS 模型念出来。
-    - [桌面宠物] 新增点击音效、六档工作状态台词，碎碎念会带上当前时间和当地天气。
-    - [设置] 桌面宠物新增一节：对话模型、记忆轮数、点击音效、系统通知、语音朗读、天气城市。
+    - [桌面宠物] 拖拽物理可调：抛掷力度、重力、弹性、地面摩擦、撞顶回弹，以及「限定在本屏」。拎着的时候还会弹性跟手，不再硬贴光标。
+    - [桌面宠物] 说梦话有了独立间隔；睡着时点它只会迷迷糊糊地拒绝，不会被直接叫醒；碎碎念可以指定专用模型。
+    - [桌面宠物] 应用在前台时不再弹提示，语音可以调音量，碎碎念和聊天回复分别开关朗读；没填城市时按本机公网 IP 自动定位天气。
+    - [桌面宠物] 新增气泡字号、贴角固定、待机小动作，以及五种点击回应手势。
+    - [设置] 桌面宠物设置按外观、物理、睡眠、说话与声音、提示与天气分组，新参数全部可调。
     - [天枢] 保留全部天枢改造。
     <!--LANG:END-->

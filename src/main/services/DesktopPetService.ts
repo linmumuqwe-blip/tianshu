@@ -18,6 +18,9 @@
  * polls the cursor position to toggle mouse passthrough. That keeps the windows
  * transparent margins click-through without depending on event forwarding.
  */
+import { randomUUID } from 'node:crypto'
+
+import type { Rectangle } from 'electron'
 import { BrowserWindow, net, screen } from 'electron'
 
 import { application } from '@application'
@@ -39,6 +42,7 @@ const FULLSCREEN_POLL_INTERVAL_MS = 1000
  * down, bounces it off the work-area edges and bleeds horizontal speed on the floor.
  */
 const PHYSICS_TICK_MS = 16
+/** Fallbacks used when a physics preference is missing or out of range. */
 const PHYSICS_GRAVITY = 1400
 const PHYSICS_RESTITUTION = 0.78
 const PHYSICS_GROUND_FRICTION = 2.5
@@ -48,6 +52,14 @@ const THROW_MIN_SPEED = 260
 const THROW_MAX_SPEED = 3600
 /** Pointer samples older than this do not contribute to the release velocity. */
 const THROW_SAMPLE_WINDOW_MS = 130
+/**
+ * While a drag is in progress the sprite chases the cursor with a spring instead of
+ * snapping to it, which is what makes a pet feel carried rather than teleported. The
+ * stiffness scales with the throw-power preference.
+ */
+const DRAG_SPRING_STIFFNESS = 0.24
+/** A pet held to a screen corner keeps this much margin from the edges. */
+const CORNER_MARGIN = 24
 
 /** Weather answers are reused for this long before another request is made. */
 const WEATHER_CACHE_TTL_MS = 10 * 60_000
@@ -104,6 +116,12 @@ export class DesktopPetService extends BaseService implements Activatable {
 
   /** Recent pointer samples (screen px) used to derive the release velocity. */
   private dragSamples: { x: number; y: number; t: number }[] = []
+  /** Where the carried pet is heading; null while no spring follow is running. */
+  private dragTarget: { x: number; y: number } | null = null
+  private dragSpringTimer: ReturnType<typeof setInterval> | null = null
+  /** Display the pet is confined to when `confine_to_screen` is on. */
+  private confineDisplayId: number | null = null
+
   /** Integrator state; null while the sprite is not being thrown. */
   private physicsPos: { x: number; y: number } | null = null
   private physicsVel = { x: 0, y: 0 }
@@ -174,6 +192,9 @@ export class DesktopPetService extends BaseService implements Activatable {
   private releaseActivationResources(): void {
     this.stopPetTimers()
     this.stopPhysics()
+    this.stopDragSpring()
+    this.dragTarget = null
+    this.confineDisplayId = null
     this.hitMask = null
     this.passthroughApplied = null
     this.inputLocked = false
@@ -221,6 +242,9 @@ export class DesktopPetService extends BaseService implements Activatable {
       this.windowId = null
       this.stopPetTimers()
       this.stopPhysics()
+      this.stopDragSpring()
+      this.dragTarget = null
+      this.confineDisplayId = null
       this.hitMask = null
       this.passthroughApplied = null
       this.inputLocked = false
@@ -443,7 +467,11 @@ export class DesktopPetService extends BaseService implements Activatable {
     this.stopPhysics()
     const [winX, winY] = window.getPosition()
     this.dragOrigin = { mouseX: screenX, mouseY: screenY, winX, winY }
+    this.dragTarget = { x: winX, y: winY }
+    // Pin the monitor now: a confined pet must not hop to another one mid-gesture.
+    this.confineDisplayId = screen.getDisplayMatching(window.getBounds()).id
     this.pushDragSample(screenX, screenY)
+    this.startDragSpring()
     // Keep accepting input for the whole gesture even if the cursor slips off the sprite.
     this.syncMousePassthrough()
   }
@@ -454,17 +482,107 @@ export class DesktopPetService extends BaseService implements Activatable {
     if (!window || window.isDestroyed()) return
     this.pushDragSample(screenX, screenY)
     const { mouseX, mouseY, winX, winY } = this.dragOrigin
-    window.setPosition(winX + (screenX - mouseX), winY + (screenY - mouseY))
+    const wanted = { x: winX + (screenX - mouseX), y: winY + (screenY - mouseY) }
+    this.dragTarget = this.confineToDisplay(wanted, window.getBounds())
   }
 
   dragEnd(): void {
     const throwVelocity = this.releaseVelocity()
     this.dragSamples = []
     this.dragOrigin = null
+    this.stopDragSpring()
     this.syncMousePassthrough()
     if (!throwVelocity) return
     if (!application.get('PreferenceService').get('feature.desktop_pet.physics_enabled')) return
     this.startPhysics(throwVelocity)
+  }
+
+  // ─── Spring follow ───────────────────────────────────────────────────────
+
+  private dragSpringStiffness(): number {
+    const power = this.physicsConfig().throwPower
+    // A firmer hand (higher throw power) chases the cursor faster, up to a bound that
+    // still reads as "carried" rather than "glued".
+    return Math.min(0.6, Math.max(0.08, DRAG_SPRING_STIFFNESS * power))
+  }
+
+  private startDragSpring(): void {
+    this.stopDragSpring()
+    this.dragSpringTimer = setInterval(() => this.stepDragSpring(), PHYSICS_TICK_MS)
+  }
+
+  private stopDragSpring(): void {
+    if (this.dragSpringTimer) {
+      clearInterval(this.dragSpringTimer)
+      this.dragSpringTimer = null
+    }
+  }
+
+  /** Critically-damped-ish chase: the sprite trails the cursor, then catches up. */
+  private stepDragSpring(): void {
+    const window = this.getPet()
+    const target = this.dragTarget
+    if (!window || window.isDestroyed() || !target) {
+      this.stopDragSpring()
+      return
+    }
+    const [x, y] = window.getPosition()
+    const k = this.dragSpringStiffness()
+    const nextX = x + (target.x - x) * k
+    const nextY = y + (target.y - y) * k
+    if (Math.abs(target.x - x) < 1 && Math.abs(target.y - y) < 1) {
+      window.setPosition(Math.round(target.x), Math.round(target.y))
+      return
+    }
+    window.setPosition(Math.round(nextX), Math.round(nextY))
+  }
+
+  /** Clamp a wanted position into the monitor the pet is pinned to, when confined. */
+  private confineToDisplay(
+    wanted: { x: number; y: number },
+    bounds: { width: number; height: number }
+  ): { x: number; y: number } {
+    if (!this.physicsConfig().confine) return wanted
+    const area = this.confineArea()
+    if (!area) return wanted
+    return {
+      x: Math.min(Math.max(wanted.x, area.x), area.x + area.width - bounds.width),
+      y: Math.min(Math.max(wanted.y, area.y), area.y + area.height - bounds.height)
+    }
+  }
+
+  /** Work area the pet may move in; null means "follow the pet across monitors". */
+  private confineArea(): Rectangle | null {
+    if (!this.physicsConfig().confine) return null
+    const display = this.confineDisplayId
+      ? screen.getAllDisplays().find((candidate) => candidate.id === this.confineDisplayId)
+      : undefined
+    return (display ?? screen.getPrimaryDisplay()).workArea
+  }
+
+  /** Physics knobs, read live so changes apply without restarting the app. */
+  private physicsConfig(): {
+    gravity: number
+    restitution: number
+    friction: number
+    ceilingBounce: boolean
+    throwPower: number
+    confine: boolean
+  } {
+    const preference = application.get('PreferenceService')
+    const number = (key: Parameters<typeof preference.get>[0], fallback: number, min: number, max: number) => {
+      const value = Number(preference.get(key))
+      if (!Number.isFinite(value)) return fallback
+      return Math.min(max, Math.max(min, value))
+    }
+    return {
+      gravity: number('feature.desktop_pet.physics_gravity', PHYSICS_GRAVITY, 0, 8000),
+      restitution: number('feature.desktop_pet.physics_restitution', PHYSICS_RESTITUTION, 0, 1),
+      friction: number('feature.desktop_pet.physics_friction', PHYSICS_GROUND_FRICTION, 0, 20),
+      ceilingBounce: Boolean(preference.get('feature.desktop_pet.physics_ceiling_bounce')),
+      throwPower: number('feature.desktop_pet.physics_throw_power', 1, 0.2, 3),
+      confine: Boolean(preference.get('feature.desktop_pet.confine_to_screen'))
+    }
   }
 
   // ─── Throw physics ───────────────────────────────────────────────────────
@@ -496,8 +614,15 @@ export class DesktopPetService extends BaseService implements Activatable {
     let vy = (last.y - first.y) / dt
     const speed = Math.hypot(vx, vy)
     if (speed < THROW_MIN_SPEED) return null
-    if (speed > THROW_MAX_SPEED) {
-      const scale = THROW_MAX_SPEED / speed
+    const power = this.physicsConfig().throwPower
+    // Throw power scales both the launch speed and the cap, so a strong setting
+    // throws further instead of being flattened by a fixed ceiling.
+    vx *= power
+    vy *= power
+    const capped = Math.hypot(vx, vy)
+    const limit = THROW_MAX_SPEED * power
+    if (capped > limit) {
+      const scale = limit / capped
       vx *= scale
       vy *= scale
     }
@@ -535,37 +660,43 @@ export class DesktopPetService extends BaseService implements Activatable {
       this.stopPhysics()
       return
     }
+    const config = this.physicsConfig()
     const dt = PHYSICS_TICK_MS / 1000
     const velocity = this.physicsVel
-    velocity.y += PHYSICS_GRAVITY * dt
+    velocity.y += config.gravity * dt
     pos.x += velocity.x * dt
     pos.y += velocity.y * dt
 
     const bounds = window.getBounds()
-    const area = screen.getDisplayMatching({
-      x: Math.round(pos.x),
-      y: Math.round(pos.y),
-      width: bounds.width,
-      height: bounds.height
-    }).workArea
+    // Confined pets treat the monitor they were grabbed on as the whole world; the
+    // default follows the window so it can fly onto a neighbouring monitor.
+    const confined = this.confineArea()
+    const area =
+      confined ??
+      screen.getDisplayMatching({
+        x: Math.round(pos.x),
+        y: Math.round(pos.y),
+        width: bounds.width,
+        height: bounds.height
+      }).workArea
     const floor = area.y + area.height - bounds.height
 
     if (pos.x < area.x) {
       pos.x = area.x
-      velocity.x = Math.abs(velocity.x) * PHYSICS_RESTITUTION
+      velocity.x = Math.abs(velocity.x) * config.restitution
     } else if (pos.x + bounds.width > area.x + area.width) {
       pos.x = area.x + area.width - bounds.width
-      velocity.x = -Math.abs(velocity.x) * PHYSICS_RESTITUTION
+      velocity.x = -Math.abs(velocity.x) * config.restitution
     }
 
     if (pos.y < area.y) {
       pos.y = area.y
-      velocity.y = Math.abs(velocity.y) * PHYSICS_RESTITUTION
+      velocity.y = config.ceilingBounce ? Math.abs(velocity.y) * config.restitution : 0
     } else if (pos.y > floor) {
       pos.y = floor
       // A slow landing settles instead of jittering on the floor.
-      velocity.y = velocity.y > 120 ? -velocity.y * PHYSICS_RESTITUTION : 0
-      velocity.x *= Math.max(0, 1 - PHYSICS_GROUND_FRICTION * dt)
+      velocity.y = velocity.y > 120 ? -velocity.y * config.restitution : 0
+      velocity.x *= Math.max(0, 1 - config.friction * dt)
     }
 
     window.setPosition(Math.round(pos.x), Math.round(pos.y))
@@ -598,6 +729,47 @@ export class DesktopPetService extends BaseService implements Activatable {
     )
   }
 
+  /**
+   * Glue the pet to one screen corner. `none` leaves it where it is, so switching the
+   * preference back to `none` does not move a pet the user has since dragged.
+   */
+  snapToCorner(corner: string): void {
+    const window = this.getPet()
+    if (!window || window.isDestroyed()) return
+    const normalized = (corner || 'none').toLowerCase()
+    if (!['top_left', 'top_right', 'bottom_left', 'bottom_right'].includes(normalized)) return
+    const area = screen.getDisplayMatching(window.getBounds()).workArea
+    const bounds = window.getBounds()
+    const left = area.x + CORNER_MARGIN
+    const right = area.x + area.width - bounds.width - CORNER_MARGIN
+    const top = area.y + CORNER_MARGIN
+    const bottom = area.y + area.height - bounds.height - CORNER_MARGIN
+    this.stopPhysics()
+    const x = normalized.endsWith('left') ? left : right
+    const y = normalized.startsWith('top') ? top : bottom
+    window.setPosition(Math.round(x), Math.round(y))
+  }
+
+  /**
+   * System toast for the pet. Unlike a renderer-side `notification.send`, this knows
+   * whether the app is in the foreground, so `notify_when_focused = false` can stay
+   * quiet while the user is already looking at the window.
+   */
+  async notifyForPet(type: 'success' | 'error' | 'info', title: string, message: string): Promise<void> {
+    const preference = application.get('PreferenceService')
+    const focused = BrowserWindow.getFocusedWindow()
+    const appFocused = Boolean(focused && !focused.isDestroyed())
+    if (appFocused && !preference.get('feature.desktop_pet.notify_when_focused')) return
+    await application.get('NotificationService').sendNotification({
+      id: randomUUID(),
+      type,
+      title,
+      message,
+      timestamp: Date.now(),
+      source: 'assistant'
+    })
+  }
+
   /** Bring the main application window to the front (pet double-click). */
   openMainWindow(): void {
     application.get('MainWindowService').showMainWindow()
@@ -611,7 +783,10 @@ export class DesktopPetService extends BaseService implements Activatable {
    * missing answer as "do not mention the weather" rather than showing a made-up one.
    */
   async weather(city: string): Promise<PetWeather> {
-    const query = city.trim()
+    // An empty city means "wherever this machine is": the settings screen offers that
+    // as the default so a fresh install still knows the weather without configuration.
+    const requested = city.trim() || (await this.ipCity())
+    const query = requested
     const key = query.toLowerCase()
     const cached = this.weatherCache.get(key)
     if (cached && Date.now() - cached.fetchedAt < WEATHER_CACHE_TTL_MS) return cached
@@ -651,5 +826,49 @@ export class DesktopPetService extends BaseService implements Activatable {
     this.weatherCache.set(key, result)
     logger.info('resolved desktop pet weather', { city: result.city, code, temperature })
     return result
+  }
+
+  /**
+   * Rough city for this machine, resolved from the public IP.
+   *
+   * Only used to fill in a weather answer the user did not configure; it never leaves
+   * the app otherwise. Failures surface as an error so the caller can stay silent.
+   */
+  private async ipCity(): Promise<string> {
+    // Tried in order; the first one that names a city wins. ipapi.co is deliberately
+    // absent — it answers Cloudflare challenges with HTTP 403 for plain fetches.
+    const providers: Array<{ url: string; city: (payload: Record<string, unknown>) => string }> = [
+      {
+        url: 'https://ipwho.is/',
+        city: (payload) => (typeof payload.city === 'string' ? payload.city : '')
+      },
+      {
+        url: 'https://ipinfo.io/json',
+        city: (payload) => (typeof payload.city === 'string' ? payload.city : '')
+      },
+      {
+        url: 'http://ip-api.com/json/?fields=status,city',
+        city: (payload) => (payload.status === 'success' && typeof payload.city === 'string' ? payload.city : '')
+      }
+    ]
+
+    const failures: string[] = []
+    for (const provider of providers) {
+      try {
+        const response = await net.fetch(provider.url, { signal: AbortSignal.timeout(5000) })
+        if (!response.ok) {
+          failures.push(`${provider.url} HTTP ${response.status}`)
+          continue
+        }
+        const payload = (await response.json()) as Record<string, unknown>
+        const city = provider.city(payload).trim()
+        if (city) return city
+        failures.push(`${provider.url} no city`)
+      } catch (error) {
+        failures.push(`${provider.url} ${error instanceof Error ? error.message : String(error)}`)
+      }
+    }
+
+    throw new Error(`IP lookup failed: ${failures.join('; ')}`)
   }
 }

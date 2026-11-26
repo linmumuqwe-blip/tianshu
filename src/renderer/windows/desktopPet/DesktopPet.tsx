@@ -42,6 +42,29 @@ const WEATHER_CACHE_MS = 10 * 60_000
 /** Longest text handed to the speech synthesizer; a chat reply can be long. */
 const TTS_MAX_CHARS = 300
 
+/** Click responses: the sprite answers a pet with one short gesture. */
+const CLICK_REACTIONS = [
+  'pet-react-hop',
+  'pet-react-tilt',
+  'pet-react-peek',
+  'pet-react-squish',
+  'pet-react-wave'
+] as const
+/** Idle fidgets, played sparingly so the pet reads as alive rather than twitchy. */
+const IDLE_ACTIONS = ['pet-react-stretch', 'pet-react-sway', 'pet-react-look'] as const
+const IDLE_ACTION_MIN_MS = 25_000
+const IDLE_ACTION_MAX_MS = 55_000
+const REACTION_HOLD_MS = 720
+const IDLE_ACTION_HOLD_MS = 1800
+
+/** Screen corners the pet can be glued to. */
+const CORNERS = ['top_left', 'top_right', 'bottom_left', 'bottom_right'] as const
+type Corner = (typeof CORNERS)[number]
+
+function isCorner(value: unknown): value is Corner {
+  return typeof value === 'string' && (CORNERS as readonly string[]).includes(value)
+}
+
 /**
  * Desktop pet sprite.
  *
@@ -66,6 +89,8 @@ const DesktopPet: React.FC = () => {
   const [status, setStatus] = useState<PetStatus>('idle')
   const [sleeping, setSleeping] = useState(false)
   const [bubble, setBubble] = useState<Bubble | null>(null)
+  /** One-shot CSS gesture (a click reaction or an idle fidget). */
+  const [reaction, setReaction] = useState<string | null>(null)
   const [chatOpen, setChatOpen] = useState(false)
   const [chatInput, setChatInput] = useState('')
   const [chatBusy, setChatBusy] = useState(false)
@@ -81,6 +106,15 @@ const DesktopPet: React.FC = () => {
   const [notifyEnabled] = usePreference('feature.desktop_pet.notify_enabled')
   const [ttsEnabled] = usePreference('feature.desktop_pet.tts_enabled')
   const [weatherCity] = usePreference('feature.desktop_pet.weather_city')
+  const [whisperModelId] = usePreference('feature.desktop_pet.whisper_model_id')
+  const [speakWhispers] = usePreference('feature.desktop_pet.speak_whispers')
+  const [speakReplies] = usePreference('feature.desktop_pet.speak_replies')
+  const [ttsVolume] = usePreference('feature.desktop_pet.tts_volume')
+  const [bubbleFontSize] = usePreference('feature.desktop_pet.bubble_font_size')
+  const [sleepTalkEnabled] = usePreference('feature.desktop_pet.sleep_talk_enabled')
+  const [sleepTalkIntervalMinutes] = usePreference('feature.desktop_pet.sleep_talk_interval_minutes')
+  const [cornerPosition] = usePreference('feature.desktop_pet.corner_position')
+  const [idleActions] = usePreference('feature.desktop_pet.idle_actions')
 
   const imgRef = useRef<HTMLImageElement>(null)
   const clickTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -106,6 +140,9 @@ const DesktopPet: React.FC = () => {
   /** Pet chat memory, capped by feature.desktop_pet.chat_memory_rounds. */
   const historyRef = useRef<{ role: 'user' | 'assistant'; content: string }[]>([])
   const weatherRef = useRef<{ at: number; text: string } | null>(null)
+  const reactionTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  /** Guards the scheduled fidget so it never stacks on top of work. */
+  const idleActionTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   useEffect(() => {
     statusRef.current = status
@@ -217,6 +254,8 @@ const DesktopPet: React.FC = () => {
       if (bubbleTimer.current) clearTimeout(bubbleTimer.current)
       if (idleTimer.current) clearTimeout(idleTimer.current)
       if (clickTimer.current) clearTimeout(clickTimer.current)
+      if (reactionTimer.current) clearTimeout(reactionTimer.current)
+      if (idleActionTimer.current) clearTimeout(idleActionTimer.current)
       if (speechAudioRef.current) {
         speechAudioRef.current.pause()
         speechAudioRef.current = null
@@ -290,19 +329,21 @@ const DesktopPet: React.FC = () => {
     }
   }, [clickSound])
 
+  /** One-shot gesture: a click response or an idle fidget, applied as a CSS class. */
+  const playReaction = useCallback((pool: readonly string[], holdMs: number) => {
+    if (reactionTimer.current) clearTimeout(reactionTimer.current)
+    setReaction(pool[Math.floor(Math.random() * pool.length)] ?? null)
+    reactionTimer.current = setTimeout(() => setReaction(null), holdMs)
+  }, [])
+
   /** System toast for finished or failed work — the pet is often the only surface on screen. */
   const notify = useCallback(
     (type: 'success' | 'error', message: string) => {
       if (!notifyEnabled) return
+      // Routed through the service, which knows whether the app window is in front and
+      // stays quiet while the user is already looking at it (notify_when_focused).
       void ipcApi
-        .request('notification.send', {
-          id: crypto.randomUUID(),
-          type,
-          title: t('pet.notify.title'),
-          message,
-          timestamp: Date.now(),
-          source: 'assistant'
-        })
+        .request('desktop_pet.notify', { type, title: t('pet.notify.title'), message })
         .catch(() => undefined)
     },
     [notifyEnabled, t]
@@ -313,8 +354,10 @@ const DesktopPet: React.FC = () => {
    * missing model, a muted system or a failed synthesis leaves the pet silent.
    */
   const speak = useCallback(
-    async (text: string) => {
+    async (text: string, channel: 'whisper' | 'reply') => {
       if (!ttsEnabled) return
+      if (channel === 'whisper' && !speakWhispers) return
+      if (channel === 'reply' && !speakReplies) return
       const line = text.trim()
       if (!line) return
       const sessionId = crypto.randomUUID()
@@ -330,6 +373,8 @@ const DesktopPet: React.FC = () => {
         if (result.output.kind !== 'audio') return
         const outputId = result.output.id
         const audio = new Audio(result.output.url)
+        const volume = Number(ttsVolume)
+        audio.volume = Number.isFinite(volume) ? Math.min(1, Math.max(0, volume)) : 0.8
         speechAudioRef.current?.pause()
         speechAudioRef.current = audio
         audio.onended = () => {
@@ -341,21 +386,34 @@ const DesktopPet: React.FC = () => {
         // A silent fallback needs no bubble: the line is already on screen.
       }
     },
-    [ttsEnabled]
+    [speakReplies, speakWhispers, ttsEnabled, ttsVolume]
   )
 
-  /** Model the pet talks with: an explicit choice, otherwise the default chat model. */
-  const resolveModelId = useCallback(async (): Promise<UniqueModelId | undefined> => {
-    const explicit = typeof chatModelId === 'string' ? chatModelId.trim() : ''
-    if (explicit && isUniqueModelId(explicit)) return explicit
-    const model = await readDefaultModel()
-    return model?.id
-  }, [chatModelId])
+  /**
+   * Model the pet talks with. Whispers can have their own model; both fall back to the
+   * chat model and finally to the app's default model, so "follow the conversation"
+   * needs no explicit configuration.
+   */
+  const resolveModelId = useCallback(
+    async (role: 'chat' | 'whisper' = 'chat'): Promise<UniqueModelId | undefined> => {
+      const ordered = role === 'whisper' ? [whisperModelId, chatModelId] : [chatModelId]
+      for (const candidate of ordered) {
+        const value = typeof candidate === 'string' ? candidate.trim() : ''
+        if (value && isUniqueModelId(value)) return value
+      }
+      const model = await readDefaultModel()
+      return model?.id
+    },
+    [chatModelId, whisperModelId]
+  )
 
-  /** One weather clause for the whisper prompt, or null when no city is configured. */
+  /**
+   * One weather clause for the whisper prompt. An empty city asks the main process for
+   * "wherever this machine is" (public-IP lookup), so the pet knows the weather out of
+   * the box; null means the answer could not be resolved and the line omits it.
+   */
   const weatherLine = useCallback(async (): Promise<string | null> => {
     const city = typeof weatherCity === 'string' ? weatherCity.trim() : ''
-    if (!city) return null
     const cached = weatherRef.current
     if (cached && Date.now() - cached.at < WEATHER_CACHE_MS) return cached.text
     try {
@@ -428,15 +486,29 @@ const DesktopPet: React.FC = () => {
 
   // ─── Whisper (periodic one-liner) ────────────────────────────────────────
 
+  /**
+   * Generate one short line and put it in the bubble.
+   *
+   * `auto` is the periodic whisper, `manual` is the menu entry and `sleepTalk` is the
+   * dream mumble, which runs on its own schedule instead of the whisper interval.
+   */
   const runWhisper = useCallback(
-    async (manual: boolean) => {
-      if (!manual && !whisperEnabled) return
+    async (mode: 'auto' | 'manual' | 'sleepTalk') => {
+      const manual = mode === 'manual'
+      if (mode === 'auto') {
+        // While asleep, the sleep-talk timer owns the bubble: two schedules talking at
+        // once is what makes a pet feel noisy.
+        if (!whisperEnabled || sleepingRef.current) return
+      }
+      if (mode === 'sleepTalk') {
+        if (!sleepTalkEnabled || !sleepingRef.current) return
+      }
       if (whisperBusyRef.current || chatOpenRef.current || menuOpenRef.current) return
       if (statusRef.current !== 'idle') return
       whisperBusyRef.current = true
-      const dreaming = sleepingRef.current
+      const dreaming = mode === 'sleepTalk' ? true : sleepingRef.current
       try {
-        const modelId = await resolveModelId()
+        const modelId = await resolveModelId('whisper')
         if (!modelId) return
         const persona =
           typeof whisperPrompt === 'string' && whisperPrompt.trim()
@@ -462,7 +534,7 @@ const DesktopPet: React.FC = () => {
         if (!line) return
         showBubble(line, 'info', WHISPER_HOLD_MS)
         if (!dreaming) playBounce()
-        void speak(line)
+        void speak(line, 'whisper')
       } catch {
         // A whisper is a nicety: no key, no model or a failed call stays silent.
         if (manual) showBubble(t('pet.whisper.failed'), 'error', 3000)
@@ -470,16 +542,68 @@ const DesktopPet: React.FC = () => {
         whisperBusyRef.current = false
       }
     },
-    [playBounce, resolveModelId, showBubble, speak, t, weatherLine, whisperEnabled, whisperPrompt]
+    [
+      playBounce,
+      resolveModelId,
+      showBubble,
+      sleepTalkEnabled,
+      speak,
+      t,
+      weatherLine,
+      whisperEnabled,
+      whisperPrompt
+    ]
   )
 
   useEffect(() => {
     if (!whisperEnabled) return
     const minutes = Number(whisperIntervalMinutes)
     if (!Number.isFinite(minutes) || minutes <= 0) return
-    const timer = setInterval(() => void runWhisper(false), Math.max(1, minutes) * 60_000)
+    const timer = setInterval(() => void runWhisper('auto'), Math.max(1, minutes) * 60_000)
     return () => clearInterval(timer)
   }, [runWhisper, whisperEnabled, whisperIntervalMinutes])
+
+  // Sleep talk: its own, much faster schedule, only while the pet is actually asleep.
+  useEffect(() => {
+    if (!sleepTalkEnabled) return
+    const minutes = Number(sleepTalkIntervalMinutes)
+    if (!Number.isFinite(minutes) || minutes <= 0) return
+    const timer = setInterval(() => void runWhisper('sleepTalk'), Math.max(1, minutes) * 60_000)
+    return () => clearInterval(timer)
+  }, [runWhisper, sleepTalkEnabled, sleepTalkIntervalMinutes])
+
+  // Spontaneous fidgets while nothing else is going on. Scheduled with a fresh random
+  // delay each round so the pet never looks like it is ticking on a timer.
+  useEffect(() => {
+    if (!idleActions) return
+    let timer: ReturnType<typeof setTimeout> | null = null
+    const schedule = () => {
+      const wait = IDLE_ACTION_MIN_MS + Math.random() * (IDLE_ACTION_MAX_MS - IDLE_ACTION_MIN_MS)
+      timer = setTimeout(() => {
+        if (
+          !sleepingRef.current &&
+          statusRef.current === 'idle' &&
+          !chatOpenRef.current &&
+          !menuOpenRef.current &&
+          !bubbleTimer.current
+        ) {
+          playReaction(IDLE_ACTIONS, IDLE_ACTION_HOLD_MS)
+        }
+        schedule()
+      }, wait)
+    }
+    schedule()
+    return () => {
+      if (timer) clearTimeout(timer)
+    }
+  }, [idleActions, playReaction])
+
+  // Corner pinning: re-apply whenever the preference changes, and once on startup so a
+  // remembered window position cannot drift away from the chosen corner.
+  useEffect(() => {
+    if (!isCorner(cornerPosition)) return
+    void ipcApi.request('desktop_pet.snap_corner', { corner: cornerPosition }).catch(() => undefined)
+  }, [cornerPosition])
 
   // ─── Chat ────────────────────────────────────────────────────────────────
 
@@ -488,6 +612,12 @@ const DesktopPet: React.FC = () => {
    * model messages, so the pet can follow up on what was just said.
    */
   const askPet = async (question: string) => {
+    if (sleepingRef.current) {
+      // A sleeping pet does not answer: it only mumbles a refusal, like the classic
+      // desktop companions (the menu's "叫醒它" is the way to get a reply).
+      showBubble(pickLine('pet.sleep.refuse') ?? '唔……我在睡觉……', 'info', 4000)
+      return
+    }
     setChatBusy(true)
     setChatOpen(false)
     chatOpenRef.current = false
@@ -521,7 +651,7 @@ const DesktopPet: React.FC = () => {
         ].slice(-rounds * 2)
       }
       settle('done', answer, 'done')
-      void speak(answer)
+      void speak(answer, 'reply')
     } catch (error) {
       settle('error', getErrorMessage(error), 'error')
     } finally {
@@ -536,11 +666,11 @@ const DesktopPet: React.FC = () => {
     clickTimer.current = setTimeout(() => {
       playClick()
       if (sleepingRef.current) {
-        wakeUp(true)
-        scheduleIdle()
+        showBubble(pickLine('pet.sleep.refuse') ?? '唔……我在睡觉……', 'info', 4000)
         return
       }
       playBounce()
+      playReaction(CLICK_REACTIONS, REACTION_HOLD_MS)
       setInputLock(true) // keep the window interactive while the input is open
       setChatOpen(true)
     }, 220)
@@ -629,17 +759,24 @@ const DesktopPet: React.FC = () => {
 
   // ─── Pointer plumbing ────────────────────────────────────────────────────
 
-  const handleMouseDown = (event: React.MouseEvent) => {
+  const handlePointerDown = (event: React.PointerEvent) => {
     if (event.button !== 0 || menuOpen) return
     if (!isOverPet(event.clientX, event.clientY)) return
     // A sleeping pet stays asleep through the press so a plain click can wake it with
     // a line; moving the window still works because drag_start is sent regardless.
     if (!sleepingRef.current) noteActivity()
     dragRef.current = { active: true, moved: false, startX: event.screenX, startY: event.screenY }
+    // Pointer capture keeps moves coming once the cursor outruns the 240×280 window;
+    // without it a fast throw dies the moment the sprite lags behind the cursor.
+    try {
+      event.currentTarget.setPointerCapture(event.pointerId)
+    } catch {
+      // Older Electron builds may refuse capture; dragging then just stays window-bound.
+    }
     void ipcApi.request('desktop_pet.drag_start', { screenX: event.screenX, screenY: event.screenY })
   }
 
-  const handleMouseMove = (event: React.MouseEvent) => {
+  const handlePointerMove = (event: React.PointerEvent) => {
     const drag = dragRef.current
     if (!drag.active) return
     if (
@@ -651,11 +788,14 @@ const DesktopPet: React.FC = () => {
     void ipcApi.request('desktop_pet.drag_move', { screenX: event.screenX, screenY: event.screenY })
   }
 
-  const handleMouseUp = (event: React.MouseEvent) => {
+  const handlePointerUp = (event: React.PointerEvent) => {
     const drag = dragRef.current
     if (!drag.active) return
     void ipcApi.request('desktop_pet.drag_end')
     drag.active = false
+    if (event.currentTarget.hasPointerCapture?.(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId)
+    }
     if (!drag.moved && !chatOpen) handleClick()
     event.stopPropagation()
   }
@@ -701,13 +841,17 @@ const DesktopPet: React.FC = () => {
   return (
     <div
       className="pet-root"
-      onMouseDown={handleMouseDown}
-      onMouseMove={handleMouseMove}
-      onMouseUp={handleMouseUp}
+      onPointerDown={handlePointerDown}
+      onPointerMove={handlePointerMove}
+      onPointerUp={handlePointerUp}
+      onPointerCancel={handlePointerUp}
       onDoubleClick={handleDoubleClick}
       onContextMenu={handleContextMenu}>
       {bubble && !chatOpen && (
-        <div className={`pet-bubble pet-bubble-${bubble.kind}`} title={bubble.text}>
+        <div
+          className={`pet-bubble pet-bubble-${bubble.kind}`}
+          title={bubble.text}
+          style={{ fontSize: `${Number(bubbleFontSize) || 12}px` }}>
           {bubble.text}
         </div>
       )}
@@ -715,7 +859,7 @@ const DesktopPet: React.FC = () => {
       {sleeping && <div className="pet-zzz">z z Z</div>}
 
       {chatOpen && (
-        <div className="pet-chat" onMouseDown={(e) => e.stopPropagation()}>
+        <div className="pet-chat" onPointerDown={(e) => e.stopPropagation()}>
           <div className="pet-chat-head">
             <span>{t('pet.chat.title')}</span>
             <button className="pet-chat-close" onClick={closeChat} aria-label="close">
@@ -746,7 +890,7 @@ const DesktopPet: React.FC = () => {
         </div>
       )}
 
-      <div className={animation}>
+      <div className={reaction ? animation + ' ' + reaction : animation}>
         <img
           ref={imgRef}
           src={petImage}
@@ -770,7 +914,7 @@ const DesktopPet: React.FC = () => {
             className="pet-menu-item"
             onClick={() => {
               closeMenu()
-              void runWhisper(true)
+              void runWhisper('manual')
             }}>
             {t('pet.menu.whisper')}
           </button>

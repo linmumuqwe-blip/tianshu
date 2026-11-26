@@ -1783,6 +1783,118 @@
       "description": "Persona prompt used when the desktop pet whispers"
     },
     {
+      "targetKey": "feature.desktop_pet.physics_gravity",
+      "type": "number",
+      "defaultValue": 1400,
+      "status": "classified",
+      "description": "Throw physics downward acceleration in px/s^2"
+    },
+    {
+      "targetKey": "feature.desktop_pet.physics_restitution",
+      "type": "number",
+      "defaultValue": 0.78,
+      "status": "classified",
+      "description": "Throw physics bounciness when the pet hits a screen edge (0 - 1)"
+    },
+    {
+      "targetKey": "feature.desktop_pet.physics_friction",
+      "type": "number",
+      "defaultValue": 2.5,
+      "status": "classified",
+      "description": "Throw physics ground friction that slows a sliding pet"
+    },
+    {
+      "targetKey": "feature.desktop_pet.physics_ceiling_bounce",
+      "type": "boolean",
+      "defaultValue": true,
+      "status": "classified",
+      "description": "Let the thrown desktop pet bounce off the top of the screen instead of stopping there"
+    },
+    {
+      "targetKey": "feature.desktop_pet.physics_throw_power",
+      "type": "number",
+      "defaultValue": 1,
+      "status": "classified",
+      "description": "Multiplier for how hard the desktop pet can be thrown (0.2 - 3)"
+    },
+    {
+      "targetKey": "feature.desktop_pet.confine_to_screen",
+      "type": "boolean",
+      "defaultValue": false,
+      "status": "classified",
+      "description": "Keep the desktop pet on the monitor it currently sits on instead of letting it fly across monitors"
+    },
+    {
+      "targetKey": "feature.desktop_pet.whisper_model_id",
+      "type": "string",
+      "defaultValue": "",
+      "status": "classified",
+      "description": "Model used only for desktop pet whispers (empty = the chat model)"
+    },
+    {
+      "targetKey": "feature.desktop_pet.speak_whispers",
+      "type": "boolean",
+      "defaultValue": false,
+      "status": "classified",
+      "description": "Read desktop pet whisper lines aloud when text-to-speech is enabled"
+    },
+    {
+      "targetKey": "feature.desktop_pet.speak_replies",
+      "type": "boolean",
+      "defaultValue": true,
+      "status": "classified",
+      "description": "Read desktop pet chat replies aloud when text-to-speech is enabled"
+    },
+    {
+      "targetKey": "feature.desktop_pet.notify_when_focused",
+      "type": "boolean",
+      "defaultValue": false,
+      "status": "classified",
+      "description": "Also post desktop pet notifications while the app window is in the foreground"
+    },
+    {
+      "targetKey": "feature.desktop_pet.tts_volume",
+      "type": "number",
+      "defaultValue": 0.8,
+      "status": "classified",
+      "description": "Playback volume for desktop pet speech (0 - 1)"
+    },
+    {
+      "targetKey": "feature.desktop_pet.bubble_font_size",
+      "type": "number",
+      "defaultValue": 12,
+      "status": "classified",
+      "description": "Speech bubble font size in px (9 - 20)"
+    },
+    {
+      "targetKey": "feature.desktop_pet.sleep_talk_enabled",
+      "type": "boolean",
+      "defaultValue": true,
+      "status": "classified",
+      "description": "Let a sleeping desktop pet mumble in its sleep on its own schedule"
+    },
+    {
+      "targetKey": "feature.desktop_pet.sleep_talk_interval_minutes",
+      "type": "number",
+      "defaultValue": 3,
+      "status": "classified",
+      "description": "Minutes between two sleep-talk lines of the desktop pet"
+    },
+    {
+      "targetKey": "feature.desktop_pet.corner_position",
+      "type": "string",
+      "defaultValue": "none",
+      "status": "classified",
+      "description": "Glue the desktop pet to a screen corner: none | top_left | top_right | bottom_left | bottom_right"
+    },
+    {
+      "targetKey": "feature.desktop_pet.idle_actions",
+      "type": "boolean",
+      "defaultValue": true,
+      "status": "classified",
+      "description": "Let the idle desktop pet stretch, look around and do small random gestures"
+    },
+    {
       "targetKey": "topic.naming.enabled",
       "type": "boolean",
       "defaultValue": false,

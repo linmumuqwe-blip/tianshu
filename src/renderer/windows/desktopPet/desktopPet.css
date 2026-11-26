@@ -335,3 +335,149 @@ body {
     transform: translate(6px, -14px) scale(1.1);
   }
 }
+
+/* ─── One-shot gestures ──────────────────────────────────────────────────────
+ * Click responses and idle fidgets. These are applied together with a mood class
+ * (pet-idle, pet-busy, …) and override its animation for the gesture's duration,
+ * after which the mood animation simply resumes.
+ */
+.pet-react-hop,
+.pet-react-tilt,
+.pet-react-peek,
+.pet-react-squish,
+.pet-react-wave,
+.pet-react-stretch,
+.pet-react-sway,
+.pet-react-look {
+  height: 92%;
+  width: 92%;
+  transform-origin: center bottom;
+}
+
+.pet-react-hop {
+  animation: pet-react-hop 0.72s cubic-bezier(0.3, 0.8, 0.4, 1);
+}
+@keyframes pet-react-hop {
+  0%,
+  100% {
+    transform: translateY(0) scale(1, 1);
+  }
+  30% {
+    transform: translateY(-22px) scale(0.96, 1.05);
+  }
+  60% {
+    transform: translateY(0) scale(1.05, 0.95);
+  }
+  80% {
+    transform: translateY(-6px) scale(1, 1);
+  }
+}
+
+.pet-react-tilt {
+  animation: pet-react-tilt 0.72s ease-in-out;
+}
+@keyframes pet-react-tilt {
+  0%,
+  100% {
+    transform: rotate(0);
+  }
+  35% {
+    transform: rotate(-9deg) translateY(-4px);
+  }
+  70% {
+    transform: rotate(6deg);
+  }
+}
+
+.pet-react-peek {
+  animation: pet-react-peek 0.72s ease-out;
+}
+@keyframes pet-react-peek {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  40% {
+    transform: scale(1.07) translateY(-6px);
+  }
+}
+
+.pet-react-squish {
+  animation: pet-react-squish 0.72s ease-in-out;
+}
+@keyframes pet-react-squish {
+  0%,
+  100% {
+    transform: scale(1, 1);
+  }
+  45% {
+    transform: scale(1.12, 0.86);
+  }
+}
+
+.pet-react-wave {
+  animation: pet-react-wave 0.72s ease-in-out;
+}
+@keyframes pet-react-wave {
+  0%,
+  100% {
+    transform: rotate(0);
+  }
+  20% {
+    transform: rotate(-5deg);
+  }
+  50% {
+    transform: rotate(5deg);
+  }
+  80% {
+    transform: rotate(-3deg);
+  }
+}
+
+.pet-react-stretch {
+  animation: pet-react-stretch 1.8s ease-in-out;
+}
+@keyframes pet-react-stretch {
+  0%,
+  100% {
+    transform: scale(1, 1);
+  }
+  40% {
+    transform: scale(0.94, 1.1) translateY(-4px);
+  }
+  70% {
+    transform: scale(1.04, 0.96);
+  }
+}
+
+.pet-react-sway {
+  animation: pet-react-sway 1.8s ease-in-out;
+}
+@keyframes pet-react-sway {
+  0%,
+  100% {
+    transform: rotate(0);
+  }
+  30% {
+    transform: rotate(-4deg);
+  }
+  60% {
+    transform: rotate(4deg);
+  }
+}
+
+.pet-react-look {
+  animation: pet-react-look 1.8s ease-in-out;
+}
+@keyframes pet-react-look {
+  0%,
+  100% {
+    transform: translateX(0) rotate(0);
+  }
+  25% {
+    transform: translateX(-8px) rotate(-3deg);
+  }
+  65% {
+    transform: translateX(8px) rotate(3deg);
+  }
+}

@@ -32,10 +32,28 @@ export const desktopPetRequestSchemas = {
   }),
   'desktop_pet.drag_end': defineRoute({ input: z.void(), output: z.void() }),
   'desktop_pet.open_main_window': defineRoute({ input: z.void(), output: z.void() }),
-  // Current weather for the city the pet was told to care about. Fetched in the main
+  // Glue the pet to a screen corner; `none` is a no-op so the window stays put.
+  'desktop_pet.snap_corner': defineRoute({
+    input: z.object({
+      corner: z.enum(['none', 'top_left', 'top_right', 'bottom_left', 'bottom_right'])
+    }),
+    output: z.void()
+  }),
+  // A pet-originated toast. Routed through the service because it decides whether the
+  // app currently has focus and must therefore stay quiet.
+  'desktop_pet.notify': defineRoute({
+    input: z.object({
+      type: z.enum(['success', 'error', 'info']),
+      title: z.string().max(80),
+      message: z.string().max(2000)
+    }),
+    output: z.void()
+  }),
+  // Current weather for the city the pet was told to care about. An empty city means
+  // "wherever this machine is", resolved from the public IP. Fetched in the main
   // process so the pet window does not need network access of its own.
   'desktop_pet.weather': defineRoute({
-    input: z.object({ city: z.string().trim().min(1).max(64) }),
+    input: z.object({ city: z.string().trim().max(64) }),
     output: z.object({
       city: z.string(),
       temperature: z.number(),

@@ -17,6 +17,9 @@ import { useTranslation } from 'react-i18next'
 /** Sentinel for the "follow the default model" choice; Select cannot hold an empty value. */
 const DEFAULT_OPTION = '__default__'
 
+/** Screen corners offered by the corner pinning setting. */
+const CORNERS = ['none', 'top_left', 'top_right', 'bottom_left', 'bottom_right'] as const
+
 const DesktopPetSettings: React.FC = () => {
   const { t } = useTranslation()
   const { theme } = useTheme()
@@ -25,20 +28,43 @@ const DesktopPetSettings: React.FC = () => {
   const [scale, setScale] = usePreference('feature.desktop_pet.scale')
   const [autoHideFullscreen, setAutoHideFullscreen] = usePreference('feature.desktop_pet.auto_hide_fullscreen')
   const [autoLaunch, setAutoLaunch] = usePreference('feature.desktop_pet.auto_launch')
+  const [bubbleFontSize, setBubbleFontSize] = usePreference('feature.desktop_pet.bubble_font_size')
+  const [cornerPosition, setCornerPosition] = usePreference('feature.desktop_pet.corner_position')
+  const [idleActions, setIdleActions] = usePreference('feature.desktop_pet.idle_actions')
+
   const [physicsEnabled, setPhysicsEnabled] = usePreference('feature.desktop_pet.physics_enabled')
+  const [physicsGravity, setPhysicsGravity] = usePreference('feature.desktop_pet.physics_gravity')
+  const [physicsRestitution, setPhysicsRestitution] = usePreference('feature.desktop_pet.physics_restitution')
+  const [physicsFriction, setPhysicsFriction] = usePreference('feature.desktop_pet.physics_friction')
+  const [throwPower, setThrowPower] = usePreference('feature.desktop_pet.physics_throw_power')
+  const [ceilingBounce, setCeilingBounce] = usePreference('feature.desktop_pet.physics_ceiling_bounce')
+  const [confineToScreen, setConfineToScreen] = usePreference('feature.desktop_pet.confine_to_screen')
+
   const [sleepEnabled, setSleepEnabled] = usePreference('feature.desktop_pet.sleep_enabled')
   const [sleepIdleMinutes, setSleepIdleMinutes] = usePreference('feature.desktop_pet.sleep_idle_minutes')
+  const [sleepTalkEnabled, setSleepTalkEnabled] = usePreference('feature.desktop_pet.sleep_talk_enabled')
+  const [sleepTalkInterval, setSleepTalkInterval] = usePreference('feature.desktop_pet.sleep_talk_interval_minutes')
+
   const [whisperEnabled, setWhisperEnabled] = usePreference('feature.desktop_pet.whisper_enabled')
   const [whisperInterval, setWhisperInterval] = usePreference('feature.desktop_pet.whisper_interval_minutes')
   const [whisperPrompt, setWhisperPrompt] = usePreference('feature.desktop_pet.whisper_prompt')
   const [chatModelId, setChatModelId] = usePreference('feature.desktop_pet.chat_model_id')
+  const [whisperModelId, setWhisperModelId] = usePreference('feature.desktop_pet.whisper_model_id')
   const [chatMemoryRounds, setChatMemoryRounds] = usePreference('feature.desktop_pet.chat_memory_rounds')
+
+  const [ttsEnabled, setTtsEnabled] = usePreference('feature.desktop_pet.tts_enabled')
+  const [ttsVolume, setTtsVolume] = usePreference('feature.desktop_pet.tts_volume')
+  const [speakWhispers, setSpeakWhispers] = usePreference('feature.desktop_pet.speak_whispers')
+  const [speakReplies, setSpeakReplies] = usePreference('feature.desktop_pet.speak_replies')
+
   const [clickSound, setClickSound] = usePreference('feature.desktop_pet.click_sound')
   const [notifyEnabled, setNotifyEnabled] = usePreference('feature.desktop_pet.notify_enabled')
-  const [ttsEnabled, setTtsEnabled] = usePreference('feature.desktop_pet.tts_enabled')
+  const [notifyWhenFocused, setNotifyWhenFocused] = usePreference('feature.desktop_pet.notify_when_focused')
   const [weatherCity, setWeatherCity] = usePreference('feature.desktop_pet.weather_city')
+
   const { models } = useModels({ enabled: true })
-  const selectedModel = models.find((model) => model.id === chatModelId) ?? null
+  const selectedChatModel = models.find((model) => model.id === chatModelId) ?? null
+  const selectedWhisperModel = models.find((model) => model.id === whisperModelId) ?? null
 
   const handleEnable = async (value: boolean) => {
     await setEnabled(value)
@@ -57,6 +83,27 @@ const DesktopPetSettings: React.FC = () => {
     void ipcApi.request('desktop_pet.set_scale', { scale: normalized })
   }
 
+  /** Shared model picker for the chat model and the (optional) whisper model. */
+  const renderModelPicker = (
+    key: string,
+    value: string,
+    onChange: (next: string) => void,
+    selectedName: string | null
+  ) => (
+    <Select value={value || DEFAULT_OPTION} onValueChange={(next) => onChange(next === DEFAULT_OPTION ? '' : next)}>
+      <SelectTrigger className="w-auto max-w-60 shrink-0 rounded-lg" aria-label={t(key)}>
+        <SelectValue>{selectedName ?? t('settings.desktopPet.chat_model_default')}</SelectValue>
+      </SelectTrigger>
+      <SelectContent align="end" position="popper">
+        <SelectItem value={DEFAULT_OPTION}>{t('settings.desktopPet.chat_model_default')}</SelectItem>
+        {models.map((model) => (
+          <SelectItem key={model.id} value={model.id}>
+            {model.name}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  )
   return (
     <SettingsContentColumn theme={theme}>
       <SettingGroup theme={theme}>
@@ -65,7 +112,11 @@ const DesktopPetSettings: React.FC = () => {
         <SettingRow id="setting-desktop-pet-enable">
           <SettingRowTitle className="flex items-center gap-1">
             <span>{t('settings.desktopPet.enable')}</span>
-            <InfoTooltip content={t('settings.desktopPet.enable_hint')} placement="right" iconProps={{ className: 'cursor-pointer' }} />
+            <InfoTooltip
+              content={t('settings.desktopPet.enable_hint')}
+              placement="right"
+              iconProps={{ className: 'cursor-pointer' }}
+            />
           </SettingRowTitle>
           <Switch checked={enabled} onCheckedChange={(value) => void handleEnable(value)} />
         </SettingRow>
@@ -81,8 +132,12 @@ const DesktopPetSettings: React.FC = () => {
           </SettingRowTitle>
           <Switch checked={autoLaunch} onCheckedChange={(value) => void setAutoLaunch(value)} />
         </SettingRow>
-        {enabled && (
-          <>
+      </SettingGroup>
+
+      {enabled && (
+        <>
+          <SettingGroup theme={theme}>
+            <SettingTitle>{t('settings.desktopPet.group_display')}</SettingTitle>
             <SettingDivider />
             <SettingRow>
               <SettingRowTitle>{t('settings.desktopPet.opacity')}</SettingRowTitle>
@@ -109,9 +164,68 @@ const DesktopPetSettings: React.FC = () => {
             </SettingRow>
             <SettingDivider />
             <SettingRow>
+              <SettingRowTitle className="flex items-center gap-1">
+                <span>{t('settings.desktopPet.bubble_font_size')}</span>
+                <InfoTooltip
+                  content={t('settings.desktopPet.bubble_font_size_hint')}
+                  placement="right"
+                  iconProps={{ className: 'cursor-pointer' }}
+                />
+              </SettingRowTitle>
+              <div className="mr-4">{Math.round(bubbleFontSize)}px</div>
+              <Slider
+                className="w-25"
+                min={9}
+                max={20}
+                step={1}
+                value={[Math.round(bubbleFontSize)]}
+                onValueCommit={(value) => void setBubbleFontSize(value[0])}
+              />
+            </SettingRow>
+            <SettingDivider />
+            <SettingRow>
+              <SettingRowTitle className="flex items-center gap-1">
+                <span>{t('settings.desktopPet.corner_position')}</span>
+                <InfoTooltip
+                  content={t('settings.desktopPet.corner_position_hint')}
+                  placement="right"
+                  iconProps={{ className: 'cursor-pointer' }}
+                />
+              </SettingRowTitle>
+              <Select value={cornerPosition} onValueChange={(value) => void setCornerPosition(value)}>
+                <SelectTrigger className="w-auto max-w-60 shrink-0 rounded-lg" aria-label={t('settings.desktopPet.corner_position')}>
+                  <SelectValue>{t(`settings.desktopPet.corner_${cornerPosition}`)}</SelectValue>
+                </SelectTrigger>
+                <SelectContent align="end" position="popper">
+                  {CORNERS.map((corner) => (
+                    <SelectItem key={corner} value={corner}>
+                      {t(`settings.desktopPet.corner_${corner}`)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </SettingRow>
+            <SettingDivider />
+            <SettingRow>
+              <SettingRowTitle className="flex items-center gap-1">
+                <span>{t('settings.desktopPet.idle_actions')}</span>
+                <InfoTooltip
+                  content={t('settings.desktopPet.idle_actions_hint')}
+                  placement="right"
+                  iconProps={{ className: 'cursor-pointer' }}
+                />
+              </SettingRowTitle>
+              <Switch checked={idleActions} onCheckedChange={(value) => void setIdleActions(value)} />
+            </SettingRow>
+            <SettingDivider />
+            <SettingRow>
               <SettingRowTitle>{t('settings.desktopPet.auto_hide_fullscreen')}</SettingRowTitle>
               <Switch checked={autoHideFullscreen} onCheckedChange={(value) => void setAutoHideFullscreen(value)} />
             </SettingRow>
+          </SettingGroup>
+
+          <SettingGroup theme={theme}>
+            <SettingTitle>{t('settings.desktopPet.group_physics')}</SettingTitle>
             <SettingDivider />
             <SettingRow>
               <SettingRowTitle className="flex items-center gap-1">
@@ -124,6 +238,118 @@ const DesktopPetSettings: React.FC = () => {
               </SettingRowTitle>
               <Switch checked={physicsEnabled} onCheckedChange={(value) => void setPhysicsEnabled(value)} />
             </SettingRow>
+            {physicsEnabled && (
+              <>
+                <SettingDivider />
+                <SettingRow>
+                  <SettingRowTitle className="flex items-center gap-1">
+                    <span>{t('settings.desktopPet.physics_throw_power')}</span>
+                    <InfoTooltip
+                      content={t('settings.desktopPet.physics_throw_power_hint')}
+                      placement="right"
+                      iconProps={{ className: 'cursor-pointer' }}
+                    />
+                  </SettingRowTitle>
+                  <div className="mr-4">{(Math.round(throwPower * 10) / 10).toFixed(1)}x</div>
+                  <Slider
+                    className="w-25"
+                    min={2}
+                    max={30}
+                    step={1}
+                    value={[Math.round(throwPower * 10)]}
+                    onValueCommit={(value) => void setThrowPower(value[0] / 10)}
+                  />
+                </SettingRow>
+                <SettingDivider />
+                <SettingRow>
+                  <SettingRowTitle className="flex items-center gap-1">
+                    <span>{t('settings.desktopPet.physics_gravity')}</span>
+                    <InfoTooltip
+                      content={t('settings.desktopPet.physics_gravity_hint')}
+                      placement="right"
+                      iconProps={{ className: 'cursor-pointer' }}
+                    />
+                  </SettingRowTitle>
+                  <div className="mr-4">{Math.round(physicsGravity)}</div>
+                  <Slider
+                    className="w-25"
+                    min={200}
+                    max={3200}
+                    step={100}
+                    value={[Math.round(physicsGravity)]}
+                    onValueCommit={(value) => void setPhysicsGravity(value[0])}
+                  />
+                </SettingRow>
+                <SettingDivider />
+                <SettingRow>
+                  <SettingRowTitle className="flex items-center gap-1">
+                    <span>{t('settings.desktopPet.physics_restitution')}</span>
+                    <InfoTooltip
+                      content={t('settings.desktopPet.physics_restitution_hint')}
+                      placement="right"
+                      iconProps={{ className: 'cursor-pointer' }}
+                    />
+                  </SettingRowTitle>
+                  <div className="mr-4">{Math.round(physicsRestitution * 100)}%</div>
+                  <Slider
+                    className="w-25"
+                    min={0}
+                    max={100}
+                    step={5}
+                    value={[Math.round(physicsRestitution * 100)]}
+                    onValueCommit={(value) => void setPhysicsRestitution(value[0] / 100)}
+                  />
+                </SettingRow>
+                <SettingDivider />
+                <SettingRow>
+                  <SettingRowTitle className="flex items-center gap-1">
+                    <span>{t('settings.desktopPet.physics_friction')}</span>
+                    <InfoTooltip
+                      content={t('settings.desktopPet.physics_friction_hint')}
+                      placement="right"
+                      iconProps={{ className: 'cursor-pointer' }}
+                    />
+                  </SettingRowTitle>
+                  <div className="mr-4">{(Math.round(physicsFriction * 10) / 10).toFixed(1)}</div>
+                  <Slider
+                    className="w-25"
+                    min={0}
+                    max={100}
+                    step={1}
+                    value={[Math.round(physicsFriction * 10)]}
+                    onValueCommit={(value) => void setPhysicsFriction(value[0] / 10)}
+                  />
+                </SettingRow>
+                <SettingDivider />
+                <SettingRow>
+                  <SettingRowTitle className="flex items-center gap-1">
+                    <span>{t('settings.desktopPet.physics_ceiling_bounce')}</span>
+                    <InfoTooltip
+                      content={t('settings.desktopPet.physics_ceiling_bounce_hint')}
+                      placement="right"
+                      iconProps={{ className: 'cursor-pointer' }}
+                    />
+                  </SettingRowTitle>
+                  <Switch checked={ceilingBounce} onCheckedChange={(value) => void setCeilingBounce(value)} />
+                </SettingRow>
+              </>
+            )}
+            <SettingDivider />
+            <SettingRow>
+              <SettingRowTitle className="flex items-center gap-1">
+                <span>{t('settings.desktopPet.confine_to_screen')}</span>
+                <InfoTooltip
+                  content={t('settings.desktopPet.confine_to_screen_hint')}
+                  placement="right"
+                  iconProps={{ className: 'cursor-pointer' }}
+                />
+              </SettingRowTitle>
+              <Switch checked={confineToScreen} onCheckedChange={(value) => void setConfineToScreen(value)} />
+            </SettingRow>
+          </SettingGroup>
+
+          <SettingGroup theme={theme}>
+            <SettingTitle>{t('settings.desktopPet.group_sleep')}</SettingTitle>
             <SettingDivider />
             <SettingRow>
               <SettingRowTitle>{t('settings.desktopPet.sleep_enabled')}</SettingRowTitle>
@@ -144,8 +370,41 @@ const DesktopPetSettings: React.FC = () => {
                     onValueCommit={(value) => void setSleepIdleMinutes(value[0])}
                   />
                 </SettingRow>
+                <SettingDivider />
+                <SettingRow>
+                  <SettingRowTitle className="flex items-center gap-1">
+                    <span>{t('settings.desktopPet.sleep_talk_enabled')}</span>
+                    <InfoTooltip
+                      content={t('settings.desktopPet.sleep_talk_enabled_hint')}
+                      placement="right"
+                      iconProps={{ className: 'cursor-pointer' }}
+                    />
+                  </SettingRowTitle>
+                  <Switch checked={sleepTalkEnabled} onCheckedChange={(value) => void setSleepTalkEnabled(value)} />
+                </SettingRow>
+                {sleepTalkEnabled && (
+                  <>
+                    <SettingDivider />
+                    <SettingRow>
+                      <SettingRowTitle>{t('settings.desktopPet.sleep_talk_interval_minutes')}</SettingRowTitle>
+                      <div className="mr-4">{Math.round(sleepTalkInterval)}</div>
+                      <Slider
+                        className="w-25"
+                        min={1}
+                        max={30}
+                        step={1}
+                        value={[Math.round(sleepTalkInterval)]}
+                        onValueCommit={(value) => void setSleepTalkInterval(value[0])}
+                      />
+                    </SettingRow>
+                  </>
+                )}
               </>
             )}
+          </SettingGroup>
+
+          <SettingGroup theme={theme}>
+            <SettingTitle>{t('settings.desktopPet.group_voice')}</SettingTitle>
             <SettingDivider />
             <SettingRow>
               <SettingRowTitle className="flex items-center gap-1">
@@ -198,21 +457,29 @@ const DesktopPetSettings: React.FC = () => {
                   iconProps={{ className: 'cursor-pointer' }}
                 />
               </SettingRowTitle>
-              <Select
-                value={chatModelId || DEFAULT_OPTION}
-                onValueChange={(value) => void setChatModelId(value === DEFAULT_OPTION ? '' : value)}>
-                <SelectTrigger className="w-auto max-w-60 shrink-0 rounded-lg" aria-label={t('settings.desktopPet.chat_model')}>
-                  <SelectValue>{selectedModel?.name ?? t('settings.desktopPet.chat_model_default')}</SelectValue>
-                </SelectTrigger>
-                <SelectContent align="end" position="popper">
-                  <SelectItem value={DEFAULT_OPTION}>{t('settings.desktopPet.chat_model_default')}</SelectItem>
-                  {models.map((model) => (
-                    <SelectItem key={model.id} value={model.id}>
-                      {model.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              {renderModelPicker(
+                'settings.desktopPet.chat_model',
+                chatModelId,
+                (next) => void setChatModelId(next),
+                selectedChatModel?.name ?? null
+              )}
+            </SettingRow>
+            <SettingDivider />
+            <SettingRow>
+              <SettingRowTitle className="flex items-center gap-1">
+                <span>{t('settings.desktopPet.whisper_model')}</span>
+                <InfoTooltip
+                  content={t('settings.desktopPet.whisper_model_hint')}
+                  placement="right"
+                  iconProps={{ className: 'cursor-pointer' }}
+                />
+              </SettingRowTitle>
+              {renderModelPicker(
+                'settings.desktopPet.whisper_model',
+                whisperModelId,
+                (next) => void setWhisperModelId(next),
+                selectedWhisperModel?.name ?? null
+              )}
             </SettingRow>
             <SettingDivider />
             <SettingRow>
@@ -236,6 +503,49 @@ const DesktopPetSettings: React.FC = () => {
             </SettingRow>
             <SettingDivider />
             <SettingRow>
+              <SettingRowTitle className="flex items-center gap-1">
+                <span>{t('settings.desktopPet.tts_enabled')}</span>
+                <InfoTooltip
+                  content={t('settings.desktopPet.tts_enabled_hint')}
+                  placement="right"
+                  iconProps={{ className: 'cursor-pointer' }}
+                />
+              </SettingRowTitle>
+              <Switch checked={ttsEnabled} onCheckedChange={(value) => void setTtsEnabled(value)} />
+            </SettingRow>
+            {ttsEnabled && (
+              <>
+                <SettingDivider />
+                <SettingRow>
+                  <SettingRowTitle>{t('settings.desktopPet.tts_volume')}</SettingRowTitle>
+                  <div className="mr-4">{Math.round(ttsVolume * 100)}%</div>
+                  <Slider
+                    className="w-25"
+                    min={0}
+                    max={100}
+                    step={5}
+                    value={[Math.round(ttsVolume * 100)]}
+                    onValueCommit={(value) => void setTtsVolume(value[0] / 100)}
+                  />
+                </SettingRow>
+                <SettingDivider />
+                <SettingRow>
+                  <SettingRowTitle>{t('settings.desktopPet.speak_whispers')}</SettingRowTitle>
+                  <Switch checked={speakWhispers} onCheckedChange={(value) => void setSpeakWhispers(value)} />
+                </SettingRow>
+                <SettingDivider />
+                <SettingRow>
+                  <SettingRowTitle>{t('settings.desktopPet.speak_replies')}</SettingRowTitle>
+                  <Switch checked={speakReplies} onCheckedChange={(value) => void setSpeakReplies(value)} />
+                </SettingRow>
+              </>
+            )}
+          </SettingGroup>
+
+          <SettingGroup theme={theme}>
+            <SettingTitle>{t('settings.desktopPet.group_alerts')}</SettingTitle>
+            <SettingDivider />
+            <SettingRow>
               <SettingRowTitle>{t('settings.desktopPet.click_sound')}</SettingRowTitle>
               <Switch checked={clickSound} onCheckedChange={(value) => void setClickSound(value)} />
             </SettingRow>
@@ -251,18 +561,22 @@ const DesktopPetSettings: React.FC = () => {
               </SettingRowTitle>
               <Switch checked={notifyEnabled} onCheckedChange={(value) => void setNotifyEnabled(value)} />
             </SettingRow>
-            <SettingDivider />
-            <SettingRow>
-              <SettingRowTitle className="flex items-center gap-1">
-                <span>{t('settings.desktopPet.tts_enabled')}</span>
-                <InfoTooltip
-                  content={t('settings.desktopPet.tts_enabled_hint')}
-                  placement="right"
-                  iconProps={{ className: 'cursor-pointer' }}
-                />
-              </SettingRowTitle>
-              <Switch checked={ttsEnabled} onCheckedChange={(value) => void setTtsEnabled(value)} />
-            </SettingRow>
+            {notifyEnabled && (
+              <>
+                <SettingDivider />
+                <SettingRow>
+                  <SettingRowTitle className="flex items-center gap-1">
+                    <span>{t('settings.desktopPet.notify_when_focused')}</span>
+                    <InfoTooltip
+                      content={t('settings.desktopPet.notify_when_focused_hint')}
+                      placement="right"
+                      iconProps={{ className: 'cursor-pointer' }}
+                    />
+                  </SettingRowTitle>
+                  <Switch checked={notifyWhenFocused} onCheckedChange={(value) => void setNotifyWhenFocused(value)} />
+                </SettingRow>
+              </>
+            )}
             <SettingDivider />
             <div className="flex flex-col gap-1 px-4 py-2">
               <SettingRowTitle className="flex items-center gap-1">
@@ -279,9 +593,9 @@ const DesktopPetSettings: React.FC = () => {
                 onChange={(event) => void setWeatherCity(event.target.value)}
               />
             </div>
-          </>
-        )}
-      </SettingGroup>
+          </SettingGroup>
+        </>
+      )}
     </SettingsContentColumn>
   )
 }
