@@ -239,4 +239,16 @@ afterSign: scripts/packaging/notarize.js
 artifactBuildCompleted: scripts/packaging/artifact-build-completed.js
 releaseInfo:
   releaseNotes: |-
-    <!--LANG:en-->Tianshu 2.2.39 - The pet player learned video. Delivered VP9 alpha webm clips now replace their sprite-sheet siblings automatically, crossfading between two stacked video layers so a clip switch never flashes an empty frame. The renderer also ships the delivery validator for the animation batches.<!--LANG:zh-CN-->天枢 2.2.39 - 桌宠播放器支持视频。已交付的 VP9 透明 webm 片段会自动顶替同编号的逐帧片段，两层视频交叉淡化切换，换片段时再也不会闪空帧。同时内置动画批次交付的验收脚本。<!--LANG:END-->
+    <!--LANG:en-->
+    Tianshu 2.2.40 - The desktop pet now plays real video animations
+
+    - Five VP9-alpha video clips integrated: idle loop, walk, greet, hop and dance
+    - Videos take over automatically with cross-fade; frame clips remain as fallback
+    - Verified on-device: seamless idle loop, click-to-greet and walk takeover
+    <!--LANG:zh-CN-->
+    天枢 2.2.40 - 桌宠用上真视频动画
+
+    - 接入首批 5 段 VP9 alpha 视频片段：待机主循环、走路、打招呼、跳一下、宅舞
+    - 视频自动顶替逐帧片段并交叉淡化换段；逐帧动画保留为回落通道
+    - 真机验证：视频待机无缝循环、点击插播打招呼、走路时视频接管
+    <!--LANG:END-->

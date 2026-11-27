@@ -1,4 +1,59 @@
 {
   "version": 1,
-  "clips": []
+  "order": ["idle_main", "walk", "greet", "hop", "dance"],
+  "clips": [
+    {
+      "id": "idle_main",
+      "name": "待机主循环",
+      "file": "clips-video/idle_main/idle_main.webm",
+      "poster": "clips-video/idle_main/idle_main@f0.png",
+      "video": true,
+      "loop": true,
+      "fps": 24,
+      "durationSec": 10
+    },
+    {
+      "id": "walk",
+      "name": "原地走路",
+      "file": "clips-video/walk/walk.webm",
+      "poster": "clips-video/walk/walk@f0.png",
+      "video": true,
+      "loop": true,
+      "fps": 24,
+      "durationSec": 9
+    },
+    {
+      "id": "greet",
+      "name": "打招呼",
+      "file": "clips-video/greet/greet.webm",
+      "poster": "clips-video/greet/greet@f0.png",
+      "video": true,
+      "loop": false,
+      "fps": 24,
+      "durationSec": 4,
+      "exitHoldMs": 120
+    },
+    {
+      "id": "hop",
+      "name": "跳一下",
+      "file": "clips-video/hop/hop.webm",
+      "poster": "clips-video/hop/hop@f0.png",
+      "video": true,
+      "loop": false,
+      "fps": 24,
+      "durationSec": 3.5,
+      "exitHoldMs": 120
+    },
+    {
+      "id": "dance",
+      "name": "宅舞一小段",
+      "file": "clips-video/dance/dance.webm",
+      "poster": "clips-video/dance/dance@f0.png",
+      "video": true,
+      "loop": false,
+      "fps": 24,
+      "durationSec": 5,
+      "exitHoldMs": 120
+    }
+  ]
 }
