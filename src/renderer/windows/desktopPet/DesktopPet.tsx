@@ -13,17 +13,6 @@ import type { PetAction } from './petActions'
 import { CLICK_ACTION_IDS, FIDGET_ACTION_IDS, getPetAction, pickAutonomousAction } from './petActions'
 import type { PetLineKey } from './petAssets'
 import { MEMES, MEME_URLS, PET_MANIFESTS, PET_SPRITES, memePrompt, pickMemeByText } from './petAssets'
-import {
-  BLINK_DURATION_MS,
-  BLINK_FRAMES,
-  eyeLidStyle,
-  PET_EYES,
-  PET_LASH_PATH,
-  PET_LID_BLUR,
-  PET_LID_PATH,
-  sampleSkinTone,
-  shadedTone
-} from './petBlink'
 import { clipSource, hasPetClip, preloadClips } from './petClips'
 import { usePetClip } from './usePetClip'
 import { usePetMotion } from './usePetMotion'
@@ -179,11 +168,6 @@ const DesktopPet: React.FC = () => {
   const [dragging, setDragging] = useState(false)
   /** One-shot clip currently overriding the state loop (hop, dizzy...); clears itself. */
   const [actionClip, setActionClip] = useState<string | null>(null)
-  /** Skin tone painted on the blink lids, sampled from the sprite so it blends in. */
-  const [lidTone, setLidTone] = useState('#f6dfe6')
-  /** A slightly darker cut of the same tone shades the lid's closing edge. */
-  const lidShade = useMemo(() => shadedTone(lidTone), [lidTone])
-
   const [sleepEnabled] = usePreference('feature.desktop_pet.sleep_enabled')
   const [sleepIdleMinutes] = usePreference('feature.desktop_pet.sleep_idle_minutes')
   const [whisperEnabled] = usePreference('feature.desktop_pet.whisper_enabled')
@@ -220,8 +204,6 @@ const DesktopPet: React.FC = () => {
   const [interactiveEnabled] = usePreference('feature.desktop_pet.interactive_enabled')
   const [followMouse] = usePreference('feature.desktop_pet.follow_mouse')
   const [hideAndSeek] = usePreference('feature.desktop_pet.hide_and_seek')
-  const [blinkEnabled] = usePreference('feature.desktop_pet.blink_enabled')
-  const [blinkIntervalMinutes] = usePreference('feature.desktop_pet.blink_interval_minutes')
 
   /**
    * Art comes from a folder per character (`pets/<id>/`), so switching the
@@ -233,23 +215,6 @@ const DesktopPet: React.FC = () => {
   const petSprites = PET_SPRITES[selectedPetId]
   const spriteUrl = petSprites?.pet ?? petImage
   const sleepSpriteUrl = petSprites?.sleep ?? spriteUrl
-  /** Eyes in sprite coordinates; lids are positioned against the same 600x700 grid. */
-  const petEyes = useMemo(() => PET_EYES[selectedPetId] ?? PET_EYES.whale ?? [], [selectedPetId])
-
-  // The lid has to be the colour of the face it covers. Sampling the ring around an
-  // eye keeps working when a new character arrives with different art.
-  useEffect(() => {
-    let cancelled = false
-    const first = petEyes[0]
-    if (!first) return
-    void sampleSkinTone(spriteUrl, first).then((tone) => {
-      if (!cancelled) setLidTone(tone)
-    })
-    return () => {
-      cancelled = true
-    }
-  }, [petEyes, spriteUrl])
-
   /** A line from the character manifest, with the i18n catalog as fallback. */
   const manifestLine = (key: PetLineKey): string | null => {
     const pool = petManifest?.lines?.[key]
@@ -275,8 +240,6 @@ const DesktopPet: React.FC = () => {
   /** The two stacked video layers a video clip crossfades between. */
   const videoBackRef = useRef<HTMLVideoElement>(null)
   const videoFrontRef = useRef<HTMLVideoElement>(null)
-  /** One lid per eye; their scaleY is what a blink animates. */
-  const lidRefs = useRef<(SVGSVGElement | null)[]>([])
   /** Motion layers: the body carries hops, the squash layer carries the pose, and the
    * shadow shrinks as the pet leaves the floor. One animation owner per layer means no
    * two beats ever fight over the same transform. */
@@ -944,15 +907,6 @@ const DesktopPet: React.FC = () => {
       if (!sleepingRef.current) return
       sleepingRef.current = false
       setSleeping(false)
-      for (const lid of lidRefs.current) {
-        if (!lid) continue
-        try {
-          lid.animate([{ transform: 'scaleY(1)' }, { transform: 'scaleY(0)' }], {
-            duration: 220,
-            easing: 'ease-out'
-          })
-        } catch {}
-      }
       if (spoken) showBubble(manifestLine('sleepEnd') ?? pickLine('pet.sleep.end') ?? '唔……我醒了。', 'info', 5000)
     },
     [pickLine, showBubble]
@@ -1116,47 +1070,6 @@ const DesktopPet: React.FC = () => {
       if (timer) clearTimeout(timer)
     }
   }, [idleActions, playAction])
-
-  // Blinking on its own slow clock. A blink is an event, not a loop pose: the idle clip
-  // repeats every 1.5 s, so a blink baked into it would fire 40 times a minute. Each
-  // blink snaps shut, rests for a beat and reopens slower (240 ms total), and the
-  // schedule fires two quick closures per event so it reads as a real blink.
-  useEffect(() => {
-    if (!blinkEnabled) return
-    const minutes = Number(blinkIntervalMinutes)
-    if (!Number.isFinite(minutes) || minutes <= 0) return
-    let first: ReturnType<typeof setTimeout> | null = null
-    let second: ReturnType<typeof setTimeout> | null = null
-    const blinkOnce = () => {
-      for (const lid of lidRefs.current) {
-        if (!lid) continue
-        try {
-          lid.animate(BLINK_FRAMES, { duration: BLINK_DURATION_MS, easing: 'ease-in-out' })
-        } catch {
-          // A cancelled animation is harmless; the next blink just starts another.
-        }
-      }
-    }
-    const schedule = () => {
-      const base = Math.max(1, minutes) * 60_000
-      // Jitter keeps it from ticking like a metronome.
-      first = setTimeout(
-        () => {
-          if (!sleepingRef.current && !chatOpenRef.current) {
-            blinkOnce()
-            second = setTimeout(blinkOnce, 240)
-          }
-          schedule()
-        },
-        Math.round(base * (0.7 + Math.random() * 0.6))
-      )
-    }
-    schedule()
-    return () => {
-      if (first) clearTimeout(first)
-      if (second) clearTimeout(second)
-    }
-  }, [blinkEnabled, blinkIntervalMinutes, petEyes])
 
   /** Ask the service to walk somewhere else on this monitor. */
   const wanderNow = useCallback(() => {
@@ -1720,39 +1633,6 @@ const DesktopPet: React.FC = () => {
                     muted
                     playsInline
                   />
-                  {/* Skin-toned lids over the eyes. They stay closed (scaleY 0) until the blink
-                      timer runs, so the idle loop can never make the pet look like it twitches.
-                      Each lid is an SVG: a feathered skin patch whose closing edge is a shallow
-                      arc, a soft shade along that edge, and a crescent lash line — so a blink
-                      reads as an eyelid folding down, not a sticker sliding over the eye. */}
-                  {petEyes.map((eye, index) => (
-                    <svg
-                      key={`lid-${index}`}
-                      ref={(node) => {
-                        lidRefs.current[index] = node
-                      }}
-                      className={`pet-lid${sleeping ? ' is-closed' : ''}`}
-                      aria-hidden="true"
-                      style={eyeLidStyle(eye)}
-                      viewBox="0 0 100 100"
-                      preserveAspectRatio="none">
-                      <defs>
-                        <linearGradient id={`pet-lid-shade-${index}`} x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="0.55" stopColor={lidTone} />
-                          <stop offset="1" stopColor={lidShade} />
-                        </linearGradient>
-                        <filter id={`pet-lid-soft-${index}`} x="-30%" y="-30%" width="160%" height="160%">
-                          <feGaussianBlur stdDeviation={PET_LID_BLUR} />
-                        </filter>
-                      </defs>
-                      <path
-                        d={PET_LID_PATH}
-                        fill={`url(#pet-lid-shade-${index})`}
-                        filter={`url(#pet-lid-soft-${index})`}
-                      />
-                      <path className="pet-lid-lash" d={PET_LASH_PATH} />
-                    </svg>
-                  ))}
                 </div>
               </div>
             </div>

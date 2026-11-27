@@ -44,8 +44,6 @@ await prepareWindow({
     'feature.desktop_pet.sleep_talk_interval_minutes',
     'feature.desktop_pet.corner_position',
     'feature.desktop_pet.idle_actions',
-    'feature.desktop_pet.blink_enabled',
-    'feature.desktop_pet.blink_interval_minutes',
     'feature.desktop_pet.pet_name',
     'feature.desktop_pet.font_family',
     'feature.desktop_pet.font_follow_scale',

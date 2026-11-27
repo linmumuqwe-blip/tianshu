@@ -632,15 +632,6 @@ body {
   will-change: transform;
 }
 
-/* An eyelid sits over the eye and is hidden (scaleY 0) until a blink flattens it. */
-.pet-eyelid {
-  position: absolute;
-  border-radius: 50%;
-  transform: scaleY(0);
-  transform-origin: center center;
-  pointer-events: none;
-}
-
 /* Frame-animation canvas (see usePetClip.ts). It overlays the static sprite inside the
  * same box and draws one frame of the current clip, so the silhouette box the window and
  * the hit mask were measured against never changes size. */
@@ -680,34 +671,6 @@ body {
   height: 100%;
   width: 100%;
   transform-origin: center bottom;
-}
-
-/* Blink lids: two skin-toned ellipses over the eyes. They rest at scaleY(0) and are
-   animated by the blink timer only, so nothing here runs while the pet is idle. */
-.pet-lid {
-  position: absolute;
-  display: block;
-  overflow: visible;
-  pointer-events: none;
-  transform: scaleY(0);
-  transform-origin: 50% 0%;
-  will-change: transform;
-}
-/* Sleep closes the lids for real: an ease-in fold down that hides whatever lash line
-   the sleeping clip paints, and a dark lash curve so the closed eye reads as drawn. */
-.pet-lid.is-closed {
-  transform: scaleY(1);
-  transition: transform 0.45s ease-in;
-}
-/* The lash line is a crescent path inside the lid SVG: tapered at the corners,
-   fuller in the middle, riding the arc of the closing edge. Sleep presses it a
-   little darker so the closed eye still reads as drawn, not erased. */
-.pet-lid-lash {
-  fill: rgba(74, 54, 68, 0.6);
-  transition: fill 0.45s ease-in;
-}
-.pet-lid.is-closed .pet-lid-lash {
-  fill: rgba(74, 54, 68, 0.75);
 }
 
 /* Menu entry that opens the performance page, and its disclosure arrow. */
