@@ -1818,6 +1818,27 @@
       "description": "Read the desktop pet work-status lines aloud when a task finishes or fails"
     },
     {
+      "targetKey": "feature.desktop_pet.pet_id",
+      "type": "string",
+      "defaultValue": "whale",
+      "status": "classified",
+      "description": "Which desktop pet character to show; matches a folder under renderer assets desktopPet/pets"
+    },
+    {
+      "targetKey": "feature.desktop_pet.chat_image_enabled",
+      "type": "boolean",
+      "defaultValue": true,
+      "status": "classified",
+      "description": "Show a meme sticker next to the pet when it answers a chat message"
+    },
+    {
+      "targetKey": "feature.desktop_pet.whisper_image_enabled",
+      "type": "boolean",
+      "defaultValue": true,
+      "status": "classified",
+      "description": "Show a meme sticker next to the pet when it whispers on its own"
+    },
+    {
       "targetKey": "feature.desktop_pet.work_status_enabled",
       "type": "boolean",
       "defaultValue": true,

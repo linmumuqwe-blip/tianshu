@@ -25,6 +25,7 @@ import {
 import { useModels } from '@renderer/hooks/useModel'
 import { useTheme } from '@renderer/hooks/useTheme'
 import { ipcApi } from '@renderer/ipc'
+import { PET_IDS, PET_MANIFESTS } from '@renderer/windows/desktopPet/petAssets'
 
 /** Sentinel for the "follow the default model" choice; Select cannot hold an empty value. */
 const DEFAULT_OPTION = '__default__'
@@ -87,6 +88,7 @@ const DesktopPetSettings: React.FC = () => {
   const [bubbleFontSize, setBubbleFontSize] = usePreference('feature.desktop_pet.bubble_font_size')
   const [cornerPosition, setCornerPosition] = usePreference('feature.desktop_pet.corner_position')
   const [idleActions, setIdleActions] = usePreference('feature.desktop_pet.idle_actions')
+  const [petId, setPetId] = usePreference('feature.desktop_pet.pet_id')
   const [petName, setPetName] = usePreference('feature.desktop_pet.pet_name')
   const [fontFamily, setFontFamily] = usePreference('feature.desktop_pet.font_family')
   const [fontFollowScale, setFontFollowScale] = usePreference('feature.desktop_pet.font_follow_scale')
@@ -111,6 +113,8 @@ const DesktopPetSettings: React.FC = () => {
   const [whisperModelId, setWhisperModelId] = usePreference('feature.desktop_pet.whisper_model_id')
   const [chatMemoryRounds, setChatMemoryRounds] = usePreference('feature.desktop_pet.chat_memory_rounds')
   const [chatAnimationEnabled, setChatAnimationEnabled] = usePreference('feature.desktop_pet.chat_animation_enabled')
+  const [chatImageEnabled, setChatImageEnabled] = usePreference('feature.desktop_pet.chat_image_enabled')
+  const [whisperImageEnabled, setWhisperImageEnabled] = usePreference('feature.desktop_pet.whisper_image_enabled')
 
   const [ttsEnabled, setTtsEnabled] = usePreference('feature.desktop_pet.tts_enabled')
   const [ttsVolume, setTtsVolume] = usePreference('feature.desktop_pet.tts_volume')
@@ -261,6 +265,31 @@ const DesktopPetSettings: React.FC = () => {
                 onChange={(value) => void setBubbleFontSize(value)}
                 format={(value) => `${value}px`}
               />
+            </SettingRow>
+            <SettingDivider />
+            <SettingRow>
+              <SettingRowTitle className="flex items-center gap-1">
+                <span>{t('settings.desktopPet.pet_id')}</span>
+                <InfoTooltip
+                  content={t('settings.desktopPet.pet_id_hint')}
+                  placement="right"
+                  iconProps={{ className: 'cursor-pointer' }}
+                />
+              </SettingRowTitle>
+              <Select value={PET_MANIFESTS[petId] ? petId : 'whale'} onValueChange={(value) => void setPetId(value)}>
+                <SelectTrigger
+                  className="w-auto max-w-60 shrink-0 rounded-lg"
+                  aria-label={t('settings.desktopPet.pet_id')}>
+                  <SelectValue>{PET_MANIFESTS[petId]?.name ?? t('settings.desktopPet.pet_whale')}</SelectValue>
+                </SelectTrigger>
+                <SelectContent align="end" position="popper">
+                  {PET_IDS.map((id) => (
+                    <SelectItem key={id} value={id}>
+                      {PET_MANIFESTS[id]?.name ?? t('settings.desktopPet.pet_whale')}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </SettingRow>
             <SettingDivider />
             <SettingRow>
@@ -640,6 +669,30 @@ const DesktopPetSettings: React.FC = () => {
                 />
               </SettingRowTitle>
               <Switch checked={chatAnimationEnabled} onCheckedChange={(value) => void setChatAnimationEnabled(value)} />
+            </SettingRow>
+            <SettingDivider />
+            <SettingRow>
+              <SettingRowTitle className="flex items-center gap-1">
+                <span>{t('settings.desktopPet.chat_image_enabled')}</span>
+                <InfoTooltip
+                  content={t('settings.desktopPet.chat_image_enabled_hint')}
+                  placement="right"
+                  iconProps={{ className: 'cursor-pointer' }}
+                />
+              </SettingRowTitle>
+              <Switch checked={chatImageEnabled} onCheckedChange={(value) => void setChatImageEnabled(value)} />
+            </SettingRow>
+            <SettingDivider />
+            <SettingRow>
+              <SettingRowTitle className="flex items-center gap-1">
+                <span>{t('settings.desktopPet.whisper_image_enabled')}</span>
+                <InfoTooltip
+                  content={t('settings.desktopPet.whisper_image_enabled_hint')}
+                  placement="right"
+                  iconProps={{ className: 'cursor-pointer' }}
+                />
+              </SettingRowTitle>
+              <Switch checked={whisperImageEnabled} onCheckedChange={(value) => void setWhisperImageEnabled(value)} />
             </SettingRow>
             <SettingDivider />
             <SettingRow>

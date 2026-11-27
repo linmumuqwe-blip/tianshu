@@ -9,6 +9,9 @@ import { getErrorMessage } from '@renderer/utils/error'
 import { readDefaultModel } from '@renderer/utils/model'
 import { isUniqueModelId, type UniqueModelId } from '@shared/data/types/model'
 
+import type { PetLineKey } from './petAssets'
+import { MEMES, MEME_URLS, PET_MANIFESTS, PET_SPRITES, memePrompt, pickMemeByText } from './petAssets'
+
 /** Coarse activity state the sprite can express. */
 type PetStatus = 'idle' | 'busy' | 'done' | 'error'
 
@@ -36,6 +39,8 @@ const HIT_MASK_ALPHA = 8
 const WHISPER_MAX_CHARS = 60
 /** A whisper line stays on screen this long. */
 const WHISPER_HOLD_MS = 7000
+/** A meme sticker stays pinned next to the pet this long. */
+const MEME_HOLD_MS = 6500
 
 /** A fetched weather answer is reused this long before asking again. */
 const WEATHER_CACHE_MS = 10 * 60_000
@@ -128,6 +133,8 @@ const DesktopPet: React.FC = () => {
   const [bubble, setBubble] = useState<Bubble | null>(null)
   /** One-shot CSS gesture (a click reaction or an idle fidget). */
   const [reaction, setReaction] = useState<string | null>(null)
+  /** Meme sticker currently pinned next to the pet. */
+  const [meme, setMeme] = useState<string | null>(null)
   const [chatOpen, setChatOpen] = useState(false)
   const [chatInput, setChatInput] = useState('')
   const [chatBusy, setChatBusy] = useState(false)
@@ -158,7 +165,39 @@ const DesktopPet: React.FC = () => {
   const [chatAnimation] = usePreference('feature.desktop_pet.chat_animation_enabled')
   const [speakStatusEnabled] = usePreference('feature.desktop_pet.speak_status')
   const [workStatusEnabled] = usePreference('feature.desktop_pet.work_status_enabled')
+  const [petId] = usePreference('feature.desktop_pet.pet_id')
+  const [chatImageEnabled] = usePreference('feature.desktop_pet.chat_image_enabled')
+  const [whisperImageEnabled] = usePreference('feature.desktop_pet.whisper_image_enabled')
   const [petScale] = usePreference('feature.desktop_pet.scale')
+
+  /**
+   * Art comes from a folder per character (`pets/<id>/`), so switching the
+   * character only swaps a few URLs: the persona, name and line sets travel with it
+   * in the same manifest, which is what makes a different pet actually feel different.
+   */
+  const selectedPetId = typeof petId === 'string' && petId.trim() ? petId.trim() : 'whale'
+  const petManifest = PET_MANIFESTS[selectedPetId]
+  const petSprites = PET_SPRITES[selectedPetId]
+  const spriteUrl = petSprites?.pet ?? petImage
+  const sleepSpriteUrl = petSprites?.sleep ?? spriteUrl
+
+  /** A line from the character manifest, with the i18n catalog as fallback. */
+  const manifestLine = (key: PetLineKey): string | null => {
+    const pool = petManifest?.lines?.[key]
+    if (!pool || pool.length === 0) return null
+    return pool[Math.floor(Math.random() * pool.length)] ?? null
+  }
+
+  /**
+   * Personality used for whispers and chat. An explicit whisper prompt still wins,
+   * then the selected character's own persona, then the generic shipped prompt.
+   */
+  const personaPrompt =
+    typeof whisperPrompt === 'string' && whisperPrompt.trim()
+      ? whisperPrompt.trim()
+      : (petManifest?.persona ?? t('pet.chat.system_prompt'))
+  /** The name shown to the model; an explicit pet name overrides the manifest. */
+  const displayName = (typeof petName === 'string' && petName.trim()) || petManifest?.name || '天枢'
 
   const imgRef = useRef<HTMLImageElement>(null)
   const clickTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -189,6 +228,7 @@ const DesktopPet: React.FC = () => {
   /** Last click blip, so a fast double-tap does not stack two sounds. */
   const lastClickAt = useRef(0)
   const reactionTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const memeTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   /** Guards the scheduled fidget so it never stacks on top of work. */
   const idleActionTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
@@ -285,8 +325,8 @@ const DesktopPet: React.FC = () => {
       // Wait for the layout to settle so the image rect matches the final window size.
       requestAnimationFrame(() => sendHitMask())
     }
-    image.src = petImage
-  }, [sendHitMask])
+    image.src = spriteUrl
+  }, [sendHitMask, spriteUrl])
 
   // Window size can change with the scale preference; the mask is relative to it.
   useEffect(() => {
@@ -303,6 +343,7 @@ const DesktopPet: React.FC = () => {
       if (idleTimer.current) clearTimeout(idleTimer.current)
       if (clickTimer.current) clearTimeout(clickTimer.current)
       if (reactionTimer.current) clearTimeout(reactionTimer.current)
+      if (memeTimer.current) clearTimeout(memeTimer.current)
       if (idleActionTimer.current) clearTimeout(idleActionTimer.current)
       if (speechAudioRef.current) {
         speechAudioRef.current.pause()
@@ -338,6 +379,16 @@ const DesktopPet: React.FC = () => {
     if (holdMs > 0) {
       bubbleTimer.current = setTimeout(() => setBubble(null), holdMs)
     }
+  }, [])
+
+  /** Pin one meme sticker next to the pet for `holdMs`; an unknown id shows nothing. */
+  const showMeme = useCallback((id: string | null, holdMs = MEME_HOLD_MS) => {
+    if (!id) return
+    const url = MEME_URLS[id]
+    if (!url) return
+    if (memeTimer.current) clearTimeout(memeTimer.current)
+    setMeme(url)
+    memeTimer.current = setTimeout(() => setMeme(null), holdMs)
   }, [])
 
   /**
@@ -580,20 +631,42 @@ const DesktopPet: React.FC = () => {
    * copy `[act:hop]` faithfully, so `[hop]`, `[动作：hop]` and full-width colons are
    * accepted too — only the known gesture ids match, so normal brackets survive.
    */
-  const takeGesture = useCallback((reply: string): { text: string; gesture: string | null } => {
-    const ids = CHAT_GESTURES.map((gesture) => gesture.id).join('|')
-    const pattern = `\\[(?:(?:act|动作)\\s*[:：]\\s*)?(${ids})\\]`
-    let gesture: string | null = null
-    for (const match of reply.matchAll(new RegExp(pattern, 'gi'))) {
-      const found = CHAT_GESTURES.find((item) => item.id === match[1].toLowerCase())
-      if (found) gesture = found.className
-    }
-    const text = reply
-      .replace(new RegExp(pattern, 'gi'), '')
-      .replace(/[ \t]{2,}/g, ' ')
-      .trim()
-    return { text, gesture }
-  }, [])
+  const takeGesture = useCallback(
+    (
+      reply: string
+    ): {
+      text: string
+      gesture: string | null
+      meme: string | null
+    } => {
+      const ids = CHAT_GESTURES.map((gesture) => gesture.id).join('|')
+      const pattern = `\\[(?:(?:act|动作)\\s*[:：]\\s*)?(${ids})\\]`
+      let gesture: string | null = null
+      for (const match of reply.matchAll(new RegExp(pattern, 'gi'))) {
+        const found = CHAT_GESTURES.find((item) => item.id === match[1].toLowerCase())
+        if (found) gesture = found.className
+      }
+
+      // Sticker marker. Models rewrite it in all kinds of ways, so the same tolerant
+      // shape is accepted ([meme:id] / [img:id] / [表情：id]) and only catalog ids match.
+      const memeIds = MEMES.map((entry) => entry.id).join('|')
+      const memePattern = memeIds
+        ? new RegExp(`\\[(?:(?:meme|img|pic|表情|配图)\\s*[:：]\\s*)?(${memeIds})\\]`, 'gi')
+        : null
+      let meme: string | null = null
+      if (memePattern) {
+        for (const match of reply.matchAll(memePattern)) {
+          meme = match[1].toLowerCase()
+        }
+      }
+
+      let text = reply.replace(new RegExp(pattern, 'gi'), '')
+      if (memePattern) text = text.replace(memePattern, '')
+      text = text.replace(/[ \t]{2,}/g, ' ').trim()
+      return { text, gesture, meme }
+    },
+    []
+  )
 
   // ─── Sleep / wake ────────────────────────────────────────────────────────
 
@@ -606,7 +679,7 @@ const DesktopPet: React.FC = () => {
       clearTimeout(idleTimer.current)
       idleTimer.current = null
     }
-    showBubble(pickLine('pet.sleep.start') ?? '好困……', 'info', 6000)
+    showBubble(manifestLine('sleepStart') ?? pickLine('pet.sleep.start') ?? '好困……', 'info', 6000)
   }, [pickLine, showBubble])
 
   const wakeUp = useCallback(
@@ -614,7 +687,7 @@ const DesktopPet: React.FC = () => {
       if (!sleepingRef.current) return
       sleepingRef.current = false
       setSleeping(false)
-      if (spoken) showBubble(pickLine('pet.sleep.end') ?? '唔……我醒了。', 'info', 5000)
+      if (spoken) showBubble(manifestLine('sleepEnd') ?? pickLine('pet.sleep.end') ?? '唔……我醒了。', 'info', 5000)
     },
     [pickLine, showBubble]
   )
@@ -683,30 +756,30 @@ const DesktopPet: React.FC = () => {
       try {
         const modelId = await resolveModelId('whisper')
         if (!modelId) return
-        const persona =
-          typeof whisperPrompt === 'string' && whisperPrompt.trim() ? whisperPrompt.trim() : t('pet.chat.system_prompt')
         const weather = dreaming ? null : await weatherLine()
         const setting = weather ? `${timeContext()}当前天气：${weather}。` : timeContext()
-        const displayName = (typeof petName === 'string' && petName.trim()) || '天枢'
         const system = dreaming
-          ? `${persona}\n\n你的名字叫「${displayName}」。你此刻正在睡觉，说梦话。`
-          : `${persona}\n\n你的名字叫「${displayName}」。${setting}`
+          ? `${personaPrompt}\n\n你的名字叫「${displayName}」。你此刻正在睡觉，说梦话。`
+          : `${personaPrompt}\n\n你的名字叫「${displayName}」。${setting}`
+        const wantSticker = whisperImageEnabled && !dreaming
         const prompt = dreaming
           ? '说一句梦话，20 字以内，只输出这句话本身。'
-          : '说一句你现在想说的碎碎念，20 字以内，只输出这句话本身。'
+          : `说一句你现在想说的碎碎念，20 字以内，只输出这句话本身。${wantSticker ? `\n\n${memePrompt()}` : ''}`
         const { text } = await ipcApi.request('ai.text.generate', {
           uniqueModelId: modelId,
           reasoningEffort: 'none',
           system,
           prompt
         })
-        const line = (text ?? '')
-          .trim()
-          .replace(/^["'「]|["'」]$/g, '')
-          .slice(0, WHISPER_MAX_CHARS)
+        const raw = (text ?? '').trim().replace(/^["'「]|["'」]$/g, '')
+        const parsed = takeGesture(raw)
+        const line = parsed.text.slice(0, WHISPER_MAX_CHARS)
         if (!line) return
         showBubble(line, 'info', WHISPER_HOLD_MS)
-        if (!dreaming) playBounce()
+        if (!dreaming) {
+          playBounce()
+          if (whisperImageEnabled) showMeme(parsed.meme ?? pickMemeByText(line))
+        }
         void speak(line, 'whisper')
       } catch {
         // A whisper is a nicety: no key, no model or a failed call stays silent.
@@ -716,19 +789,22 @@ const DesktopPet: React.FC = () => {
       }
     },
     [
-      petName,
+      displayName,
+      personaPrompt,
       playBounce,
       resolveModelId,
       scheduleIdle,
       showBubble,
+      showMeme,
       sleepTalkEnabled,
       speak,
       t,
+      takeGesture,
       timeContext,
       wakeUp,
       weatherLine,
       whisperEnabled,
-      whisperPrompt
+      whisperImageEnabled
     ]
   )
 
@@ -792,7 +868,7 @@ const DesktopPet: React.FC = () => {
     if (sleepingRef.current) {
       // A sleeping pet does not answer: it only mumbles a refusal, like the classic
       // desktop companions (the menu's "叫醒它" is the way to get a reply).
-      showBubble(pickLine('pet.sleep.refuse') ?? '唔……我在睡觉……', 'info', 4000)
+      showBubble(manifestLine('sleepRefuse') ?? pickLine('pet.sleep.refuse') ?? '唔……我在睡觉……', 'info', 4000)
       return
     }
     setChatBusy(true)
@@ -813,8 +889,7 @@ const DesktopPet: React.FC = () => {
         })),
         { role: 'user' as const, content: [{ type: 'text' as const, text: question }] }
       ]
-      const displayName = (typeof petName === 'string' && petName.trim()) || '天枢'
-      const systemParts = [t('pet.chat.system_prompt'), `你的名字叫「${displayName}」。`, timeContext()]
+      const systemParts = [personaPrompt, `你的名字叫「${displayName}」。`, timeContext()]
       // The whisper path always had the weather; a chat answer about "what's it like
       // outside" reads as evasive without it.
       const weather = await weatherLine()
@@ -829,13 +904,14 @@ const DesktopPet: React.FC = () => {
             '不需要动作时不要加任何标记。'
         )
       }
+      if (chatImageEnabled) systemParts.push(memePrompt())
       const { text } = await ipcApi.request('ai.text.generate', {
         uniqueModelId: modelId,
         reasoningEffort: 'none',
         system: systemParts.join('\n\n'),
         messages
       })
-      const parsed = chatAnimation ? takeGesture(text || '') : { text: text || '', gesture: null }
+      const parsed = takeGesture(text || '')
       const answer = parsed.text || t('pet.chat.empty')
       if (rounds > 0) {
         historyRef.current = [
@@ -845,7 +921,10 @@ const DesktopPet: React.FC = () => {
         ].slice(-rounds * 2)
       }
       settle('done', answer, 'done')
-      if (parsed.gesture) playReaction([parsed.gesture], REACTION_HOLD_MS)
+      if (chatAnimation && parsed.gesture) playReaction([parsed.gesture], REACTION_HOLD_MS)
+      // The model often writes a fitting sticker; when it stays silent, look for
+      // one whose tags match the answer so the pet still reacts visually.
+      if (chatImageEnabled) showMeme(parsed.meme ?? pickMemeByText(answer))
       void speak(answer, 'reply')
     } catch (error) {
       // The bubble is 240px wide: a provider stack trace would cover the whole sprite.
@@ -944,7 +1023,8 @@ const DesktopPet: React.FC = () => {
       scheduleIdle()
       activeOps.current.add(id)
       setStatus('busy')
-      const statusLine = phase === 'start' ? (pickLine('pet.work.thinking') ?? label) : busyText(label, fraction)
+      const statusLine =
+        phase === 'start' ? (manifestLine('busy') ?? pickLine('pet.work.thinking') ?? label) : busyText(label, fraction)
       showBubble(statusLine, 'info')
       if (statusTimer.current) clearTimeout(statusTimer.current)
       return
@@ -957,13 +1037,13 @@ const DesktopPet: React.FC = () => {
     }
 
     if (phase === 'done') {
-      const line = pickLine('pet.work.done') ?? t('pet.status.done')
+      const line = manifestLine('done') ?? pickLine('pet.work.done') ?? t('pet.status.done')
       settle('done', line, 'done')
       notify('success', line)
       if (speakStatusEnabled) void speak(line, 'status')
     } else {
       const reason = detail ? ` · ${detail}` : ''
-      const line = `${pickLine('pet.work.error') ?? t('pet.status.error')}${reason}`
+      const line = `${manifestLine('error') ?? pickLine('pet.work.error') ?? t('pet.status.error')}${reason}`
       settle('error', line, 'error')
       notify('error', line)
       if (speakStatusEnabled) void speak(line, 'status')
@@ -981,13 +1061,13 @@ const DesktopPet: React.FC = () => {
       scheduleIdle()
       activeOps.current.add(opId)
       setStatus('busy')
-      showBubble(pickLine('pet.work.thinking') ?? t('pet.status.done'), 'info')
+      showBubble(manifestLine('busy') ?? pickLine('pet.work.thinking') ?? t('pet.status.done'), 'info')
       if (statusTimer.current) clearTimeout(statusTimer.current)
       return
     }
     if (!activeOps.current.delete(opId)) return
     if (activeOps.current.size > 0) return
-    const line = pickLine('pet.work.done') ?? t('pet.status.done')
+    const line = manifestLine('done') ?? pickLine('pet.work.done') ?? t('pet.status.done')
     settle('done', line, 'done')
     if (speakStatusEnabled) void speak(line, 'status')
   })
@@ -1093,6 +1173,8 @@ const DesktopPet: React.FC = () => {
 
       {sleeping && <div className="pet-zzz">z z Z</div>}
 
+      {meme && !chatOpen && <img className="pet-meme" src={meme} alt="" draggable={false} />}
+
       {chatOpen && (
         <div className="pet-chat" onPointerDown={(e) => e.stopPropagation()}>
           <div className="pet-chat-head">
@@ -1126,7 +1208,13 @@ const DesktopPet: React.FC = () => {
       )}
 
       <div className={reaction ? animation + ' ' + reaction : animation}>
-        <img ref={imgRef} src={petImage} alt="desktop pet" draggable={false} className="pet-sprite" />
+        <img
+          ref={imgRef}
+          src={sleeping ? sleepSpriteUrl : spriteUrl}
+          alt="desktop pet"
+          draggable={false}
+          className="pet-sprite"
+        />
       </div>
 
       {menuOpen && (
