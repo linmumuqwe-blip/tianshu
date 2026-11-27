@@ -240,32 +240,19 @@ artifactBuildCompleted: scripts/packaging/artifact-build-completed.js
 releaseInfo:
   releaseNotes: |-
     <!--LANG:en-->
-    Tianshu 2.2.29 - The pet finally notices that you are talking to it
+    Tianshu 2.2.30 - Sliders you can actually drag
 
-    🀄 Tianshu fork - build 46 (this build)
+    🀄 Tianshu fork - build 47 (this build)
 
-    - [Desktop pet] The pet now follows real conversation work: while a chat turn or an agent run is streaming it shows a thinking line, and reports when the turn settles. Downloads and installs keep their own stream, and the pet's own whispers never trigger it.
-    - [Desktop pet] New switch to turn those work-status reactions off.
-    - [Desktop pet] Time-of-day phrases, weekday names and holidays now follow the UI language instead of always being Chinese.
-    - [Desktop pet] Chat replies also get the current weather, not just whispers.
-    - [Desktop pet] "Say something" while the pet is asleep wakes it first instead of producing a dream mumble.
-    - [Desktop pet] Each read-aloud line releases its audio when it ends, is interrupted or fails to play; a long session no longer piles up synthesized files.
-    - [Desktop pet] Task-finished lines can be read aloud on their own switch, without enabling reply read-aloud.
-    - [Desktop pet] Weather lookups time out instead of hanging, and the geocoded city name follows the UI language (Shanghai, not 上海).
-    - [Desktop pet] Failed chat replies are trimmed before they reach the bubble, and the weather test result clears when the city is edited.
+    - [Desktop pet] Every slider on the desktop pet settings page now follows the pointer while you drag it and commits when you let go; before, the thumb stayed frozen and the value never changed.
+    - [Desktop pet] The number next to each slider updates live during the drag, so you can see what you are choosing before releasing.
 
     <!--LANG:zh-CN-->
-    天枢 2.2.29 - 桌宠终于知道你在跟它说话
+    天枢 2.2.30 - 设置里的滑动条终于拖得动了
 
-    🀄 天枢定制（本版为第 46 次构建）
+    🀄 天枢定制（本版为第 47 次构建）
 
-    - [桌面宠物] 桌宠会跟着真实对话工作：聊天回合或智能体任务开始时显示「思考中」，结束时报一句完成台词。下载和安装仍走自己的轨迹流，桌宠自己说话不会误触发。
-    - [桌面宠物] 新增开关，可以关掉这类工作状态反馈。
-    - [桌面宠物] 时段、星期与节日的描述改为跟随界面语言，不再恒定中文。
-    - [桌面宠物] 聊天回复也会带上当前天气，不只是碎碎念。
-    - [桌面宠物] 睡着时点「说句话」会先把桌宠叫醒，而不是冒出一句梦话。
-    - [桌面宠物] 每句朗读结束、被打断或播放失败时都会释放音频，长时间使用不会越攒越多。
-    - [桌面宠物] 任务完成台词可以单独开关朗读，不必连带打开聊天回复朗读。
-    - [桌面宠物] 天气查询会超时返回而不是一直挂着，地理编码的城市名跟随界面语言（Shanghai 而不是 上海）。
-    - [桌面宠物] 聊天失败的错误信息会先截断再进气泡；修改天气城市时旧的检测结果会自动清空。
+    - [桌面宠物] 桌面宠物设置页的所有滑动条现在会跟着指针实时滑动，松手时保存；此前滑块完全不动，数值也不会改变。
+    - [桌面宠物] 拖动过程中右侧数值会同步跳动，松手前就能看清要选的值。
+
     <!--LANG:END-->

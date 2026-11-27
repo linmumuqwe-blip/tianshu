@@ -1,5 +1,5 @@
 import type React from 'react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import {
@@ -34,6 +34,47 @@ const CORNERS = ['none', 'top_left', 'top_right', 'bottom_left', 'bottom_right']
 
 /** Font stacks the pet's bubbles and menus can use. */
 const FONT_FAMILIES = ['candy', 'yahei', 'youyuan', 'kaiti', 'simsun', 'comic', 'system'] as const
+
+interface SliderFieldProps {
+  value: number
+  min: number
+  max: number
+  step?: number
+  onChange: (value: number) => void
+  format: (value: number) => string
+}
+
+/**
+ * Radix sliders are fully controlled: when the stored preference is the only value, the thumb
+ * never follows the pointer and `onValueCommit` never fires, so every slider on this page looked
+ * frozen. A local draft makes the drag live and only writes the preference when the drag ends.
+ */
+const SliderField: React.FC<SliderFieldProps> = ({ value, min, max, step = 1, onChange, format }) => {
+  const [draft, setDraft] = useState(value)
+
+  useEffect(() => {
+    setDraft(value)
+  }, [value])
+
+  return (
+    <>
+      <div className="mr-4">{format(draft)}</div>
+      <Slider
+        className="w-25"
+        min={min}
+        max={max}
+        step={step}
+        value={[draft]}
+        onValueChange={(next) => setDraft(next[0] ?? draft)}
+        onValueCommit={(next) => {
+          const settled = next[0] ?? draft
+          setDraft(settled)
+          onChange(settled)
+        }}
+      />
+    </>
+  )
+}
 
 const DesktopPetSettings: React.FC = () => {
   const { t } = useTranslation()
@@ -183,25 +224,23 @@ const DesktopPetSettings: React.FC = () => {
             <SettingDivider />
             <SettingRow>
               <SettingRowTitle>{t('settings.desktopPet.opacity')}</SettingRowTitle>
-              <div className="mr-4">{Math.round(opacity * 100)}%</div>
-              <Slider
-                className="w-25"
+              <SliderField
+                value={Math.round(opacity * 100)}
                 min={20}
                 max={100}
-                value={[Math.round(opacity * 100)]}
-                onValueCommit={(value) => void handleOpacityCommit(value[0])}
+                onChange={(value) => void handleOpacityCommit(value)}
+                format={(value) => `${value}%`}
               />
             </SettingRow>
             <SettingDivider />
             <SettingRow>
               <SettingRowTitle>{t('settings.desktopPet.scale')}</SettingRowTitle>
-              <div className="mr-4">{Math.round(scale * 100)}%</div>
-              <Slider
-                className="w-25"
+              <SliderField
+                value={Math.round(scale * 100)}
                 min={50}
                 max={200}
-                value={[Math.round(scale * 100)]}
-                onValueCommit={(value) => void handleScaleCommit(value[0])}
+                onChange={(value) => void handleScaleCommit(value)}
+                format={(value) => `${value}%`}
               />
             </SettingRow>
             <SettingDivider />
@@ -214,14 +253,13 @@ const DesktopPetSettings: React.FC = () => {
                   iconProps={{ className: 'cursor-pointer' }}
                 />
               </SettingRowTitle>
-              <div className="mr-4">{Math.round(bubbleFontSize)}px</div>
-              <Slider
-                className="w-25"
+              <SliderField
+                value={Math.round(bubbleFontSize)}
                 min={9}
                 max={20}
                 step={1}
-                value={[Math.round(bubbleFontSize)]}
-                onValueCommit={(value) => void setBubbleFontSize(value[0])}
+                onChange={(value) => void setBubbleFontSize(value)}
+                format={(value) => `${value}px`}
               />
             </SettingRow>
             <SettingDivider />
@@ -349,14 +387,13 @@ const DesktopPetSettings: React.FC = () => {
                       iconProps={{ className: 'cursor-pointer' }}
                     />
                   </SettingRowTitle>
-                  <div className="mr-4">{(Math.round(throwPower * 10) / 10).toFixed(1)}x</div>
-                  <Slider
-                    className="w-25"
+                  <SliderField
+                    value={Math.round(throwPower * 10)}
                     min={2}
                     max={30}
                     step={1}
-                    value={[Math.round(throwPower * 10)]}
-                    onValueCommit={(value) => void setThrowPower(value[0] / 10)}
+                    onChange={(value) => void setThrowPower(value / 10)}
+                    format={(value) => `${(value / 10).toFixed(1)}x`}
                   />
                 </SettingRow>
                 <SettingDivider />
@@ -369,14 +406,13 @@ const DesktopPetSettings: React.FC = () => {
                       iconProps={{ className: 'cursor-pointer' }}
                     />
                   </SettingRowTitle>
-                  <div className="mr-4">{Math.round(physicsGravity)}</div>
-                  <Slider
-                    className="w-25"
+                  <SliderField
+                    value={Math.round(physicsGravity)}
                     min={200}
                     max={3200}
                     step={100}
-                    value={[Math.round(physicsGravity)]}
-                    onValueCommit={(value) => void setPhysicsGravity(value[0])}
+                    onChange={(value) => void setPhysicsGravity(value)}
+                    format={(value) => String(value)}
                   />
                 </SettingRow>
                 <SettingDivider />
@@ -389,14 +425,13 @@ const DesktopPetSettings: React.FC = () => {
                       iconProps={{ className: 'cursor-pointer' }}
                     />
                   </SettingRowTitle>
-                  <div className="mr-4">{Math.round(physicsRestitution * 100)}%</div>
-                  <Slider
-                    className="w-25"
+                  <SliderField
+                    value={Math.round(physicsRestitution * 100)}
                     min={0}
                     max={100}
                     step={5}
-                    value={[Math.round(physicsRestitution * 100)]}
-                    onValueCommit={(value) => void setPhysicsRestitution(value[0] / 100)}
+                    onChange={(value) => void setPhysicsRestitution(value / 100)}
+                    format={(value) => `${value}%`}
                   />
                 </SettingRow>
                 <SettingDivider />
@@ -409,14 +444,13 @@ const DesktopPetSettings: React.FC = () => {
                       iconProps={{ className: 'cursor-pointer' }}
                     />
                   </SettingRowTitle>
-                  <div className="mr-4">{(Math.round(physicsFriction * 10) / 10).toFixed(1)}</div>
-                  <Slider
-                    className="w-25"
+                  <SliderField
+                    value={Math.round(physicsFriction * 10)}
                     min={0}
                     max={100}
                     step={1}
-                    value={[Math.round(physicsFriction * 10)]}
-                    onValueCommit={(value) => void setPhysicsFriction(value[0] / 10)}
+                    onChange={(value) => void setPhysicsFriction(value / 10)}
+                    format={(value) => `${(value / 10).toFixed(1)}`}
                   />
                 </SettingRow>
                 <SettingDivider />
@@ -459,14 +493,13 @@ const DesktopPetSettings: React.FC = () => {
                 <SettingDivider />
                 <SettingRow>
                   <SettingRowTitle>{t('settings.desktopPet.sleep_idle_minutes')}</SettingRowTitle>
-                  <div className="mr-4">{Math.round(sleepIdleMinutes)}</div>
-                  <Slider
-                    className="w-25"
+                  <SliderField
+                    value={Math.round(sleepIdleMinutes)}
                     min={1}
                     max={60}
                     step={1}
-                    value={[Math.round(sleepIdleMinutes)]}
-                    onValueCommit={(value) => void setSleepIdleMinutes(value[0])}
+                    onChange={(value) => void setSleepIdleMinutes(value)}
+                    format={(value) => String(value)}
                   />
                 </SettingRow>
                 <SettingDivider />
@@ -486,14 +519,13 @@ const DesktopPetSettings: React.FC = () => {
                     <SettingDivider />
                     <SettingRow>
                       <SettingRowTitle>{t('settings.desktopPet.sleep_talk_interval_minutes')}</SettingRowTitle>
-                      <div className="mr-4">{Math.round(sleepTalkInterval)}</div>
-                      <Slider
-                        className="w-25"
+                      <SliderField
+                        value={Math.round(sleepTalkInterval)}
                         min={1}
                         max={30}
                         step={1}
-                        value={[Math.round(sleepTalkInterval)]}
-                        onValueCommit={(value) => void setSleepTalkInterval(value[0])}
+                        onChange={(value) => void setSleepTalkInterval(value)}
+                        format={(value) => String(value)}
                       />
                     </SettingRow>
                   </>
@@ -521,14 +553,13 @@ const DesktopPetSettings: React.FC = () => {
                 <SettingDivider />
                 <SettingRow>
                   <SettingRowTitle>{t('settings.desktopPet.whisper_interval_minutes')}</SettingRowTitle>
-                  <div className="mr-4">{Math.round(whisperInterval)}</div>
-                  <Slider
-                    className="w-25"
+                  <SliderField
+                    value={Math.round(whisperInterval)}
                     min={1}
                     max={120}
                     step={1}
-                    value={[Math.round(whisperInterval)]}
-                    onValueCommit={(value) => void setWhisperInterval(value[0])}
+                    onChange={(value) => void setWhisperInterval(value)}
+                    format={(value) => String(value)}
                   />
                 </SettingRow>
                 <SettingDivider />
@@ -589,14 +620,13 @@ const DesktopPetSettings: React.FC = () => {
                   iconProps={{ className: 'cursor-pointer' }}
                 />
               </SettingRowTitle>
-              <div className="mr-4">{Math.round(chatMemoryRounds)}</div>
-              <Slider
-                className="w-25"
+              <SliderField
+                value={Math.round(chatMemoryRounds)}
                 min={0}
                 max={20}
                 step={1}
-                value={[Math.round(chatMemoryRounds)]}
-                onValueCommit={(value) => void setChatMemoryRounds(value[0])}
+                onChange={(value) => void setChatMemoryRounds(value)}
+                format={(value) => String(value)}
               />
             </SettingRow>
             <SettingDivider />
@@ -640,14 +670,13 @@ const DesktopPetSettings: React.FC = () => {
                 <SettingDivider />
                 <SettingRow>
                   <SettingRowTitle>{t('settings.desktopPet.tts_volume')}</SettingRowTitle>
-                  <div className="mr-4">{Math.round(ttsVolume * 100)}%</div>
-                  <Slider
-                    className="w-25"
+                  <SliderField
+                    value={Math.round(ttsVolume * 100)}
                     min={0}
                     max={100}
                     step={5}
-                    value={[Math.round(ttsVolume * 100)]}
-                    onValueCommit={(value) => void setTtsVolume(value[0] / 100)}
+                    onChange={(value) => void setTtsVolume(value / 100)}
+                    format={(value) => `${value}%`}
                   />
                 </SettingRow>
                 <SettingDivider />
