@@ -40,6 +40,9 @@ export const desktopPetRequestSchemas = {
     input: z.object({ x: z.number(), y: z.number() }),
     output: z.void()
   }),
+  // Falling asleep mid-stroll used to leave the window sliding on: a sleeping pet must
+  // be planted where it is.
+  'desktop_pet.stop_walk': defineRoute({ input: z.void(), output: z.void() }),
   // Interactive behaviour the renderer asks for once it decides the moment is right:
   // both are resolved in the main process because only it knows where the cursor and
   // the screen edges are.

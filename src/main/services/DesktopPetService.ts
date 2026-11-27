@@ -655,6 +655,11 @@ export class DesktopPetService extends BaseService implements Activatable {
     this.walkTo(target)
   }
 
+  /** Plant the pet where it stands: used when it falls asleep mid-stroll. */
+  stopWalking(): void {
+    this.stopWalk(true)
+  }
+
   /**
    * Walk up to the cursor but stop a step short of it, which is what makes the pet read
    * as curious rather than as standing on the pointer.
@@ -756,11 +761,15 @@ export class DesktopPetService extends BaseService implements Activatable {
     this.walkElapsed = 0
   }
 
-  /** Stop walking; `notify` is false when the caller is about to start a new walk. */
+  /**
+   * Stop walking. `notify` is false when the caller starts another walk right away; the
+   * idle edge is still sent, because a renderer that only hears about the next walk keeps
+   * its gait on for good (a drag or a physics start ends the walk silently today).
+   */
   private stopWalk(notify: boolean): void {
     const wasWalking = this.walkTimer !== null || this.walkRemaining > 0
     this.clearWalkTimer()
-    if (notify && wasWalking) this.sendWalkState(false)
+    if (wasWalking) this.sendWalkState(false)
     if (!notify) this.walkDir = null
   }
 

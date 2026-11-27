@@ -640,3 +640,27 @@ body {
   transform-origin: center center;
   pointer-events: none;
 }
+
+/* Frame-animation canvas (see usePetClip.ts). It overlays the static sprite inside the
+ * same box and draws one frame of the current clip, so the silhouette box the window and
+ * the hit mask were measured against never changes size. */
+.pet-clip-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* The artwork pack may be missing (a stripped build): the static sprite then stays up
+ * and nothing else has to change. */
+.pet-clip-fallback.is-hidden {
+  visibility: hidden;
+}
+
+/* Sizing-only stand-in for the mood layers. When a clip already animates the mood the
+ * animated class is dropped, and this keeps the 100% box the sprite box needs. */
+.pet-pose {
+  height: 100%;
+  width: 100%;
+  transform-origin: center bottom;
+}

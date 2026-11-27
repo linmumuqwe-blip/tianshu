@@ -240,17 +240,19 @@ artifactBuildCompleted: scripts/packaging/artifact-build-completed.js
 releaseInfo:
   releaseNotes: |-
     <!--LANG:en-->
-    Tianshu 2.2.35 - The pet moves its hands, eyes, ears and tail
+    Tianshu 2.2.36 - The pet is drawn frame by frame now
 
-    - The desktop pet is now a paper-doll rig: the sprite is cut into a body plus separate hands, ears and tail, so they swing, twitch and settle on their own instead of the whole picture moving as one piece.
-    - Eyelids blink on a random clock while the pet is idle, and its hands, ears and tail twitch between activities.
-    - Actions use the rig too: it waves its hands when greeting you, its ears flick on a hop, and everything swings on a dance.
-    - Weather robustness: one failed geocoding attempt no longer discards the remaining candidates, and a forecast failure now names the city instead of reporting a generic timeout.
+    - The desktop pet switched from transforming one still picture to playing real frame animations: idle breathing, walking, sleeping, being held, hopping and the post-throw dizzy spin are each a hand-drawn sprite sheet.
+    - A canvas player owns the drawing, so a clip can never fight the window movement or the mirroring that walking already needed; the frame number is exposed on the canvas for debugging.
+    - Sheets are lazy-loaded: only the clips a state can actually reach are decoded, so the ~11 MB of artwork the full set will need never lands on window open.
+    - The paper-doll rig from 2.2.35 is retired (files kept for a rollback) because a clip already contains the limb motion it used to fake.
+    - Any action that has no clip yet still falls back to the old transform animation, so the remaining artwork batches take effect one at a time without touching the call sites.
     <!--LANG:zh-CN-->
-    天枢 2.2.35 - 桌宠的手、眼睛、耳朵和尾巴都会动了
+    天枢 2.2.36 - 桌宠改用真帧动画
 
-    - 桌宠改用纸偶骨架：精灵被切成身体加独立的手、耳朵、尾巴，它们会自己摆动、抖动、回位，而不是整张图一起平移。
-    - 发呆时会随机眨眼，活动间隙手、耳朵和尾巴会轻轻抖一下。
-    - 动作也会带动骨架：打招呼时挥手，跳一下时耳朵抖，跳舞时全身摆起来。
-    - 天气更抗抖动：单次地理编码失败不会再丢掉其余候选，预测失败会指明是哪个城市而不是只报超时。
+    - 桌宠从“变换一张静态图”升级为播放真正的逐帧动画：待机呼吸、走路、睡觉、被拎起、蹦跳、被甩后的晕眩，每一个都是手绘的序列帧。
+    - 用 canvas 播放，帧动画不会和窗口位移、走路镜像抢同一套 transform；当前帧号写在 canvas 上，方便排查。
+    - 序列帧懒加载：只解码当前状态可能用到的片段，整套素材（约 11 MB）不会在打开窗口时一次性吃进来。
+    - 2.2.35 的纸偶骨架退役（文件保留可回退）——片段本身已经画好了它当时模拟的肢体动作。
+    - 还没有片段的动作继续回落到原来的变换动画，后续素材可以一批一批生效，不用改动调用点。
     <!--LANG:END-->

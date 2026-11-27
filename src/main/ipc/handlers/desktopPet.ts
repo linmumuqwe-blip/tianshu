@@ -49,6 +49,9 @@ export const desktopPetHandlers: IpcHandlersFor<typeof desktopPetRequestSchemas>
   'desktop_pet.walk_to': async ({ x, y }) => {
     application.get('DesktopPetService').walkTo({ x, y })
   },
+  'desktop_pet.stop_walk': async () => {
+    application.get('DesktopPetService').stopWalking()
+  },
   'desktop_pet.chase_cursor': async () => {
     application.get('DesktopPetService').chaseCursor()
   },

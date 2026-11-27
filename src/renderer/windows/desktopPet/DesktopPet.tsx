@@ -1,5 +1,5 @@
 import type { ModelMessage } from 'ai'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { usePreference } from '@data/hooks/usePreference'
@@ -13,8 +13,9 @@ import type { PetAction } from './petActions'
 import { CLICK_ACTION_IDS, FIDGET_ACTION_IDS, getPetAction, pickAutonomousAction } from './petActions'
 import type { PetLineKey } from './petAssets'
 import { MEMES, MEME_URLS, PET_MANIFESTS, PET_SPRITES, memePrompt, pickMemeByText } from './petAssets'
+import { hasPetClip, preloadClips } from './petClips'
+import { usePetClip } from './usePetClip'
 import { usePetMotion } from './usePetMotion'
-import { usePetRig } from './usePetRig'
 
 /** Coarse activity state the sprite can express. */
 type PetStatus = 'idle' | 'busy' | 'done' | 'error'
@@ -38,6 +39,8 @@ const HIT_MASK_COLS = 64
 const HIT_MASK_ROWS = 64
 /** Alpha above this counts as "solid" for hit-testing. */
 const HIT_MASK_ALPHA = 8
+/** The mask is re-pushed on this cadence so a message lost at startup cannot stick. */
+const HIT_MASK_RESEND_MS = 5_000
 
 /** Longest whisper line kept; a runaway model answer should not fill the bubble. */
 const WHISPER_MAX_CHARS = 60
@@ -146,6 +149,10 @@ const DesktopPet: React.FC = () => {
   const [chatOpen, setChatOpen] = useState(false)
   const [chatInput, setChatInput] = useState('')
   const [chatBusy, setChatBusy] = useState(false)
+  /** Pointer is down on the pet: the drag clip plays while it is held. */
+  const [dragging, setDragging] = useState(false)
+  /** One-shot clip currently overriding the state loop (hop, dizzy...); clears itself. */
+  const [actionClip, setActionClip] = useState<string | null>(null)
 
   const [sleepEnabled] = usePreference('feature.desktop_pet.sleep_enabled')
   const [sleepIdleMinutes] = usePreference('feature.desktop_pet.sleep_idle_minutes')
@@ -213,7 +220,10 @@ const DesktopPet: React.FC = () => {
   /** The name shown to the model; an explicit pet name overrides the manifest. */
   const displayName = (typeof petName === 'string' && petName.trim()) || petManifest?.name || '天枢'
 
-  const imgRef = useRef<HTMLImageElement>(null)
+  /** Box that holds the sprite layers. Its rect is what the hit mask maps against, so
+   * it has to stay the same element whether a clip or the static fallback is drawn. */
+  const spriteBoxRef = useRef<HTMLDivElement>(null)
+  const clipCanvasRef = useRef<HTMLCanvasElement>(null)
   /** Motion layers: the body carries hops, the squash layer carries the pose, and the
    * shadow shrinks as the pet leaves the floor. One animation owner per layer means no
    * two beats ever fight over the same transform. */
@@ -221,9 +231,45 @@ const DesktopPet: React.FC = () => {
   const squashRef = useRef<HTMLDivElement>(null)
   const shadowRef = useRef<HTMLDivElement>(null)
   const motion = usePetMotion({ body: bodyRef, squash: squashRef, shadow: shadowRef })
-  /** Paper-doll rig: the sprite is cut into a body plus swinging hands, ears and tail,
-   * so the pet can move them without new art. Built once per character and sprite. */
-  const rig = usePetRig({ petId: selectedPetId, spriteUrl, enabled: true })
+  /**
+   * Frame animation. The paper-doll rig it replaces (petRig.ts / usePetRig.ts) is kept on
+   * disk but no longer wired: once every action is a real clip, swinging a masked copy of
+   * a limb is strictly worse than playing the frame the artist already drew.
+   */
+  const clip = usePetClip({ canvas: clipCanvasRef })
+  const { play: playClip } = clip
+
+  /**
+   * The loop the current state wants, in priority order. A missing clip (a batch that
+   * has not been delivered yet) simply falls through to the next candidate, so batches
+   * take effect one at a time instead of all at once.
+   */
+  const baseClip = useMemo(() => {
+    if (dragging && hasPetClip('drag')) return 'drag'
+    if (sleeping && hasPetClip('sleep')) return 'sleep'
+    if (walking && hasPetClip('walk')) return 'walk'
+    if (status === 'busy' && hasPetClip('busy')) return 'busy'
+    return hasPetClip('idle_a') ? 'idle_a' : null
+  }, [dragging, sleeping, walking, status])
+
+  // The canvas plays exactly one clip at a time. A one-shot action wins until it reports
+  // completion, then the state machine takes the canvas back — otherwise a hop would be
+  // cut off the moment the mood returned to idle.
+  // `clip.play` is stable, so this effect only fires on a real state change and never
+  // restarts the idle loop just because the hook returned a fresh object.
+  useEffect(() => {
+    if (actionClip) {
+      playClip(actionClip, () => setActionClip(null))
+      return
+    }
+    if (baseClip) playClip(baseClip)
+  }, [actionClip, baseClip, playClip])
+
+  // Warm the sheets the state machine can reach within a second of opening, so the first
+  // switch (walk, sleep, drag) does not show the static fallback for a frame.
+  useEffect(() => {
+    preloadClips(['idle_a', 'walk', 'sleep', 'drag', 'busy'])
+  }, [])
   const clickTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const maskRef = useRef<{ data: Uint8ClampedArray; w: number; h: number } | null>(null)
   const inputLockRef = useRef(false)
@@ -284,12 +330,12 @@ const DesktopPet: React.FC = () => {
    * image load and on resize, because the grid is relative to the client area.
    */
   const sendHitMask = useCallback(() => {
-    const img = imgRef.current
+    const box = spriteBoxRef.current
     const mask = maskRef.current
     const vw = window.innerWidth
     const vh = window.innerHeight
-    if (!img || !mask || !vw || !vh) return
-    const rect = img.getBoundingClientRect()
+    if (!box || !mask || !vw || !vh) return
+    const rect = box.getBoundingClientRect()
     if (!rect.width || !rect.height) return
     // object-contain: map a client point into the drawn image rect.
     const scale = Math.min(rect.width / mask.w, rect.height / mask.h)
@@ -348,6 +394,7 @@ const DesktopPet: React.FC = () => {
 
   // Load the sprite's alpha channel once for precise hover hit-testing.
   useEffect(() => {
+    let resend: number | undefined
     const image = new Image()
     image.onload = () => {
       const canvas = document.createElement('canvas')
@@ -360,8 +407,15 @@ const DesktopPet: React.FC = () => {
       maskRef.current = { data, w: canvas.width, h: canvas.height }
       // Wait for the layout to settle so the image rect matches the final window size.
       requestAnimationFrame(() => sendHitMask())
+      // The first push can land before the main process is ready to apply it, which
+      // leaves the pet catching every desktop click. Re-push occasionally so a lost
+      // startup message heals instead of leaving the window opaque to the desktop.
+      resend = window.setInterval(() => sendHitMask(), HIT_MASK_RESEND_MS)
     }
     image.src = spriteUrl
+    return () => {
+      if (resend !== undefined) window.clearInterval(resend)
+    }
   }, [sendHitMask, spriteUrl])
 
   // Window size can change with the scale preference; the mask is relative to it.
@@ -471,21 +525,21 @@ const DesktopPet: React.FC = () => {
     }
   }, [clickSound])
 
-  /** Play one choreographed action; an id without a choreography is simply ignored. */
+  /**
+   * Play one action. A real clip always wins over a transform of the same picture, and
+   * the two can never both drive the body; an id that has neither is simply ignored, so
+   * batches of artwork can land one at a time without touching the call sites.
+   */
   const playAction = useCallback(
     (id: string) => {
+      if (hasPetClip(id)) {
+        setActionClip(id)
+        return
+      }
       const action = getPetAction(id)
       if (action) void motion.play(action)
-      // The rig joins in per action: hands on a wave, ears on a hop, everything on a dance.
-      if (id === 'wave' || id === 'cheer' || id === 'greet') rig.flutter(['handL', 'handR'], 1.8)
-      else if (id === 'dance') {
-        rig.flutter(undefined, 1.3)
-        rig.sway(2)
-      } else if (id === 'hop' || id === 'jog') rig.flutter(['earL', 'earR'], 1.6)
-      else if (id === 'swing' || id === 'roll') rig.sway(2.2)
-      else if (id === 'eat' || id === 'read' || id === 'diary') rig.flutter(['handL'], 1.2)
     },
-    [motion, rig.flutter, rig.sway]
+    [motion]
   )
 
   /**
@@ -500,7 +554,8 @@ const DesktopPet: React.FC = () => {
       const line = action.line ? pickLine(`pet.act.${action.line}`) : null
       if (line) showBubble(line, 'info', action.holdMs)
       setActivityProp(action.prop ?? null)
-      void motion.play(action)
+      if (hasPetClip(action.id)) setActionClip(action.id)
+      else void motion.play(action)
       if (activityTimer.current) clearTimeout(activityTimer.current)
       activityTimer.current = setTimeout(() => setActivityProp(null), action.holdMs)
     },
@@ -738,6 +793,9 @@ const DesktopPet: React.FC = () => {
 
   const goSleep = useCallback(() => {
     if (sleepingRef.current) return
+    // A sleeping pet has to be planted: mid-stroll it would otherwise keep gliding
+    // across the desktop with its eyes shut.
+    void ipcApi.request('desktop_pet.stop_walk')
     sleepingRef.current = true
     setSleeping(true)
     setStatus('idle')
@@ -917,31 +975,9 @@ const DesktopPet: React.FC = () => {
     }
   }, [idleActions, playAction])
 
-  // Rig life while nothing else happens: blinks on a random clock plus the occasional
-  // small limb twitch. Both pause while the pet sleeps, chats or has its menu open.
-  useEffect(() => {
-    if (!idleActions || sleeping) return
-    let blinkTimer: ReturnType<typeof setTimeout> | null = null
-    let limbTimer: ReturnType<typeof setTimeout> | null = null
-    const scheduleBlink = () => {
-      blinkTimer = setTimeout(() => {
-        if (!sleepingRef.current && !chatOpenRef.current) rig.blink()
-        scheduleBlink()
-      }, rig.nextBlinkDelay())
-    }
-    const scheduleLimb = () => {
-      limbTimer = setTimeout(() => {
-        if (!sleepingRef.current && !chatOpenRef.current && !menuOpenRef.current) rig.flutter()
-        scheduleLimb()
-      }, rig.nextLimbDelay())
-    }
-    scheduleBlink()
-    scheduleLimb()
-    return () => {
-      if (blinkTimer) clearTimeout(blinkTimer)
-      if (limbTimer) clearTimeout(limbTimer)
-    }
-  }, [idleActions, rig, sleeping])
+  // Blinking, ear flicks and tail sway used to come from the paper-doll rig on a random
+  // clock. They now live inside the idle clip the artist drew, so there is nothing to
+  // schedule here; the idle loop carries them at its own rhythm.
 
   /** Ask the service to walk somewhere else on this monitor. */
   const wanderNow = useCallback(() => {
@@ -1078,9 +1114,10 @@ const DesktopPet: React.FC = () => {
         showBubble(pickLine('pet.sleep.refuse') ?? '唔……我在睡觉……', 'info', 4000)
         return
       }
-      playBounce()
+      // A hop clip already contains the hop; stacking the CSS bounce on top of it reads
+      // as a double jump, so the fallback only runs when no clip covers it.
+      if (!hasPetClip('hop')) playBounce()
       playAction(CLICK_ACTION_IDS[Math.floor(Math.random() * CLICK_ACTION_IDS.length)]!)
-      setInputLock(true) // keep the window interactive while the input is open
       setChatOpen(true)
     }, CLICK_DELAY_MS)
   }
@@ -1101,12 +1138,18 @@ const DesktopPet: React.FC = () => {
     void ipcApi.request('desktop_pet.set_input_lock', { locked })
   }, [])
 
+  // Derived, not hand-maintained: a menu closed by its own toggle used to skip the
+  // unlock call, leaving the window permanently interactive and eating desktop clicks.
+  useEffect(() => {
+    setInputLock(chatOpen || menuOpen)
+  }, [chatOpen, menuOpen, setInputLock])
+
   /** True when the cursor is over an opaque pixel of the sprite. */
   const isOverPet = (clientX: number, clientY: number): boolean => {
-    const img = imgRef.current
+    const box = spriteBoxRef.current
     const mask = maskRef.current
-    if (!img || !mask) return true // be conservative until the mask is ready
-    const rect = img.getBoundingClientRect()
+    if (!box || !mask) return true // be conservative until the mask is ready
+    const rect = box.getBoundingClientRect()
     if (!rect.width || !rect.height) return true
     // object-contain: map the viewport point into the drawn image rect.
     const scale = Math.min(rect.width / mask.w, rect.height / mask.h)
@@ -1302,6 +1345,8 @@ const DesktopPet: React.FC = () => {
       Math.abs(event.screenY - drag.startY) > DRAG_THRESHOLD
     ) {
       drag.moved = true
+      // Only a real drag shows the held pose; a plain click must not flash it.
+      setDragging(true)
     }
     void ipcApi.request('desktop_pet.drag_move', { screenX: event.screenX, screenY: event.screenY })
   }
@@ -1311,6 +1356,7 @@ const DesktopPet: React.FC = () => {
     if (!drag.active) return
     void ipcApi.request('desktop_pet.drag_end')
     drag.active = false
+    setDragging(false)
     if (event.currentTarget.hasPointerCapture?.(event.pointerId)) {
       event.currentTarget.releasePointerCapture(event.pointerId)
     }
@@ -1321,14 +1367,12 @@ const DesktopPet: React.FC = () => {
   const closeMenu = () => {
     menuOpenRef.current = false
     setMenuOpen(false)
-    if (!chatOpen) setInputLock(false)
   }
 
   const closeChat = () => {
     chatOpenRef.current = false
     setChatOpen(false)
     setChatInput('')
-    if (!menuOpen) setInputLock(false)
   }
 
   const handleContextMenu = (event: React.MouseEvent) => {
@@ -1336,24 +1380,51 @@ const DesktopPet: React.FC = () => {
     // Waking here would make the "叫醒它" menu entry unreachable: a sleeping pet keeps
     // sleeping until the menu (or a click) wakes it explicitly.
     if (!sleepingRef.current) noteActivity()
-    if (!menuOpen) setInputLock(true)
     // Keep the ref in sync with the click that opened the menu: a menu action may run
     // before React commits the state and its syncing effect (see the whisper guard).
     menuOpenRef.current = !menuOpen
     setMenuOpen((open) => !open)
   }
 
-  const animation = sleeping
-    ? 'pet-sleep'
-    : status === 'busy'
-      ? 'pet-busy'
-      : status === 'done'
-        ? 'pet-done'
-        : status === 'error'
-          ? 'pet-error'
-          : bounce
-            ? 'pet-bounce'
-            : 'pet-idle'
+  /**
+   * A clip that carries the current mood already animates it. Keeping the CSS layer on
+   * top would double the motion — two breaths on an idle pet, two gaits on a walking one —
+   * so the CSS layer only runs for states that have no clip yet (busy / done / error in
+   * the first artwork batch).
+   */
+  const clipOwnsMood =
+    clip.ready &&
+    baseClip !== null &&
+    ((baseClip === 'drag' && dragging) ||
+      (baseClip === 'sleep' && sleeping) ||
+      (baseClip === 'walk' && walking) ||
+      (baseClip === 'busy' && status === 'busy') ||
+      (baseClip === 'idle_a' && status === 'idle' && !dragging && !sleeping && !walking))
+
+  const animation = clipOwnsMood
+    ? 'pet-pose'
+    : sleeping
+      ? 'pet-sleep'
+      : status === 'busy'
+        ? 'pet-busy'
+        : status === 'done'
+          ? 'pet-done'
+          : status === 'error'
+            ? 'pet-error'
+            : bounce
+              ? 'pet-bounce'
+              : 'pet-idle'
+
+  // The walk clip draws the steps itself; the CSS gait only covers batches that have no
+  // walk sheet yet. Mirroring stays here because it is a whole-body flip, not art.
+  const gaitClass = walking && !sleeping && !(clip.ready && baseClip === 'walk') ? 'pet-gait pet-walk' : 'pet-gait'
+  const spriteBoxClass = [
+    'pet-sprite-box',
+    walking && walkDir === 'left' ? 'pet-face-left' : '',
+    clip.ready ? 'pet-clip-on' : ''
+  ]
+    .filter(Boolean)
+    .join(' ')
 
   return (
     <div
@@ -1412,34 +1483,24 @@ const DesktopPet: React.FC = () => {
 
       {activityProp && !chatOpen && <div className="pet-prop">{activityProp}</div>}
 
-      {/* One animation owner per layer: the body hops and spins, the squash layer leans,
-          the gait layer steps, and the mood layer keeps its slow idle breathing. */}
+      {/* One animation owner per layer: the body carries window-following hops and leans,
+          the gait layer steps, and the canvas inside draws exactly one clip frame. */}
       <div className="pet-stage">
         <div ref={shadowRef} className="pet-shadow" aria-hidden="true" />
         <div ref={bodyRef} className="pet-body">
-          <div className={walking ? 'pet-gait pet-walk' : 'pet-gait'}>
+          <div className={gaitClass}>
             <div ref={squashRef} className="pet-squash">
               <div className={animation}>
-                {/* The body under the rig is the same sprite with the limbs erased, so a
-                    swinging limb uncovers the background instead of duplicating itself. */}
-                <div className={walking && walkDir === 'left' ? 'pet-sprite-box pet-face-left' : 'pet-sprite-box'}>
+                {/* The canvas draws the current clip; the static sprite underneath only shows
+                    until the first sheet decodes, or when the artwork pack is missing. */}
+                <div ref={spriteBoxRef} className={spriteBoxClass}>
                   <img
-                    ref={imgRef}
-                    src={sleeping ? sleepSpriteUrl : (rig.baseUrl ?? spriteUrl)}
+                    src={sleeping ? sleepSpriteUrl : spriteUrl}
                     alt="desktop pet"
                     draggable={false}
-                    className="pet-sprite"
+                    className={clip.ready ? 'pet-sprite pet-clip-fallback is-hidden' : 'pet-sprite pet-clip-fallback'}
                   />
-                  {!sleeping && rig.ready && (
-                    <div className="pet-rig" aria-hidden="true">
-                      {rig.limbLayers.map((layer) => (
-                        <div key={layer.id} ref={layer.register} className="pet-limb" style={layer.style} />
-                      ))}
-                      {rig.eyeLayers.map((layer) => (
-                        <div key={layer.id} ref={layer.register} className="pet-eyelid" style={layer.style} />
-                      ))}
-                    </div>
-                  )}
+                  <canvas ref={clipCanvasRef} className="pet-sprite pet-clip-canvas" aria-hidden="true" />
                 </div>
               </div>
             </div>
