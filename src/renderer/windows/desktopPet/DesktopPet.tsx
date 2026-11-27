@@ -57,6 +57,11 @@ const TTS_MAX_CHARS = 300
 
 /** A click waits this long for a possible second click before it opens the chat. */
 const CLICK_DELAY_MS = 220
+/** Idle loops rotate through these variants so a long idle is not one breath forever. */
+const IDLE_CLIP_IDS = ['idle_a', 'idle_b', 'idle_c'] as const
+/** Long untouched idles still rotate: check this often, swap with some chance. */
+const IDLE_ROTATE_CHECK_MS = 90_000
+const IDLE_ROTATE_CHANCE = 0.35
 /** Pause between two spontaneous fidgets, randomized inside this range. */
 const IDLE_ACTION_MIN_MS = 25_000
 const IDLE_ACTION_MAX_MS = 55_000
@@ -276,13 +281,21 @@ const DesktopPet: React.FC = () => {
    * has not been delivered yet) simply falls through to the next candidate, so batches
    * take effect one at a time instead of all at once.
    */
+  // Idle breathes through idle_a/b/c; settle-back occasionally swaps the variant, so a
+  // long idle is not the exact same twelve frames on repeat.
+  const [idleClipId, setIdleClipId] = useState('idle_a')
+  const idleClipRef = useRef(idleClipId)
+  idleClipRef.current = idleClipId
+
   const baseClip = useMemo(() => {
     if (dragging && hasPetClip('drag')) return 'drag'
     if (sleeping && hasPetClip('sleep')) return 'sleep'
     if (walking && hasPetClip('walk')) return 'walk'
     if (status === 'busy' && hasPetClip('busy')) return 'busy'
+    if ((status === 'done' || status === 'error') && hasPetClip(status)) return status
+    if (hasPetClip(idleClipId)) return idleClipId
     return hasPetClip('idle_a') ? 'idle_a' : null
-  }, [dragging, sleeping, walking, status])
+  }, [dragging, sleeping, walking, status, idleClipId])
 
   // The canvas plays exactly one clip at a time. A one-shot action wins until it reports
   // completion, then the state machine takes the canvas back — otherwise a hop would be
@@ -297,10 +310,55 @@ const DesktopPet: React.FC = () => {
     if (baseClip) playClip(baseClip)
   }, [actionClip, baseClip, playClip])
 
+  // Swap the idle variant only when the pet actually settles into idle — switching
+  // mid-breath would read as a glitch, and re-rolling per render would thrash.
+  useEffect(() => {
+    if (status !== 'idle' || dragging || sleeping || walking) return
+    const available = IDLE_CLIP_IDS.filter((id) => hasPetClip(id))
+    if (available.length < 2 || Math.random() < 0.55) return
+    const others = available.filter((id) => id !== idleClipRef.current)
+    if (!others.length) return
+    setIdleClipId(others[Math.floor(Math.random() * others.length)])
+    // Reads the current variant through a ref on purpose: a dep here would re-roll.
+  }, [status, dragging, sleeping, walking])
+
+  // A pet left alone for minutes still gets to change its idle pose: while fully
+  // quiet, occasionally swap the variant. All three clips share frame 0's pose, so
+  // the swap reads as a seamless fidget rather than a cut.
+  useEffect(() => {
+    if (status !== 'idle') return
+    const timer = window.setInterval(() => {
+      if (dragging || sleeping || walking) return
+      if (Math.random() >= IDLE_ROTATE_CHANCE) return
+      const available = IDLE_CLIP_IDS.filter((id) => hasPetClip(id))
+      const others = available.filter((id) => id !== idleClipRef.current)
+      if (!others.length) return
+      setIdleClipId(others[Math.floor(Math.random() * others.length)])
+    }, IDLE_ROTATE_CHECK_MS)
+    return () => window.clearInterval(timer)
+  }, [status, dragging, sleeping, walking])
+
   // Warm the sheets the state machine can reach within a second of opening, so the first
   // switch (walk, sleep, drag) does not show the static fallback for a frame.
   useEffect(() => {
-    preloadClips(['idle_a', 'walk', 'sleep', 'drag', 'busy'])
+    preloadClips([
+      'idle_a',
+      'idle_b',
+      'idle_c',
+      'walk',
+      'sleep',
+      'drag',
+      'busy',
+      'done',
+      'error',
+      'hop',
+      'wave',
+      'tilt',
+      'peek',
+      'squish',
+      'greet',
+      'surprise'
+    ])
   }, [])
   const clickTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const maskRef = useRef<{ data: Uint8ClampedArray; w: number; h: number } | null>(null)
@@ -1473,8 +1531,7 @@ const DesktopPet: React.FC = () => {
   /**
    * A clip that carries the current mood already animates it. Keeping the CSS layer on
    * top would double the motion — two breaths on an idle pet, two gaits on a walking one —
-   * so the CSS layer only runs for states that have no clip yet (busy / done / error in
-   * the first artwork batch).
+   * so the CSS layer only runs for states whose artwork batch has not shipped yet.
    */
   const clipOwnsMood =
     clip.ready &&
@@ -1483,7 +1540,10 @@ const DesktopPet: React.FC = () => {
       (baseClip === 'sleep' && sleeping) ||
       (baseClip === 'walk' && walking) ||
       (baseClip === 'busy' && status === 'busy') ||
-      (baseClip === 'idle_a' && status === 'idle' && !dragging && !sleeping && !walking))
+      (baseClip === 'done' && status === 'done') ||
+      (baseClip === 'error' && status === 'error') ||
+      (baseClip === 'idle_a' && status === 'idle' && !dragging && !sleeping && !walking) ||
+      ((baseClip === 'idle_b' || baseClip === 'idle_c') && status === 'idle' && !dragging && !sleeping && !walking))
 
   const animation = clipOwnsMood
     ? 'pet-pose'

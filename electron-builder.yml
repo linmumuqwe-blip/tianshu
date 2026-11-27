@@ -239,18 +239,4 @@ afterSign: scripts/packaging/notarize.js
 artifactBuildCompleted: scripts/packaging/artifact-build-completed.js
 releaseInfo:
   releaseNotes: |-
-    <!--LANG:en-->
-    Tianshu 2.2.37 - The pet blinks on a slow clock, and performs on request
-
-    - Blinking is now its own timed event: a double blink every few minutes (1 to 30, configurable) drawn by two eyelid ellipses instead of the 1.5 second idle loop that read as a nervous twitch. It stays quiet while the pet sleeps or chats.
-    - The right-click menu gained a performance page: spin, clap, write a diary, eat something, dance, say hi. Any of them can be triggered on demand and each one keeps its line and prop.
-    - "Back to starting spot" restores the window to the bottom-right of the primary monitor, so a throw that parked the pet somewhere awkward is always recoverable.
-    - Clapping is a new action with its own prop and lines, so the applause the user sees is not the old cheer again.
-    <!--LANG:zh-CN-->
-    天枢 2.2.37 - 桌宠按分钟眨眼，还能点单表演
-
-    - 眨眼改成独立计时：每隔几分钟眨一次双眨（1 到 30 分钟可调），由两片眼睑椭圆画出来，替掉原来 1.5 秒待机循环里那种“一直在抖”的观感。睡着或聊天时不眨。
-    - 右键菜单新增「表演一个…」二级菜单：转个圈、鼓个掌、写日记、吃点东西、跳个舞、打个招呼，随时点单，每个都带自己的台词和道具。
-    - 「回到原位」把窗口放回主屏右下角，被甩到够不着的地方也总能叫回来。
-    - 鼓掌是一个新动作，有自己的道具和台词，不是把旧的欢呼再放一遍。
-    <!--LANG:END-->
+    <!--LANG:en-->Tianshu 2.2.38 - The pet got its full P1 expression set. Fourteen frame-animated clips land: two new idle breaths, busy/done/error task states, and the whole interaction family (wave, tilt, peek, squish, stretch, sway, look, surprise, greet). Idle now drifts between variants so it never loops one breath forever.<!--LANG:zh-CN-->天枢 2.2.38 - 桌宠 P1 动作全套到货。14 个逐帧片段上线：两段新待机呼吸、忙碌/完成/出错任务状态，以及整套交互动作（挥手、歪头、探头、挤压、伸懒腰、摇摆、张望、惊吓、打招呼）。待机会在多个片段间自然轮换，不再永远重复同一次呼吸。<!--LANG:END-->

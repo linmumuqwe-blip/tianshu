@@ -14,6 +14,26 @@
       "anchorY": 664
     },
     {
+      "id": "idle_b",
+      "name": "待机 B",
+      "file": "clips/idle_b/idle_b@8fps.png",
+      "frames": 12,
+      "fps": 8,
+      "loop": true,
+      "anchorX": 300,
+      "anchorY": 664
+    },
+    {
+      "id": "idle_c",
+      "name": "待机 C",
+      "file": "clips/idle_c/idle_c@8fps.png",
+      "frames": 12,
+      "fps": 8,
+      "loop": true,
+      "anchorX": 300,
+      "anchorY": 664
+    },
+    {
       "id": "walk",
       "name": "走路",
       "file": "clips/walk/walk@12fps.png",
@@ -44,6 +64,38 @@
       "anchorY": 664
     },
     {
+      "id": "busy",
+      "name": "忙碌",
+      "file": "clips/busy/busy@10fps.png",
+      "frames": 8,
+      "fps": 10,
+      "loop": true,
+      "anchorX": 300,
+      "anchorY": 664
+    },
+    {
+      "id": "done",
+      "name": "完成",
+      "file": "clips/done/done@12fps.png",
+      "frames": 10,
+      "fps": 12,
+      "loop": false,
+      "anchorX": 300,
+      "anchorY": 664,
+      "exitHoldMs": 180
+    },
+    {
+      "id": "error",
+      "name": "出错",
+      "file": "clips/error/error@10fps.png",
+      "frames": 8,
+      "fps": 10,
+      "loop": false,
+      "anchorX": 300,
+      "anchorY": 664,
+      "exitHoldMs": 220
+    },
+    {
       "id": "hop",
       "name": "蹦一下",
       "file": "clips/hop/hop@14fps.png",
@@ -53,6 +105,98 @@
       "anchorX": 300,
       "anchorY": 664,
       "exitHoldMs": 120
+    },
+    {
+      "id": "wave",
+      "name": "挥手",
+      "file": "clips/wave/wave@12fps.png",
+      "frames": 10,
+      "fps": 12,
+      "loop": false,
+      "anchorX": 300,
+      "anchorY": 664
+    },
+    {
+      "id": "tilt",
+      "name": "歪头",
+      "file": "clips/tilt/tilt@10fps.png",
+      "frames": 8,
+      "fps": 10,
+      "loop": false,
+      "anchorX": 300,
+      "anchorY": 664
+    },
+    {
+      "id": "peek",
+      "name": "探头",
+      "file": "clips/peek/peek@10fps.png",
+      "frames": 8,
+      "fps": 10,
+      "loop": false,
+      "anchorX": 300,
+      "anchorY": 664
+    },
+    {
+      "id": "squish",
+      "name": "挤压",
+      "file": "clips/squish/squish@14fps.png",
+      "frames": 8,
+      "fps": 14,
+      "loop": false,
+      "anchorX": 300,
+      "anchorY": 664,
+      "exitHoldMs": 80
+    },
+    {
+      "id": "stretch",
+      "name": "伸懒腰",
+      "file": "clips/stretch/stretch@10fps.png",
+      "frames": 10,
+      "fps": 10,
+      "loop": false,
+      "anchorX": 300,
+      "anchorY": 664
+    },
+    {
+      "id": "sway",
+      "name": "摇摆",
+      "file": "clips/sway/sway@8fps.png",
+      "frames": 10,
+      "fps": 8,
+      "loop": false,
+      "anchorX": 300,
+      "anchorY": 664
+    },
+    {
+      "id": "look",
+      "name": "张望",
+      "file": "clips/look/look@10fps.png",
+      "frames": 8,
+      "fps": 10,
+      "loop": false,
+      "anchorX": 300,
+      "anchorY": 664
+    },
+    {
+      "id": "greet",
+      "name": "打招呼",
+      "file": "clips/greet/greet@12fps.png",
+      "frames": 10,
+      "fps": 12,
+      "loop": false,
+      "anchorX": 300,
+      "anchorY": 664
+    },
+    {
+      "id": "surprise",
+      "name": "惊吓",
+      "file": "clips/surprise/surprise@14fps.png",
+      "frames": 8,
+      "fps": 14,
+      "loop": false,
+      "anchorX": 300,
+      "anchorY": 664,
+      "exitHoldMs": 100
     },
     {
       "id": "dizzy",

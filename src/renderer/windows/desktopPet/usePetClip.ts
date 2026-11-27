@@ -80,6 +80,7 @@ export function usePetClip({ canvas }: UsePetClipOptions): UsePetClipApi {
       )
       frameRef.current = index
       element.dataset.frame = String(index)
+      element.dataset.clip = clip.id
     },
     [canvas]
   )
