@@ -506,3 +506,47 @@ body {
     transform: translateY(0) scale(1);
   }
 }
+
+/* Walking gait: the window itself is moved by the main process, so this only adds the
+   body rhythm and the leg-driven bob. */
+.pet-walk {
+  animation: pet-walk-gait 0.52s ease-in-out infinite;
+}
+@keyframes pet-walk-gait {
+  0%,
+  100% {
+    transform: translateY(0) rotate(-1.6deg);
+  }
+  50% {
+    transform: translateY(-6px) rotate(1.6deg);
+  }
+}
+
+/* Facing left: mirror the sprite around its own centre so the baseline stays put. */
+.pet-face-left {
+  transform: scaleX(-1);
+}
+
+/* Prop the pet is busy with (a bowl, a book, a diary...). */
+.pet-prop {
+  position: absolute;
+  top: 2px;
+  left: 50%;
+  z-index: 7;
+  font-size: 30px;
+  line-height: 1;
+  pointer-events: none;
+  transform: translateX(-50%);
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.35));
+  animation: pet-prop-in 260ms ease-out both;
+}
+@keyframes pet-prop-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 8px) scale(0.6);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
+}

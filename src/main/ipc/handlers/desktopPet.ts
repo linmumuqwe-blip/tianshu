@@ -43,6 +43,12 @@ export const desktopPetHandlers: IpcHandlersFor<typeof desktopPetRequestSchemas>
   'desktop_pet.open_main_window': async () => {
     application.get('DesktopPetService').openMainWindow()
   },
+  'desktop_pet.wander': async () => {
+    application.get('DesktopPetService').wander()
+  },
+  'desktop_pet.walk_to': async ({ x, y }) => {
+    application.get('DesktopPetService').walkTo({ x, y })
+  },
   'desktop_pet.snap_corner': async ({ corner }) => {
     application.get('DesktopPetService').snapToCorner(corner)
   },

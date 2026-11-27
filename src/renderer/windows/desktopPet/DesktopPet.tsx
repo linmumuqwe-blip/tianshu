@@ -62,6 +62,22 @@ const IDLE_ACTION_MAX_MS = 55_000
 const REACTION_HOLD_MS = 720
 const IDLE_ACTION_HOLD_MS = 1800
 
+/**
+ * Small things the pet does by itself. Each one is a gesture plus a prop held next to
+ * the head, so the pet reads as busy with its own little life instead of only
+ * reacting to the user.
+ */
+const ACTIVITIES = [
+  { id: 'eat', prop: '🍚', reaction: 'pet-react-squish', holdMs: 3400 },
+  { id: 'read', prop: '📖', reaction: 'pet-react-sway', holdMs: 4400 },
+  { id: 'diary', prop: '✍️', reaction: 'pet-react-tilt', holdMs: 4400 },
+  { id: 'coffee', prop: '☕', reaction: 'pet-react-peek', holdMs: 3400 },
+  { id: 'stretch', prop: '🌤️', reaction: 'pet-react-stretch', holdMs: 2600 },
+  { id: 'dance', prop: '🎵', reaction: 'pet-react-hop', holdMs: 2800 },
+  { id: 'groom', prop: '🫧', reaction: 'pet-react-look', holdMs: 3200 },
+  { id: 'stare', prop: '✨', reaction: 'pet-react-peek', holdMs: 2600 }
+] as const
+
 /** Screen corners the pet can be glued to. */
 const CORNERS = ['top_left', 'top_right', 'bottom_left', 'bottom_right'] as const
 type Corner = (typeof CORNERS)[number]
@@ -135,6 +151,11 @@ const DesktopPet: React.FC = () => {
   const [reaction, setReaction] = useState<string | null>(null)
   /** Meme sticker currently pinned next to the pet. */
   const [meme, setMeme] = useState<string | null>(null)
+  /** Prop showing what the pet is currently busy with (rice bowl, book, diary...). */
+  const [activityProp, setActivityProp] = useState<string | null>(null)
+  /** Walking gait, mirrored to the main process window movement. */
+  const [walking, setWalking] = useState(false)
+  const [walkDir, setWalkDir] = useState<'left' | 'right'>('right')
   const [chatOpen, setChatOpen] = useState(false)
   const [chatInput, setChatInput] = useState('')
   const [chatBusy, setChatBusy] = useState(false)
@@ -169,6 +190,9 @@ const DesktopPet: React.FC = () => {
   const [chatImageEnabled] = usePreference('feature.desktop_pet.chat_image_enabled')
   const [whisperImageEnabled] = usePreference('feature.desktop_pet.whisper_image_enabled')
   const [petScale] = usePreference('feature.desktop_pet.scale')
+  const [autonomyEnabled] = usePreference('feature.desktop_pet.autonomy_enabled')
+  const [autoWander] = usePreference('feature.desktop_pet.auto_wander')
+  const [autonomyIntervalMinutes] = usePreference('feature.desktop_pet.autonomy_interval_minutes')
 
   /**
    * Art comes from a folder per character (`pets/<id>/`), so switching the
@@ -231,6 +255,9 @@ const DesktopPet: React.FC = () => {
   const memeTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   /** Guards the scheduled fidget so it never stacks on top of work. */
   const idleActionTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const activityTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  /** Mirrors `walking` for timers that fire outside a render. */
+  const walkingRef = useRef(false)
 
   useEffect(() => {
     statusRef.current = status
@@ -345,6 +372,7 @@ const DesktopPet: React.FC = () => {
       if (reactionTimer.current) clearTimeout(reactionTimer.current)
       if (memeTimer.current) clearTimeout(memeTimer.current)
       if (idleActionTimer.current) clearTimeout(idleActionTimer.current)
+      if (activityTimer.current) clearTimeout(activityTimer.current)
       if (speechAudioRef.current) {
         speechAudioRef.current.pause()
         speechAudioRef.current = null
@@ -440,6 +468,23 @@ const DesktopPet: React.FC = () => {
     setReaction(pool[Math.floor(Math.random() * pool.length)] ?? null)
     reactionTimer.current = setTimeout(() => setReaction(null), holdMs)
   }, [])
+
+  /**
+   * Run one self-directed activity: a line, a gesture and a prop held next to the
+   * head. Nothing is persisted — the point is that the pet looks alive between
+   * conversations, not that it keeps a diary the user can read.
+   */
+  const doActivity = useCallback(
+    (activity: (typeof ACTIVITIES)[number]) => {
+      const line = pickLine(`pet.act.${activity.id}`)
+      if (line) showBubble(line, 'info', activity.holdMs)
+      setActivityProp(activity.prop)
+      playReaction([activity.reaction], activity.holdMs)
+      if (activityTimer.current) clearTimeout(activityTimer.current)
+      activityTimer.current = setTimeout(() => setActivityProp(null), activity.holdMs)
+    },
+    [pickLine, playReaction, showBubble]
+  )
 
   /** System toast for finished or failed work — the pet is often the only surface on screen. */
   const notify = useCallback(
@@ -851,6 +896,48 @@ const DesktopPet: React.FC = () => {
     }
   }, [idleActions, playReaction])
 
+  /** Ask the service to walk somewhere else on this monitor. */
+  const wanderNow = useCallback(() => {
+    if (sleepingRef.current) return
+    noteActivity()
+    void ipcApi.request('desktop_pet.wander').catch(() => undefined)
+  }, [noteActivity])
+
+  // Self-directed life: every couple of minutes the pet either walks to another spot
+  // or occupies itself with something (eating, reading, writing its diary...). The
+  // delay is randomized around the configured interval so it never looks scheduled.
+  useEffect(() => {
+    if (!autonomyEnabled) return
+    let timer: ReturnType<typeof setTimeout> | null = null
+    const schedule = () => {
+      const base = Math.max(1, Number(autonomyIntervalMinutes) || 3) * 60_000
+      timer = setTimeout(
+        () => {
+          const quiet =
+            !sleepingRef.current &&
+            statusRef.current === 'idle' &&
+            !chatOpenRef.current &&
+            !menuOpenRef.current &&
+            !walkingRef.current
+          if (quiet) {
+            // Alternating walk/activity keeps it from pacing non-stop or standing still.
+            if (autoWander && Math.random() < 0.45) {
+              void ipcApi.request('desktop_pet.wander').catch(() => undefined)
+            } else {
+              doActivity(ACTIVITIES[Math.floor(Math.random() * ACTIVITIES.length)]!)
+            }
+          }
+          schedule()
+        },
+        Math.round(base * (0.6 + Math.random() * 0.8))
+      )
+    }
+    schedule()
+    return () => {
+      if (timer) clearTimeout(timer)
+    }
+  }, [autonomyEnabled, autoWander, autonomyIntervalMinutes, doActivity])
+
   // Corner pinning: re-apply whenever the preference changes, and once on startup so a
   // remembered window position cannot drift away from the chosen corner.
   useEffect(() => {
@@ -1072,6 +1159,17 @@ const DesktopPet: React.FC = () => {
     if (speakStatusEnabled) void speak(line, 'status')
   })
 
+  // Walking edges come from the service, which owns the window movement.
+  useIpcOn('desktop_pet.walk_state', (state) => {
+    walkingRef.current = state.walking
+    setWalking(state.walking)
+    setWalkDir(state.dir)
+    if (state.walking) {
+      setActivityProp(null)
+      scheduleIdle()
+    }
+  })
+
   // ─── Pointer plumbing ────────────────────────────────────────────────────
 
   const handlePointerDown = (event: React.PointerEvent) => {
@@ -1207,13 +1305,15 @@ const DesktopPet: React.FC = () => {
         </div>
       )}
 
-      <div className={reaction ? animation + ' ' + reaction : animation}>
+      {activityProp && !chatOpen && <div className="pet-prop">{activityProp}</div>}
+
+      <div className={[animation, walking ? 'pet-walk' : '', reaction ?? ''].filter(Boolean).join(' ')}>
         <img
           ref={imgRef}
           src={sleeping ? sleepSpriteUrl : spriteUrl}
           alt="desktop pet"
           draggable={false}
-          className="pet-sprite"
+          className={walking && walkDir === 'left' ? 'pet-sprite pet-face-left' : 'pet-sprite'}
         />
       </div>
 
@@ -1226,6 +1326,14 @@ const DesktopPet: React.FC = () => {
               void ipcApi.request('desktop_pet.open_main_window')
             }}>
             {t('pet.menu.open_main')}
+          </button>
+          <button
+            className="pet-menu-item"
+            onClick={() => {
+              closeMenu()
+              wanderNow()
+            }}>
+            {t('pet.menu.walk')}
           </button>
           <button
             className="pet-menu-item"

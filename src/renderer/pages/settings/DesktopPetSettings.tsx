@@ -92,6 +92,9 @@ const DesktopPetSettings: React.FC = () => {
   const [petName, setPetName] = usePreference('feature.desktop_pet.pet_name')
   const [fontFamily, setFontFamily] = usePreference('feature.desktop_pet.font_family')
   const [fontFollowScale, setFontFollowScale] = usePreference('feature.desktop_pet.font_follow_scale')
+  const [autonomyEnabled, setAutonomyEnabled] = usePreference('feature.desktop_pet.autonomy_enabled')
+  const [autoWander, setAutoWander] = usePreference('feature.desktop_pet.auto_wander')
+  const [autonomyInterval, setAutonomyInterval] = usePreference('feature.desktop_pet.autonomy_interval_minutes')
 
   const [physicsEnabled, setPhysicsEnabled] = usePreference('feature.desktop_pet.physics_enabled')
   const [physicsGravity, setPhysicsGravity] = usePreference('feature.desktop_pet.physics_gravity')
@@ -387,6 +390,57 @@ const DesktopPetSettings: React.FC = () => {
             <SettingRow>
               <SettingRowTitle>{t('settings.desktopPet.auto_hide_fullscreen')}</SettingRowTitle>
               <Switch checked={autoHideFullscreen} onCheckedChange={(value) => void setAutoHideFullscreen(value)} />
+            </SettingRow>
+          </SettingGroup>
+
+          <SettingGroup theme={theme}>
+            <SettingTitle>{t('settings.desktopPet.group_autonomy')}</SettingTitle>
+            <SettingDivider />
+            <SettingRow>
+              <SettingRowTitle className="flex items-center gap-1">
+                <span>{t('settings.desktopPet.autonomy_enabled')}</span>
+                <InfoTooltip
+                  content={t('settings.desktopPet.autonomy_enabled_hint')}
+                  placement="right"
+                  iconProps={{ className: 'cursor-pointer' }}
+                />
+              </SettingRowTitle>
+              <Switch checked={autonomyEnabled} onCheckedChange={(value) => void setAutonomyEnabled(value)} />
+            </SettingRow>
+            <SettingDivider />
+            <SettingRow>
+              <SettingRowTitle className="flex items-center gap-1">
+                <span>{t('settings.desktopPet.auto_wander')}</span>
+                <InfoTooltip
+                  content={t('settings.desktopPet.auto_wander_hint')}
+                  placement="right"
+                  iconProps={{ className: 'cursor-pointer' }}
+                />
+              </SettingRowTitle>
+              <Switch
+                checked={autoWander}
+                disabled={!autonomyEnabled}
+                onCheckedChange={(value) => void setAutoWander(value)}
+              />
+            </SettingRow>
+            <SettingDivider />
+            <SettingRow>
+              <SettingRowTitle className="flex items-center gap-1">
+                <span>{t('settings.desktopPet.autonomy_interval_minutes')}</span>
+                <InfoTooltip
+                  content={t('settings.desktopPet.autonomy_interval_minutes_hint')}
+                  placement="right"
+                  iconProps={{ className: 'cursor-pointer' }}
+                />
+              </SettingRowTitle>
+              <SliderField
+                value={Math.round(autonomyInterval)}
+                min={1}
+                max={30}
+                step={1}
+                onChange={(value) => void setAutonomyInterval(value)}
+                format={(value) => t('settings.desktopPet.autonomy_interval_format', { count: value })}
+              />
             </SettingRow>
           </SettingGroup>
 

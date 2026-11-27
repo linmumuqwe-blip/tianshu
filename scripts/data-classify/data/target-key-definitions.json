@@ -1839,6 +1839,27 @@
       "description": "Show a meme sticker next to the pet when it whispers on its own"
     },
     {
+      "targetKey": "feature.desktop_pet.autonomy_enabled",
+      "type": "boolean",
+      "defaultValue": true,
+      "status": "classified",
+      "description": "Let the desktop pet act on its own: wander around and perform idle activities"
+    },
+    {
+      "targetKey": "feature.desktop_pet.auto_wander",
+      "type": "boolean",
+      "defaultValue": true,
+      "status": "classified",
+      "description": "Allow the desktop pet to walk to another spot on screen by itself"
+    },
+    {
+      "targetKey": "feature.desktop_pet.autonomy_interval_minutes",
+      "type": "number",
+      "defaultValue": 3,
+      "status": "classified",
+      "description": "Average minutes between two autonomous desktop pet actions"
+    },
+    {
       "targetKey": "feature.desktop_pet.work_status_enabled",
       "type": "boolean",
       "defaultValue": true,

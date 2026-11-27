@@ -71,6 +71,8 @@ const THROW_SAMPLE_WINDOW_MS = 130
  * stiffness scales with the throw-power preference.
  */
 const DRAG_SPRING_STIFFNESS = 0.24
+/** Walking pace of the pet, in logical pixels per second. */
+const WALK_SPEED_PX_PER_S = 110
 /** A pet held to a screen corner keeps this much margin from the edges. */
 const CORNER_MARGIN = 24
 
@@ -136,6 +138,11 @@ export class DesktopPetService extends BaseService implements Activatable {
   private dragSpringTimer: ReturnType<typeof setInterval> | null = null
   /** Display the pet is confined to when `confine_to_screen` is on. */
   private confineDisplayId: number | null = null
+
+  private walkTimer: ReturnType<typeof setInterval> | null = null
+  private walkVec: { x: number; y: number } | null = null
+  private walkRemaining = 0
+  private walkDir: 'left' | 'right' | null = null
 
   /** Integrator state; null while the sprite is not being thrown. */
   private physicsPos: { x: number; y: number } | null = null
@@ -216,6 +223,7 @@ export class DesktopPetService extends BaseService implements Activatable {
 
   private releaseActivationResources(): void {
     this.stopPetTimers()
+    this.stopWalk(false)
     this.stopPhysics()
     this.stopDragSpring()
     this.dragTarget = null
@@ -495,7 +503,8 @@ export class DesktopPetService extends BaseService implements Activatable {
   dragStart(screenX: number, screenY: number): void {
     const window = this.getPet()
     if (!window || window.isDestroyed()) return
-    // Grabbing a flying pet stops it where it is: the hand wins over momentum.
+    // Grabbing a walking or flying pet stops it where it is: the hand wins.
+    this.stopWalk(false)
     this.stopPhysics()
     const [winX, winY] = window.getPosition()
     this.dragOrigin = { mouseX: screenX, mouseY: screenY, winX, winY }
@@ -527,6 +536,93 @@ export class DesktopPetService extends BaseService implements Activatable {
     if (!throwVelocity) return
     if (!application.get('PreferenceService').get('feature.desktop_pet.physics_enabled')) return
     this.startPhysics(throwVelocity)
+  }
+
+  // ─── Autonomous walking ──────────────────────────────────────────────────
+
+  /**
+   * Walk to a screen position at a steady pace. The window is moved here so the
+   * renderer only has to play the gait; it learns about the edges through
+   * `desktop_pet.walk_state`.
+   */
+  walkTo(target: { x: number; y: number }): void {
+    const window = this.getPet()
+    if (!window || window.isDestroyed()) return
+    this.stopPhysics()
+    this.stopDragSpring()
+    this.clearWalkTimer()
+    const [x, y] = window.getPosition()
+    const bounds = window.getBounds()
+    const area = this.confineArea() ?? screen.getDisplayMatching(bounds).workArea
+    const destination = {
+      x: Math.round(Math.min(Math.max(target.x, area.x), area.x + Math.max(0, area.width - bounds.width))),
+      y: Math.round(Math.min(Math.max(target.y, area.y), area.y + Math.max(0, area.height - bounds.height)))
+    }
+    const dx = destination.x - x
+    const dy = destination.y - y
+    const distance = Math.hypot(dx, dy)
+    if (distance < 2) return
+    this.walkVec = { x: dx / distance, y: dy / distance }
+    this.walkRemaining = distance
+    this.walkDir = dx < 0 ? 'left' : 'right'
+    this.sendWalkState(true)
+    this.walkTimer = setInterval(() => this.stepWalk(), PHYSICS_TICK_MS)
+  }
+
+  /** Pick a random spot in the current work area and walk over there. */
+  wander(): void {
+    const window = this.getPet()
+    if (!window || window.isDestroyed()) return
+    const bounds = window.getBounds()
+    const area = this.confineArea() ?? screen.getDisplayMatching(bounds).workArea
+    const target = {
+      x: area.x + Math.random() * Math.max(0, area.width - bounds.width),
+      y: area.y + Math.random() * Math.max(0, area.height - bounds.height)
+    }
+    this.walkTo(target)
+  }
+
+  private stepWalk(): void {
+    const window = this.getPet()
+    const direction = this.walkVec
+    if (!window || window.isDestroyed() || !direction) {
+      this.stopWalk(true)
+      return
+    }
+    const step = (WALK_SPEED_PX_PER_S * PHYSICS_TICK_MS) / 1000
+    const advance = Math.min(step, this.walkRemaining)
+    this.walkRemaining -= advance
+    const [x, y] = window.getPosition()
+    window.setPosition(Math.round(x + direction.x * advance), Math.round(y + direction.y * advance))
+    if (this.walkRemaining <= 0.5) this.stopWalk(true)
+  }
+
+  private clearWalkTimer(): void {
+    if (this.walkTimer) {
+      clearInterval(this.walkTimer)
+      this.walkTimer = null
+    }
+    this.walkVec = null
+    this.walkRemaining = 0
+  }
+
+  /** Stop walking; `notify` is false when the caller is about to start a new walk. */
+  private stopWalk(notify: boolean): void {
+    const wasWalking = this.walkTimer !== null || this.walkRemaining > 0
+    this.clearWalkTimer()
+    if (notify && wasWalking) this.sendWalkState(false)
+    if (!notify) this.walkDir = null
+  }
+
+  private sendWalkState(walking: boolean): void {
+    const windowId = this.windowId
+    if (!windowId) return
+    const window = application.get('WindowManager').getWindow(windowId)
+    if (!window || window.isDestroyed()) return
+    application.get('IpcApiService').send(windowId, 'desktop_pet.walk_state', {
+      walking,
+      dir: this.walkDir ?? 'right'
+    })
   }
 
   // ─── Spring follow ───────────────────────────────────────────────────────
@@ -664,6 +760,7 @@ export class DesktopPetService extends BaseService implements Activatable {
   private startPhysics(velocity: { x: number; y: number }): void {
     const window = this.getPet()
     if (!window || window.isDestroyed()) return
+    this.stopWalk(false)
     const [x, y] = window.getPosition()
     this.physicsPos = { x, y }
     this.physicsVel = { ...velocity }
@@ -775,6 +872,7 @@ export class DesktopPetService extends BaseService implements Activatable {
     const right = area.x + area.width - bounds.width - CORNER_MARGIN
     const top = area.y + CORNER_MARGIN
     const bottom = area.y + area.height - bounds.height - CORNER_MARGIN
+    this.stopWalk(false)
     this.stopPhysics()
     const x = normalized.endsWith('left') ? left : right
     const y = normalized.startsWith('top') ? top : bottom

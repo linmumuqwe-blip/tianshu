@@ -33,6 +33,13 @@ export const desktopPetRequestSchemas = {
   }),
   'desktop_pet.drag_end': defineRoute({ input: z.void(), output: z.void() }),
   'desktop_pet.open_main_window': defineRoute({ input: z.void(), output: z.void() }),
+  // Autonomous movement: the renderer decides when the pet should move, the service
+  // owns the window so the gait can be animated without a second clock in the renderer.
+  'desktop_pet.wander': defineRoute({ input: z.void(), output: z.void() }),
+  'desktop_pet.walk_to': defineRoute({
+    input: z.object({ x: z.number(), y: z.number() }),
+    output: z.void()
+  }),
   // Glue the pet to a screen corner; `none` is a no-op so the window stays put.
   'desktop_pet.snap_corner': defineRoute({
     input: z.object({
@@ -72,4 +79,6 @@ export type DesktopPetEventSchemas = {
   // Busy/idle edges of the app's own model calls and agent turns. Downloads and
   // installs arrive through trace_progress instead.
   'desktop_pet.ai_activity': { active: boolean }
+  // Walking edges, so the sprite can switch to its gait and face the right way.
+  'desktop_pet.walk_state': { walking: boolean; dir: 'left' | 'right' }
 }
