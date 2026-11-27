@@ -240,15 +240,15 @@ artifactBuildCompleted: scripts/packaging/artifact-build-completed.js
 releaseInfo:
   releaseNotes: |-
     <!--LANG:en-->
-    Tianshu 2.2.40 - The desktop pet now plays real video animations
+    Tianshu 2.2.41 - Full video animation set for the desktop pet
 
-    - Five VP9-alpha video clips integrated: idle loop, walk, greet, hop and dance
-    - Videos take over automatically with cross-fade; frame clips remain as fallback
-    - Verified on-device: seamless idle loop, click-to-greet and walk takeover
+    - All 30 VP9-alpha video clips delivered and integrated (idle, walk, sleep, eat, read and more)
+    - The pet now lives: idle looks around, works, reads, writes, eats and takes phone calls
+    - One-off reactions (happy, sad, angry, shy, cheer, spin and more) all upgraded to real video
     <!--LANG:zh-CN-->
-    天枢 2.2.40 - 桌宠用上真视频动画
+    天枢 2.2.41 - 桌宠视频动画全套上线
 
-    - 接入首批 5 段 VP9 alpha 视频片段：待机主循环、走路、打招呼、跳一下、宅舞
-    - 视频自动顶替逐帧片段并交叉淡化换段；逐帧动画保留为回落通道
-    - 真机验证：视频待机无缝循环、点击插播打招呼、走路时视频接管
+    - 30 段 VP9 alpha 视频全部交付接入：待机张望、睡觉、忙碌、拖拽、读书、写字、吃饭、打电话等
+    - 桌宠会过日子了：空闲张望、干活、看书、写字、吃饭、接电话
+    - 单次表演动作（开心/生气/难过/害羞/欢呼/转圈等）全部升级为真视频
     <!--LANG:END-->
