@@ -239,4 +239,4 @@ afterSign: scripts/packaging/notarize.js
 artifactBuildCompleted: scripts/packaging/artifact-build-completed.js
 releaseInfo:
   releaseNotes: |-
-    <!--LANG:en-->Tianshu 2.2.38 - The pet got its full P1 expression set. Fourteen frame-animated clips land: two new idle breaths, busy/done/error task states, and the whole interaction family (wave, tilt, peek, squish, stretch, sway, look, surprise, greet). Idle now drifts between variants so it never loops one breath forever.<!--LANG:zh-CN-->天枢 2.2.38 - 桌宠 P1 动作全套到货。14 个逐帧片段上线：两段新待机呼吸、忙碌/完成/出错任务状态，以及整套交互动作（挥手、歪头、探头、挤压、伸懒腰、摇摆、张望、惊吓、打招呼）。待机会在多个片段间自然轮换，不再永远重复同一次呼吸。<!--LANG:END-->
+    <!--LANG:en-->Tianshu 2.2.39 - The pet player learned video. Delivered VP9 alpha webm clips now replace their sprite-sheet siblings automatically, crossfading between two stacked video layers so a clip switch never flashes an empty frame. The renderer also ships the delivery validator for the animation batches.<!--LANG:zh-CN-->天枢 2.2.39 - 桌宠播放器支持视频。已交付的 VP9 透明 webm 片段会自动顶替同编号的逐帧片段，两层视频交叉淡化切换，换片段时再也不会闪空帧。同时内置动画批次交付的验收脚本。<!--LANG:END-->

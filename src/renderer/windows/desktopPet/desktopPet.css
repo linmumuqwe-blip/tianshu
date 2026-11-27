@@ -651,6 +651,23 @@ body {
   height: 100%;
 }
 
+/* Video clips play through a stacked pair; the hook swaps opacity in one transition
+   so a clip switch never flashes an empty layer. */
+.pet-clip-video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  opacity: 0;
+  transition: opacity 0.18s ease;
+  pointer-events: none;
+}
+
+.pet-clip-video.is-hidden {
+  transition: none;
+}
+
 /* The artwork pack may be missing (a stripped build): the static sprite then stays up
  * and nothing else has to change. */
 .pet-clip-fallback.is-hidden {

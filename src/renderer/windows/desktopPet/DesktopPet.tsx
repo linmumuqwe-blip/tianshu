@@ -14,9 +14,10 @@ import { CLICK_ACTION_IDS, FIDGET_ACTION_IDS, getPetAction, pickAutonomousAction
 import type { PetLineKey } from './petAssets'
 import { MEMES, MEME_URLS, PET_MANIFESTS, PET_SPRITES, memePrompt, pickMemeByText } from './petAssets'
 import { BLINK_DURATION_MS, BLINK_FRAMES, eyeLidStyle, PET_EYES, sampleSkinTone } from './petBlink'
-import { hasPetClip, preloadClips } from './petClips'
+import { clipSource, hasPetClip, preloadClips } from './petClips'
 import { usePetClip } from './usePetClip'
 import { usePetMotion } from './usePetMotion'
+import { usePetVideo } from './usePetVideo'
 
 /** Coarse activity state the sprite can express. */
 type PetStatus = 'idle' | 'busy' | 'done' | 'error'
@@ -259,6 +260,9 @@ const DesktopPet: React.FC = () => {
    * it has to stay the same element whether a clip or the static fallback is drawn. */
   const spriteBoxRef = useRef<HTMLDivElement>(null)
   const clipCanvasRef = useRef<HTMLCanvasElement>(null)
+  /** The two stacked video layers a video clip crossfades between. */
+  const videoBackRef = useRef<HTMLVideoElement>(null)
+  const videoFrontRef = useRef<HTMLVideoElement>(null)
   /** One lid per eye; their scaleY is what a blink animates. */
   const lidRefs = useRef<(HTMLDivElement | null)[]>([])
   /** Motion layers: the body carries hops, the squash layer carries the pose, and the
@@ -274,7 +278,30 @@ const DesktopPet: React.FC = () => {
    * a limb is strictly worse than playing the frame the artist already drew.
    */
   const clip = usePetClip({ canvas: clipCanvasRef })
-  const { play: playClip } = clip
+  const video = usePetVideo({ back: videoBackRef, front: videoFrontRef })
+  // Destructure before wrapping: the hook objects are re-memoized whenever their
+  // internal playback state flips, so depending on them here would re-create
+  // playClip (and re-dispatch the effect below) on every ready/playing transition.
+  const { play: playFrames, stop: stopFrames } = clip
+  const { play: playVideo, stop: stopVideo } = video
+
+  /**
+   * One dispatch for both backends: a delivered video wins over the sprite sheet of
+   * the same id, everything else keeps playing frames. The signature matches, so the
+   * state machine below cannot tell — or care — which backend is drawing.
+   */
+  const playClip = useCallback(
+    (id: string, onEnded?: () => void) => {
+      if (clipSource(id) === 'video') {
+        stopFrames()
+        playVideo(id, onEnded)
+      } else {
+        stopVideo()
+        playFrames(id, onEnded)
+      }
+    },
+    [playFrames, playVideo, stopFrames, stopVideo]
+  )
 
   /**
    * The loop the current state wants, in priority order. A missing clip (a batch that
@@ -293,6 +320,9 @@ const DesktopPet: React.FC = () => {
     if (walking && hasPetClip('walk')) return 'walk'
     if (status === 'busy' && hasPetClip('busy')) return 'busy'
     if ((status === 'done' || status === 'error') && hasPetClip(status)) return status
+    // A delivered video idle owns the resting loop: a 10s performance beats the
+    // twelve-frame breath, so it outranks the PNG variants whenever it exists.
+    if (hasPetClip('idle_main')) return 'idle_main'
     if (hasPetClip(idleClipId)) return idleClipId
     return hasPetClip('idle_a') ? 'idle_a' : null
   }, [dragging, sleeping, walking, status, idleClipId])
@@ -342,6 +372,7 @@ const DesktopPet: React.FC = () => {
   // switch (walk, sleep, drag) does not show the static fallback for a frame.
   useEffect(() => {
     preloadClips([
+      'idle_main',
       'idle_a',
       'idle_b',
       'idle_c',
@@ -1561,11 +1592,14 @@ const DesktopPet: React.FC = () => {
 
   // The walk clip draws the steps itself; the CSS gait only covers batches that have no
   // walk sheet yet. Mirroring stays here because it is a whole-body flip, not art.
-  const gaitClass = walking && !sleeping && !(clip.ready && baseClip === 'walk') ? 'pet-gait pet-walk' : 'pet-gait'
+  // The canvas and the video layers are mutually exclusive: exactly one backend owns
+  // the pixels, so neither can faintly show through while the other plays.
+  const backend: 'video' | 'frames' | null = video.ready ? 'video' : clip.ready ? 'frames' : null
+  const gaitClass = walking && !sleeping && !(backend && baseClip === 'walk') ? 'pet-gait pet-walk' : 'pet-gait'
   const spriteBoxClass = [
     'pet-sprite-box',
     walking && walkDir === 'left' ? 'pet-face-left' : '',
-    clip.ready ? 'pet-clip-on' : ''
+    backend ? 'pet-clip-on' : ''
   ]
     .filter(Boolean)
     .join(' ')
@@ -1642,9 +1676,29 @@ const DesktopPet: React.FC = () => {
                     src={sleeping ? sleepSpriteUrl : spriteUrl}
                     alt="desktop pet"
                     draggable={false}
-                    className={clip.ready ? 'pet-sprite pet-clip-fallback is-hidden' : 'pet-sprite pet-clip-fallback'}
+                    className={backend ? 'pet-sprite pet-clip-fallback is-hidden' : 'pet-sprite pet-clip-fallback'}
                   />
-                  <canvas ref={clipCanvasRef} className="pet-sprite pet-clip-canvas" aria-hidden="true" />
+                  <canvas
+                    ref={clipCanvasRef}
+                    className={
+                      backend === 'frames' ? 'pet-sprite pet-clip-canvas' : 'pet-sprite pet-clip-canvas is-hidden'
+                    }
+                    aria-hidden="true"
+                  />
+                  {/* VP9 alpha webm layers: the hook fades between the pair, so a clip
+                      switch never shows a blank frame while the next webm decodes. */}
+                  <video
+                    ref={videoBackRef}
+                    className={backend === 'video' ? 'pet-clip-video' : 'pet-clip-video is-hidden'}
+                    muted
+                    playsInline
+                  />
+                  <video
+                    ref={videoFrontRef}
+                    className={backend === 'video' ? 'pet-clip-video' : 'pet-clip-video is-hidden'}
+                    muted
+                    playsInline
+                  />
                   {/* Skin-toned lids over the eyes. They stay closed (scaleY 0) until the blink
                       timer runs, so the idle loop can never make the pet look like it twitches. */}
                   {petEyes.map((eye, index) => (

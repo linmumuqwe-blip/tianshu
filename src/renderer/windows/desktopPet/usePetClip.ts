@@ -166,6 +166,10 @@ export function usePetClip({ canvas }: UsePetClipOptions): UsePetClipApi {
     cancelLoop()
     endedRef.current = null
     setPlaying(false)
+    // Clear ownership as well: the component derives which backend is on screen from
+    // ready/clipId, so a stopped backend must not keep claiming the pixels.
+    setClipId(null)
+    setReady(false)
   }, [cancelLoop])
 
   // The pet window is resizable (scale preference), so the backing store follows the
