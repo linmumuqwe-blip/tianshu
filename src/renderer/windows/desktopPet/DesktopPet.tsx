@@ -13,7 +13,17 @@ import type { PetAction } from './petActions'
 import { CLICK_ACTION_IDS, FIDGET_ACTION_IDS, getPetAction, pickAutonomousAction } from './petActions'
 import type { PetLineKey } from './petAssets'
 import { MEMES, MEME_URLS, PET_MANIFESTS, PET_SPRITES, memePrompt, pickMemeByText } from './petAssets'
-import { BLINK_DURATION_MS, BLINK_FRAMES, eyeLidStyle, PET_EYES, sampleSkinTone } from './petBlink'
+import {
+  BLINK_DURATION_MS,
+  BLINK_FRAMES,
+  eyeLidStyle,
+  PET_EYES,
+  PET_LASH_PATH,
+  PET_LID_BLUR,
+  PET_LID_PATH,
+  sampleSkinTone,
+  shadedTone
+} from './petBlink'
 import { clipSource, hasPetClip, preloadClips } from './petClips'
 import { usePetClip } from './usePetClip'
 import { usePetMotion } from './usePetMotion'
@@ -171,6 +181,8 @@ const DesktopPet: React.FC = () => {
   const [actionClip, setActionClip] = useState<string | null>(null)
   /** Skin tone painted on the blink lids, sampled from the sprite so it blends in. */
   const [lidTone, setLidTone] = useState('#f6dfe6')
+  /** A slightly darker cut of the same tone shades the lid's closing edge. */
+  const lidShade = useMemo(() => shadedTone(lidTone), [lidTone])
 
   const [sleepEnabled] = usePreference('feature.desktop_pet.sleep_enabled')
   const [sleepIdleMinutes] = usePreference('feature.desktop_pet.sleep_idle_minutes')
@@ -264,7 +276,7 @@ const DesktopPet: React.FC = () => {
   const videoBackRef = useRef<HTMLVideoElement>(null)
   const videoFrontRef = useRef<HTMLVideoElement>(null)
   /** One lid per eye; their scaleY is what a blink animates. */
-  const lidRefs = useRef<(HTMLDivElement | null)[]>([])
+  const lidRefs = useRef<(SVGSVGElement | null)[]>([])
   /** Motion layers: the body carries hops, the squash layer carries the pose, and the
    * shadow shrinks as the pet leaves the floor. One animation owner per layer means no
    * two beats ever fight over the same transform. */
@@ -1106,9 +1118,9 @@ const DesktopPet: React.FC = () => {
   }, [idleActions, playAction])
 
   // Blinking on its own slow clock. A blink is an event, not a loop pose: the idle clip
-  // repeats every 1.5 s, so a blink baked into it would fire 40 times a minute. Here the
-  // lids stay shut for 170 ms on an interval measured in minutes (setting), with two
-  // quick closures per event so it reads as a real blink rather than a glitch.
+  // repeats every 1.5 s, so a blink baked into it would fire 40 times a minute. Each
+  // blink snaps shut, rests for a beat and reopens slower (240 ms total), and the
+  // schedule fires two quick closures per event so it reads as a real blink.
   useEffect(() => {
     if (!blinkEnabled) return
     const minutes = Number(blinkIntervalMinutes)
@@ -1709,18 +1721,37 @@ const DesktopPet: React.FC = () => {
                     playsInline
                   />
                   {/* Skin-toned lids over the eyes. They stay closed (scaleY 0) until the blink
-                      timer runs, so the idle loop can never make the pet look like it twitches. */}
+                      timer runs, so the idle loop can never make the pet look like it twitches.
+                      Each lid is an SVG: a feathered skin patch whose closing edge is a shallow
+                      arc, a soft shade along that edge, and a crescent lash line — so a blink
+                      reads as an eyelid folding down, not a sticker sliding over the eye. */}
                   {petEyes.map((eye, index) => (
-                    <div
+                    <svg
                       key={`lid-${index}`}
                       ref={(node) => {
                         lidRefs.current[index] = node
                       }}
                       className={`pet-lid${sleeping ? ' is-closed' : ''}`}
                       aria-hidden="true"
-                      style={{ ...eyeLidStyle(eye), background: lidTone }}>
-                      <span className="pet-lid-line" />
-                    </div>
+                      style={eyeLidStyle(eye)}
+                      viewBox="0 0 100 100"
+                      preserveAspectRatio="none">
+                      <defs>
+                        <linearGradient id={`pet-lid-shade-${index}`} x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="0.55" stopColor={lidTone} />
+                          <stop offset="1" stopColor={lidShade} />
+                        </linearGradient>
+                        <filter id={`pet-lid-soft-${index}`} x="-30%" y="-30%" width="160%" height="160%">
+                          <feGaussianBlur stdDeviation={PET_LID_BLUR} />
+                        </filter>
+                      </defs>
+                      <path
+                        d={PET_LID_PATH}
+                        fill={`url(#pet-lid-shade-${index})`}
+                        filter={`url(#pet-lid-soft-${index})`}
+                      />
+                      <path className="pet-lid-lash" d={PET_LASH_PATH} />
+                    </svg>
                   ))}
                 </div>
               </div>

@@ -240,9 +240,13 @@ artifactBuildCompleted: scripts/packaging/artifact-build-completed.js
 releaseInfo:
   releaseNotes: |-
     <!--LANG:en-->
-    Tianshu 2.2.42 - A gentler good night, build 49
+    Tianshu 2.2.43
 
-    The desktop pet closes its eyes properly now. Sleep folds a soft upper eyelid down over the artwork (no more rough painted shut-eyes), blinking uses the same top-down fold, and waking up eases the eyes back open.<!--LANG:zh-CN-->
-    天枢 2.2.42 - 更温柔的闭眼，build 49
+    Desktop pet blinks remade: each lid is now an SVG with a feathered skin patch, an arc-shaped closing edge and a crescent lash line, and blinks snap shut and reopen on a natural three-phase curve instead of squishing.
 
-    桌宠闭眼重做：睡觉时由程序绘制上眼睑柔和合眼，盖住动画素材里生硬的闭眼线；眨眼同步改为上睑下合，醒来睁眼也有过渡。<!--LANG:END-->
+    <!--LANG:zh-CN-->
+    天枢 2.2.43
+
+    桌宠眨眼重做：眼睑改为 SVG 绘制——羽化皮肤贴片、弧形闭合缘、月牙形睫毛线，眨眼按「快合-停顿-慢开」三段节奏进行，不再像整块皮往下压。
+
+    <!--LANG:END-->

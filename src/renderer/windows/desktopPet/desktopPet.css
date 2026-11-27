@@ -686,7 +686,8 @@ body {
    animated by the blink timer only, so nothing here runs while the pet is idle. */
 .pet-lid {
   position: absolute;
-  border-radius: 50%;
+  display: block;
+  overflow: visible;
   pointer-events: none;
   transform: scaleY(0);
   transform-origin: 50% 0%;
@@ -698,15 +699,15 @@ body {
   transform: scaleY(1);
   transition: transform 0.45s ease-in;
 }
-.pet-lid-line {
-  position: absolute;
-  left: 9%;
-  right: 9%;
-  bottom: 6%;
-  height: 9%;
-  border-radius: 999px;
-  background: rgba(0, 0, 0, 0.26);
-  pointer-events: none;
+/* The lash line is a crescent path inside the lid SVG: tapered at the corners,
+   fuller in the middle, riding the arc of the closing edge. Sleep presses it a
+   little darker so the closed eye still reads as drawn, not erased. */
+.pet-lid-lash {
+  fill: rgba(74, 54, 68, 0.6);
+  transition: fill 0.45s ease-in;
+}
+.pet-lid.is-closed .pet-lid-lash {
+  fill: rgba(74, 54, 68, 0.75);
 }
 
 /* Menu entry that opens the performance page, and its disclosure arrow. */
