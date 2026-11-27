@@ -88,6 +88,8 @@ const DesktopPetSettings: React.FC = () => {
   const [bubbleFontSize, setBubbleFontSize] = usePreference('feature.desktop_pet.bubble_font_size')
   const [cornerPosition, setCornerPosition] = usePreference('feature.desktop_pet.corner_position')
   const [idleActions, setIdleActions] = usePreference('feature.desktop_pet.idle_actions')
+  const [blinkEnabled, setBlinkEnabled] = usePreference('feature.desktop_pet.blink_enabled')
+  const [blinkInterval, setBlinkInterval] = usePreference('feature.desktop_pet.blink_interval_minutes')
   const [petId, setPetId] = usePreference('feature.desktop_pet.pet_id')
   const [petName, setPetName] = usePreference('feature.desktop_pet.pet_name')
   const [fontFamily, setFontFamily] = usePreference('feature.desktop_pet.font_family')
@@ -272,6 +274,41 @@ const DesktopPetSettings: React.FC = () => {
                 format={(value) => `${value}px`}
               />
             </SettingRow>
+            <SettingDivider />
+            <SettingRow>
+              <SettingRowTitle className="flex items-center gap-1">
+                <span>{t('settings.desktopPet.blink_enabled')}</span>
+                <InfoTooltip
+                  content={t('settings.desktopPet.blink_enabled_hint')}
+                  placement="right"
+                  iconProps={{ className: 'cursor-pointer' }}
+                />
+              </SettingRowTitle>
+              <Switch checked={blinkEnabled} onCheckedChange={(value) => void setBlinkEnabled(value)} />
+            </SettingRow>
+            {blinkEnabled && (
+              <>
+                <SettingDivider />
+                <SettingRow>
+                  <SettingRowTitle className="flex items-center gap-1">
+                    <span>{t('settings.desktopPet.blink_interval_minutes')}</span>
+                    <InfoTooltip
+                      content={t('settings.desktopPet.blink_interval_minutes_hint')}
+                      placement="right"
+                      iconProps={{ className: 'cursor-pointer' }}
+                    />
+                  </SettingRowTitle>
+                  <SliderField
+                    value={Math.round(blinkInterval)}
+                    min={1}
+                    max={30}
+                    step={1}
+                    onChange={(value) => void setBlinkInterval(value)}
+                    format={(value) => t('settings.desktopPet.blink_interval_value', { minutes: value })}
+                  />
+                </SettingRow>
+              </>
+            )}
             <SettingDivider />
             <SettingRow>
               <SettingRowTitle className="flex items-center gap-1">

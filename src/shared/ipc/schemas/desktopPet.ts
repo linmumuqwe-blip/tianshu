@@ -55,6 +55,9 @@ export const desktopPetRequestSchemas = {
     }),
     output: z.void()
   }),
+  // Menu item "back to the starting spot": undoes a drag that parked the pet off
+  // screen or in a corner the user cannot reach.
+  'desktop_pet.reset_position': defineRoute({ input: z.void(), output: z.void() }),
   // A pet-originated toast. Routed through the service because it decides whether the
   // app currently has focus and must therefore stay quiet.
   'desktop_pet.notify': defineRoute({

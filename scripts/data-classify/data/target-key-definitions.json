@@ -2000,6 +2000,20 @@
       "description": "Let the idle desktop pet stretch, look around and do small random gestures"
     },
     {
+      "targetKey": "feature.desktop_pet.blink_enabled",
+      "type": "boolean",
+      "defaultValue": true,
+      "status": "classified",
+      "description": "Let the desktop pet blink on its own slow schedule"
+    },
+    {
+      "targetKey": "feature.desktop_pet.blink_interval_minutes",
+      "type": "number",
+      "defaultValue": 3,
+      "status": "classified",
+      "description": "Minutes between two desktop pet blinks (1 - 30)"
+    },
+    {
       "targetKey": "topic.naming.enabled",
       "type": "boolean",
       "defaultValue": false,

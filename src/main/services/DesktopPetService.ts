@@ -1043,6 +1043,24 @@ export class DesktopPetService extends BaseService implements Activatable {
   }
 
   /**
+   * Menu action "back to the starting spot": bottom-right of the primary monitor,
+   * clear of the taskbar. This is also the way out when a drag left the window
+   * somewhere the user cannot reach it any more.
+   */
+  resetPosition(): void {
+    const window = this.getPet()
+    if (!window || window.isDestroyed()) return
+    const area = screen.getPrimaryDisplay().workArea
+    const bounds = window.getBounds()
+    this.stopWalk(false)
+    this.stopPhysics()
+    window.setPosition(
+      Math.round(area.x + area.width - bounds.width - CORNER_MARGIN * 2),
+      Math.round(area.y + area.height - bounds.height - CORNER_MARGIN * 2)
+    )
+  }
+
+  /**
    * System toast for the pet. Unlike a renderer-side `notification.send`, this knows
    * whether the app is in the foreground, so `notify_when_focused = false` can stay
    * quiet while the user is already looking at the window.

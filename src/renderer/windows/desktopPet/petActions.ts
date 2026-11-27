@@ -568,6 +568,24 @@ export const PET_ACTIONS: PetAction[] = [
     beats: hopBeats(30, 760)
   },
   {
+    // Applause is its own action, not a second name for cheer: clapping is a short
+    // rhythmic squash on the spot, so it reads as "well done" instead of a jump.
+    id: 'clap',
+    prop: '👏',
+    line: 'clap',
+    holdMs: 2600,
+    weight: 3,
+    beats: [
+      ...hopBeats(5, 240),
+      ...hopBeats(5, 240),
+      ...hopBeats(5, 240),
+      squash(
+        [{ transform: 'scale(1, 1)' }, { transform: 'scale(1.07, 0.94)', offset: 0.5 }, { transform: 'scale(1, 1)' }],
+        420
+      )
+    ]
+  },
+  {
     id: 'shrug',
     prop: '🤷',
     line: 'shrug',

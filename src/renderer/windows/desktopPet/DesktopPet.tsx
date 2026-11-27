@@ -13,6 +13,7 @@ import type { PetAction } from './petActions'
 import { CLICK_ACTION_IDS, FIDGET_ACTION_IDS, getPetAction, pickAutonomousAction } from './petActions'
 import type { PetLineKey } from './petAssets'
 import { MEMES, MEME_URLS, PET_MANIFESTS, PET_SPRITES, memePrompt, pickMemeByText } from './petAssets'
+import { BLINK_DURATION_MS, BLINK_FRAMES, eyeLidStyle, PET_EYES, sampleSkinTone } from './petBlink'
 import { hasPetClip, preloadClips } from './petClips'
 import { usePetClip } from './usePetClip'
 import { usePetMotion } from './usePetMotion'
@@ -77,6 +78,13 @@ function isCorner(value: unknown): value is Corner {
   return typeof value === 'string' && (CORNERS as readonly string[]).includes(value)
 }
 
+/**
+ * Actions offered by the menu's "perform" page. They are the heavy, legible ones —
+ * spinning, clapping, writing, eating — because a menu pick should visibly do
+ * something, unlike the subtle micro-gestures the pet uses on its own.
+ */
+const PERFORM_ACTIONS = ['spin', 'clap', 'diary', 'eat', 'dance', 'greet'] as const
+
 /** Prompts written for the model follow the UI language, not the build language. */
 function prefersChinese(language: string | undefined): boolean {
   return (language ?? 'zh').toLowerCase().startsWith('zh')
@@ -134,6 +142,8 @@ function releaseSpeech(session: { sessionId: string; outputId: string | null }):
 const DesktopPet: React.FC = () => {
   const { t, i18n } = useTranslation()
   const [menuOpen, setMenuOpen] = useState(false)
+  /** Main menu page, or the submenu that picks one performance. */
+  const [menuPage, setMenuPage] = useState<'main' | 'perform'>('main')
   const [bounce, setBounce] = useState(false)
   const [status, setStatus] = useState<PetStatus>('idle')
   const [sleeping, setSleeping] = useState(false)
@@ -153,6 +163,8 @@ const DesktopPet: React.FC = () => {
   const [dragging, setDragging] = useState(false)
   /** One-shot clip currently overriding the state loop (hop, dizzy...); clears itself. */
   const [actionClip, setActionClip] = useState<string | null>(null)
+  /** Skin tone painted on the blink lids, sampled from the sprite so it blends in. */
+  const [lidTone, setLidTone] = useState('#f6dfe6')
 
   const [sleepEnabled] = usePreference('feature.desktop_pet.sleep_enabled')
   const [sleepIdleMinutes] = usePreference('feature.desktop_pet.sleep_idle_minutes')
@@ -190,6 +202,8 @@ const DesktopPet: React.FC = () => {
   const [interactiveEnabled] = usePreference('feature.desktop_pet.interactive_enabled')
   const [followMouse] = usePreference('feature.desktop_pet.follow_mouse')
   const [hideAndSeek] = usePreference('feature.desktop_pet.hide_and_seek')
+  const [blinkEnabled] = usePreference('feature.desktop_pet.blink_enabled')
+  const [blinkIntervalMinutes] = usePreference('feature.desktop_pet.blink_interval_minutes')
 
   /**
    * Art comes from a folder per character (`pets/<id>/`), so switching the
@@ -201,6 +215,22 @@ const DesktopPet: React.FC = () => {
   const petSprites = PET_SPRITES[selectedPetId]
   const spriteUrl = petSprites?.pet ?? petImage
   const sleepSpriteUrl = petSprites?.sleep ?? spriteUrl
+  /** Eyes in sprite coordinates; lids are positioned against the same 600x700 grid. */
+  const petEyes = useMemo(() => PET_EYES[selectedPetId] ?? PET_EYES.whale ?? [], [selectedPetId])
+
+  // The lid has to be the colour of the face it covers. Sampling the ring around an
+  // eye keeps working when a new character arrives with different art.
+  useEffect(() => {
+    let cancelled = false
+    const first = petEyes[0]
+    if (!first) return
+    void sampleSkinTone(spriteUrl, first).then((tone) => {
+      if (!cancelled) setLidTone(tone)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [petEyes, spriteUrl])
 
   /** A line from the character manifest, with the i18n catalog as fallback. */
   const manifestLine = (key: PetLineKey): string | null => {
@@ -224,6 +254,8 @@ const DesktopPet: React.FC = () => {
    * it has to stay the same element whether a clip or the static fallback is drawn. */
   const spriteBoxRef = useRef<HTMLDivElement>(null)
   const clipCanvasRef = useRef<HTMLCanvasElement>(null)
+  /** One lid per eye; their scaleY is what a blink animates. */
+  const lidRefs = useRef<(HTMLDivElement | null)[]>([])
   /** Motion layers: the body carries hops, the squash layer carries the pose, and the
    * shadow shrinks as the pet leaves the floor. One animation owner per layer means no
    * two beats ever fight over the same transform. */
@@ -975,9 +1007,46 @@ const DesktopPet: React.FC = () => {
     }
   }, [idleActions, playAction])
 
-  // Blinking, ear flicks and tail sway used to come from the paper-doll rig on a random
-  // clock. They now live inside the idle clip the artist drew, so there is nothing to
-  // schedule here; the idle loop carries them at its own rhythm.
+  // Blinking on its own slow clock. A blink is an event, not a loop pose: the idle clip
+  // repeats every 1.5 s, so a blink baked into it would fire 40 times a minute. Here the
+  // lids stay shut for 170 ms on an interval measured in minutes (setting), with two
+  // quick closures per event so it reads as a real blink rather than a glitch.
+  useEffect(() => {
+    if (!blinkEnabled) return
+    const minutes = Number(blinkIntervalMinutes)
+    if (!Number.isFinite(minutes) || minutes <= 0) return
+    let first: ReturnType<typeof setTimeout> | null = null
+    let second: ReturnType<typeof setTimeout> | null = null
+    const blinkOnce = () => {
+      for (const lid of lidRefs.current) {
+        if (!lid) continue
+        try {
+          lid.animate(BLINK_FRAMES, { duration: BLINK_DURATION_MS, easing: 'ease-in-out' })
+        } catch {
+          // A cancelled animation is harmless; the next blink just starts another.
+        }
+      }
+    }
+    const schedule = () => {
+      const base = Math.max(1, minutes) * 60_000
+      // Jitter keeps it from ticking like a metronome.
+      first = setTimeout(
+        () => {
+          if (!sleepingRef.current && !chatOpenRef.current) {
+            blinkOnce()
+            second = setTimeout(blinkOnce, 240)
+          }
+          schedule()
+        },
+        Math.round(base * (0.7 + Math.random() * 0.6))
+      )
+    }
+    schedule()
+    return () => {
+      if (first) clearTimeout(first)
+      if (second) clearTimeout(second)
+    }
+  }, [blinkEnabled, blinkIntervalMinutes, petEyes])
 
   /** Ask the service to walk somewhere else on this monitor. */
   const wanderNow = useCallback(() => {
@@ -1375,6 +1444,19 @@ const DesktopPet: React.FC = () => {
     setChatInput('')
   }
 
+  /** Run one menu-picked performance, waking the pet first so it is not a sleep mumble. */
+  const performAction = (id: string) => {
+    closeMenu()
+    if (sleepingRef.current) {
+      wakeUp(false)
+      scheduleIdle()
+    } else {
+      noteActivity()
+    }
+    const action = getPetAction(id)
+    if (action) doActivity(action)
+  }
+
   const handleContextMenu = (event: React.MouseEvent) => {
     event.preventDefault()
     // Waking here would make the "叫醒它" menu entry unreachable: a sleeping pet keeps
@@ -1383,6 +1465,8 @@ const DesktopPet: React.FC = () => {
     // Keep the ref in sync with the click that opened the menu: a menu action may run
     // before React commits the state and its syncing effect (see the whisper guard).
     menuOpenRef.current = !menuOpen
+    // Every open starts on the main page; a stale submenu would greet the user.
+    setMenuPage('main')
     setMenuOpen((open) => !open)
   }
 
@@ -1501,6 +1585,19 @@ const DesktopPet: React.FC = () => {
                     className={clip.ready ? 'pet-sprite pet-clip-fallback is-hidden' : 'pet-sprite pet-clip-fallback'}
                   />
                   <canvas ref={clipCanvasRef} className="pet-sprite pet-clip-canvas" aria-hidden="true" />
+                  {/* Skin-toned lids over the eyes. They stay closed (scaleY 0) until the blink
+                      timer runs, so the idle loop can never make the pet look like it twitches. */}
+                  {petEyes.map((eye, index) => (
+                    <div
+                      key={`lid-${index}`}
+                      ref={(node) => {
+                        lidRefs.current[index] = node
+                      }}
+                      className="pet-lid"
+                      aria-hidden="true"
+                      style={{ ...eyeLidStyle(eye), background: lidTone }}
+                    />
+                  ))}
                 </div>
               </div>
             </div>
@@ -1510,59 +1607,88 @@ const DesktopPet: React.FC = () => {
 
       {menuOpen && (
         <div className="pet-menu">
-          <button
-            className="pet-menu-item"
-            onClick={() => {
-              closeMenu()
-              void ipcApi.request('desktop_pet.open_main_window')
-            }}>
-            {t('pet.menu.open_main')}
-          </button>
-          <button
-            className="pet-menu-item"
-            onClick={() => {
-              closeMenu()
-              wanderNow()
-            }}>
-            {t('pet.menu.walk')}
-          </button>
-          <button
-            className="pet-menu-item"
-            onClick={() => {
-              closeMenu()
-              void runWhisper('manual')
-            }}>
-            {t('pet.menu.whisper')}
-          </button>
-          <button
-            className="pet-menu-item"
-            onClick={() => {
-              closeMenu()
-              if (sleepingRef.current) {
-                wakeUp(true)
-                scheduleIdle()
-              } else {
-                goSleep()
-              }
-            }}>
-            {sleeping ? t('pet.menu.wake') : t('pet.menu.sleep')}
-          </button>
-          <button
-            className="pet-menu-item"
-            onClick={() => {
-              closeMenu()
-              void ipcApi.request('desktop_pet.hide')
-            }}>
-            {t('pet.menu.hide')}
-          </button>
-          <button
-            className="pet-menu-item"
-            onClick={() => {
-              closeMenu()
-              void ipcApi.request('desktop_pet.close')
-            }}>
-            {t('pet.menu.close')}
-          </button>
+          {menuPage === 'main' ? (
+            <>
+              <button
+                className="pet-menu-item"
+                onClick={() => {
+                  closeMenu()
+                  void ipcApi.request('desktop_pet.open_main_window')
+                }}>
+                {t('pet.menu.open_main')}
+              </button>
+              <button className="pet-menu-item pet-menu-sub" onClick={() => setMenuPage('perform')}>
+                {t('pet.menu.perform')}
+                <span className="pet-menu-caret" aria-hidden="true">
+                  ▸
+                </span>
+              </button>
+              <button
+                className="pet-menu-item"
+                onClick={() => {
+                  closeMenu()
+                  wanderNow()
+                }}>
+                {t('pet.menu.walk')}
+              </button>
+              <button
+                className="pet-menu-item"
+                onClick={() => {
+                  closeMenu()
+                  void runWhisper('manual')
+                }}>
+                {t('pet.menu.whisper')}
+              </button>
+              <button
+                className="pet-menu-item"
+                onClick={() => {
+                  closeMenu()
+                  if (sleepingRef.current) {
+                    wakeUp(true)
+                    scheduleIdle()
+                  } else {
+                    goSleep()
+                  }
+                }}>
+                {sleeping ? t('pet.menu.wake') : t('pet.menu.sleep')}
+              </button>
+              <button
+                className="pet-menu-item"
+                onClick={() => {
+                  closeMenu()
+                  void ipcApi.request('desktop_pet.reset_position').catch(() => undefined)
+                }}>
+                {t('pet.menu.reset')}
+              </button>
+              <button
+                className="pet-menu-item"
+                onClick={() => {
+                  closeMenu()
+                  void ipcApi.request('desktop_pet.hide')
+                }}>
+                {t('pet.menu.hide')}
+              </button>
+              <button
+                className="pet-menu-item"
+                onClick={() => {
+                  closeMenu()
+                  void ipcApi.request('desktop_pet.close')
+                }}>
+                {t('pet.menu.close')}
+              </button>
+            </>
+          ) : (
+            <>
+              <button className="pet-menu-item" onClick={() => setMenuPage('main')}>
+                {t('pet.menu.back')}
+              </button>
+              {PERFORM_ACTIONS.map((id) => (
+                <button key={id} className="pet-menu-item" onClick={() => performAction(id)}>
+                  {t(`pet.perform.${id}`)}
+                </button>
+              ))}
+            </>
+          )}
         </div>
       )}
     </div>
