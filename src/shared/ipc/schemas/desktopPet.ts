@@ -40,6 +40,11 @@ export const desktopPetRequestSchemas = {
     input: z.object({ x: z.number(), y: z.number() }),
     output: z.void()
   }),
+  // Interactive behaviour the renderer asks for once it decides the moment is right:
+  // both are resolved in the main process because only it knows where the cursor and
+  // the screen edges are.
+  'desktop_pet.chase_cursor': defineRoute({ input: z.void(), output: z.void() }),
+  'desktop_pet.dash_to_edge': defineRoute({ input: z.void(), output: z.void() }),
   // Glue the pet to a screen corner; `none` is a no-op so the window stays put.
   'desktop_pet.snap_corner': defineRoute({
     input: z.object({
@@ -81,4 +86,8 @@ export type DesktopPetEventSchemas = {
   'desktop_pet.ai_activity': { active: boolean }
   // Walking edges, so the sprite can switch to its gait and face the right way.
   'desktop_pet.walk_state': { walking: boolean; dir: 'left' | 'right' }
+  // The cursor entered or left the pet's personal space; drives hide and seek.
+  'desktop_pet.cursor_near': { near: boolean }
+  // A hard throw, so the pet can act dizzy once it lands.
+  'desktop_pet.thrown': { speed: number }
 }

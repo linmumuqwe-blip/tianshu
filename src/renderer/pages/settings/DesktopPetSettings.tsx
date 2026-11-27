@@ -95,6 +95,9 @@ const DesktopPetSettings: React.FC = () => {
   const [autonomyEnabled, setAutonomyEnabled] = usePreference('feature.desktop_pet.autonomy_enabled')
   const [autoWander, setAutoWander] = usePreference('feature.desktop_pet.auto_wander')
   const [autonomyInterval, setAutonomyInterval] = usePreference('feature.desktop_pet.autonomy_interval_minutes')
+  const [interactiveEnabled, setInteractiveEnabled] = usePreference('feature.desktop_pet.interactive_enabled')
+  const [followMouse, setFollowMouse] = usePreference('feature.desktop_pet.follow_mouse')
+  const [hideAndSeek, setHideAndSeek] = usePreference('feature.desktop_pet.hide_and_seek')
 
   const [physicsEnabled, setPhysicsEnabled] = usePreference('feature.desktop_pet.physics_enabled')
   const [physicsGravity, setPhysicsGravity] = usePreference('feature.desktop_pet.physics_gravity')
@@ -440,6 +443,54 @@ const DesktopPetSettings: React.FC = () => {
                 step={1}
                 onChange={(value) => void setAutonomyInterval(value)}
                 format={(value) => t('settings.desktopPet.autonomy_interval_format', { count: value })}
+              />
+            </SettingRow>
+          </SettingGroup>
+
+          <SettingGroup theme={theme}>
+            <SettingTitle>{t('settings.desktopPet.group_interactive')}</SettingTitle>
+            <SettingDivider />
+            <SettingRow>
+              <SettingRowTitle className="flex items-center gap-1">
+                <span>{t('settings.desktopPet.interactive_enabled')}</span>
+                <InfoTooltip
+                  content={t('settings.desktopPet.interactive_enabled_hint')}
+                  placement="right"
+                  iconProps={{ className: 'cursor-pointer' }}
+                />
+              </SettingRowTitle>
+              <Switch checked={interactiveEnabled} onCheckedChange={(value) => void setInteractiveEnabled(value)} />
+            </SettingRow>
+            <SettingDivider />
+            <SettingRow>
+              <SettingRowTitle className="flex items-center gap-1">
+                <span>{t('settings.desktopPet.follow_mouse')}</span>
+                <InfoTooltip
+                  content={t('settings.desktopPet.follow_mouse_hint')}
+                  placement="right"
+                  iconProps={{ className: 'cursor-pointer' }}
+                />
+              </SettingRowTitle>
+              <Switch
+                checked={followMouse}
+                disabled={!interactiveEnabled}
+                onCheckedChange={(value) => void setFollowMouse(value)}
+              />
+            </SettingRow>
+            <SettingDivider />
+            <SettingRow>
+              <SettingRowTitle className="flex items-center gap-1">
+                <span>{t('settings.desktopPet.hide_and_seek')}</span>
+                <InfoTooltip
+                  content={t('settings.desktopPet.hide_and_seek_hint')}
+                  placement="right"
+                  iconProps={{ className: 'cursor-pointer' }}
+                />
+              </SettingRowTitle>
+              <Switch
+                checked={hideAndSeek}
+                disabled={!interactiveEnabled}
+                onCheckedChange={(value) => void setHideAndSeek(value)}
               />
             </SettingRow>
           </SettingGroup>

@@ -1860,6 +1860,27 @@
       "description": "Average minutes between two autonomous desktop pet actions"
     },
     {
+      "targetKey": "feature.desktop_pet.interactive_enabled",
+      "type": "boolean",
+      "defaultValue": true,
+      "status": "classified",
+      "description": "Let the desktop pet react to the mouse cursor: follow it and play hide and seek"
+    },
+    {
+      "targetKey": "feature.desktop_pet.follow_mouse",
+      "type": "boolean",
+      "defaultValue": true,
+      "status": "classified",
+      "description": "Walk over to the mouse cursor when it has been sitting still away from the pet"
+    },
+    {
+      "targetKey": "feature.desktop_pet.hide_and_seek",
+      "type": "boolean",
+      "defaultValue": true,
+      "status": "classified",
+      "description": "Scurry away to the screen edge when the cursor sneaks up on the pet"
+    },
+    {
       "targetKey": "feature.desktop_pet.work_status_enabled",
       "type": "boolean",
       "defaultValue": true,

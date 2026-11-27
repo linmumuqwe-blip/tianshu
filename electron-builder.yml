@@ -240,23 +240,17 @@ artifactBuildCompleted: scripts/packaging/artifact-build-completed.js
 releaseInfo:
   releaseNotes: |-
     <!--LANG:en-->
-    Tianshu 2.2.32 - The pet finally moves around on its own
+    Tianshu 2.2.35 - The pet moves its hands, eyes, ears and tail
 
-    🀄 Tianshu fork - build 49 (this build)
-
-    - [Desktop pet] Autonomous walking: the pet walks to another spot with a small gait animation and turns to face the direction it moves.
-    - [Desktop pet] Self-directed activities: it eats, reads, writes its diary, drinks coffee, stretches, dances, grooms itself and spaces out, each with its own bubble line.
-    - [Desktop pet] Settings gains a Self-directed activity group: turn autonomy on or off, allow or forbid walking, and set how often it acts (1-30 min).
-    - [Desktop pet] Right-click menu gains Take a walk so you can send it off yourself; grabbing, throwing or sleeping interrupts the walk.
-    - [Desktop pet] Lines from the character manifest are used for the new activities when the character provides them.
+    - The desktop pet is now a paper-doll rig: the sprite is cut into a body plus separate hands, ears and tail, so they swing, twitch and settle on their own instead of the whole picture moving as one piece.
+    - Eyelids blink on a random clock while the pet is idle, and its hands, ears and tail twitch between activities.
+    - Actions use the rig too: it waves its hands when greeting you, its ears flick on a hop, and everything swings on a dance.
+    - Weather robustness: one failed geocoding attempt no longer discards the remaining candidates, and a forecast failure now names the city instead of reporting a generic timeout.
     <!--LANG:zh-CN-->
-    天枢 2.2.32 - 桌宠终于会自己走动了
+    天枢 2.2.35 - 桌宠的手、眼睛、耳朵和尾巴都会动了
 
-    🀄 天枢定制分支 - build 49（本次构建）
-
-    - [桌面宠物] 自主走动：会迈着小碎步走到屏幕另一处，并按行进方向转身。
-    - [桌面宠物] 自主动作：吃饭、看书、写日记、喝咖啡、伸懒腰、跳舞、打理毛发、发呆，每个动作都有配套台词。
-    - [桌面宠物] 设置页新增「自主活动」组：开关自主活动、是否允许走动、动作间隔 1–30 分钟。
-    - [桌面宠物] 右键菜单新增「走两步」；抓取、抛掷或睡觉会立即中断走动。
-    - [桌面宠物] 角色 manifest 里自带台词时优先使用角色自己的台词。
+    - 桌宠改用纸偶骨架：精灵被切成身体加独立的手、耳朵、尾巴，它们会自己摆动、抖动、回位，而不是整张图一起平移。
+    - 发呆时会随机眨眼，活动间隙手、耳朵和尾巴会轻轻抖一下。
+    - 动作也会带动骨架：打招呼时挥手，跳一下时耳朵抖，跳舞时全身摆起来。
+    - 天气更抗抖动：单次地理编码失败不会再丢掉其余候选，预测失败会指明是哪个城市而不是只报超时。
     <!--LANG:END-->

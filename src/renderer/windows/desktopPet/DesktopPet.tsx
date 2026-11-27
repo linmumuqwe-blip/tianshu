@@ -9,8 +9,12 @@ import { getErrorMessage } from '@renderer/utils/error'
 import { readDefaultModel } from '@renderer/utils/model'
 import { isUniqueModelId, type UniqueModelId } from '@shared/data/types/model'
 
+import type { PetAction } from './petActions'
+import { CLICK_ACTION_IDS, FIDGET_ACTION_IDS, getPetAction, pickAutonomousAction } from './petActions'
 import type { PetLineKey } from './petAssets'
 import { MEMES, MEME_URLS, PET_MANIFESTS, PET_SPRITES, memePrompt, pickMemeByText } from './petAssets'
+import { usePetMotion } from './usePetMotion'
+import { usePetRig } from './usePetRig'
 
 /** Coarse activity state the sprite can express. */
 type PetStatus = 'idle' | 'busy' | 'done' | 'error'
@@ -47,36 +51,20 @@ const WEATHER_CACHE_MS = 10 * 60_000
 /** Longest text handed to the speech synthesizer; a chat reply can be long. */
 const TTS_MAX_CHARS = 300
 
-/** Click responses: the sprite answers a pet with one short gesture. */
-const CLICK_REACTIONS = [
-  'pet-react-hop',
-  'pet-react-tilt',
-  'pet-react-peek',
-  'pet-react-squish',
-  'pet-react-wave'
-] as const
-/** Idle fidgets, played sparingly so the pet reads as alive rather than twitchy. */
-const IDLE_ACTIONS = ['pet-react-stretch', 'pet-react-sway', 'pet-react-look'] as const
+/** A click waits this long for a possible second click before it opens the chat. */
+const CLICK_DELAY_MS = 220
+/** Pause between two spontaneous fidgets, randomized inside this range. */
 const IDLE_ACTION_MIN_MS = 25_000
 const IDLE_ACTION_MAX_MS = 55_000
-const REACTION_HOLD_MS = 720
-const IDLE_ACTION_HOLD_MS = 1800
-
-/**
- * Small things the pet does by itself. Each one is a gesture plus a prop held next to
- * the head, so the pet reads as busy with its own little life instead of only
- * reacting to the user.
- */
-const ACTIVITIES = [
-  { id: 'eat', prop: '🍚', reaction: 'pet-react-squish', holdMs: 3400 },
-  { id: 'read', prop: '📖', reaction: 'pet-react-sway', holdMs: 4400 },
-  { id: 'diary', prop: '✍️', reaction: 'pet-react-tilt', holdMs: 4400 },
-  { id: 'coffee', prop: '☕', reaction: 'pet-react-peek', holdMs: 3400 },
-  { id: 'stretch', prop: '🌤️', reaction: 'pet-react-stretch', holdMs: 2600 },
-  { id: 'dance', prop: '🎵', reaction: 'pet-react-hop', holdMs: 2800 },
-  { id: 'groom', prop: '🫧', reaction: 'pet-react-look', holdMs: 3200 },
-  { id: 'stare', prop: '✨', reaction: 'pet-react-peek', holdMs: 2600 }
-] as const
+/** Odds that a self-directed moment becomes a walk instead of an activity. */
+const AUTONOMY_WALK_CHANCE = 0.45
+/** Both cursor games are rate limited, or the pet would scurry around nonstop. */
+const HIDE_AND_SEEK_COOLDOWN_MS = 25_000
+const CHASE_COOLDOWN_MS = 18_000
+/** A pet that was sneaked up on darts away this long after it flinches. */
+const DASH_DELAY_MS = 320
+/** Throws at least this hard make the pet dizzy when the landing settles. */
+const DIZZY_MIN_SPEED = 900
 
 /** Screen corners the pet can be glued to. */
 const CORNERS = ['top_left', 'top_right', 'bottom_left', 'bottom_right'] as const
@@ -147,8 +135,7 @@ const DesktopPet: React.FC = () => {
   const [status, setStatus] = useState<PetStatus>('idle')
   const [sleeping, setSleeping] = useState(false)
   const [bubble, setBubble] = useState<Bubble | null>(null)
-  /** One-shot CSS gesture (a click reaction or an idle fidget). */
-  const [reaction, setReaction] = useState<string | null>(null)
+  /** Action currently playing, plus the prop it holds; both clear themselves. */
   /** Meme sticker currently pinned next to the pet. */
   const [meme, setMeme] = useState<string | null>(null)
   /** Prop showing what the pet is currently busy with (rice bowl, book, diary...). */
@@ -193,6 +180,9 @@ const DesktopPet: React.FC = () => {
   const [autonomyEnabled] = usePreference('feature.desktop_pet.autonomy_enabled')
   const [autoWander] = usePreference('feature.desktop_pet.auto_wander')
   const [autonomyIntervalMinutes] = usePreference('feature.desktop_pet.autonomy_interval_minutes')
+  const [interactiveEnabled] = usePreference('feature.desktop_pet.interactive_enabled')
+  const [followMouse] = usePreference('feature.desktop_pet.follow_mouse')
+  const [hideAndSeek] = usePreference('feature.desktop_pet.hide_and_seek')
 
   /**
    * Art comes from a folder per character (`pets/<id>/`), so switching the
@@ -224,6 +214,16 @@ const DesktopPet: React.FC = () => {
   const displayName = (typeof petName === 'string' && petName.trim()) || petManifest?.name || '天枢'
 
   const imgRef = useRef<HTMLImageElement>(null)
+  /** Motion layers: the body carries hops, the squash layer carries the pose, and the
+   * shadow shrinks as the pet leaves the floor. One animation owner per layer means no
+   * two beats ever fight over the same transform. */
+  const bodyRef = useRef<HTMLDivElement>(null)
+  const squashRef = useRef<HTMLDivElement>(null)
+  const shadowRef = useRef<HTMLDivElement>(null)
+  const motion = usePetMotion({ body: bodyRef, squash: squashRef, shadow: shadowRef })
+  /** Paper-doll rig: the sprite is cut into a body plus swinging hands, ears and tail,
+   * so the pet can move them without new art. Built once per character and sprite. */
+  const rig = usePetRig({ petId: selectedPetId, spriteUrl, enabled: true })
   const clickTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const maskRef = useRef<{ data: Uint8ClampedArray; w: number; h: number } | null>(null)
   const inputLockRef = useRef(false)
@@ -251,7 +251,16 @@ const DesktopPet: React.FC = () => {
   const weatherRef = useRef<{ at: number; text: string } | null>(null)
   /** Last click blip, so a fast double-tap does not stack two sounds. */
   const lastClickAt = useRef(0)
-  const reactionTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  /** Pending "scurry away" run after the pet flinches at the cursor. */
+  const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  /** Rate limits for the two cursor games. */
+  const lastHideAt = useRef(0)
+  const lastChaseAt = useRef(0)
+  /** Set while the pet is walking over to the cursor, so arriving can greet. */
+  const chaseArrival = useRef(false)
+  // Last proximity the service reported. Walking swallows edge events, so the value is
+  // replayed when the pet is idle again instead of leaving it stranded across the screen.
+  const cursorNearRef = useRef(true)
   const memeTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   /** Guards the scheduled fidget so it never stacks on top of work. */
   const idleActionTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -369,7 +378,7 @@ const DesktopPet: React.FC = () => {
       if (bubbleTimer.current) clearTimeout(bubbleTimer.current)
       if (idleTimer.current) clearTimeout(idleTimer.current)
       if (clickTimer.current) clearTimeout(clickTimer.current)
-      if (reactionTimer.current) clearTimeout(reactionTimer.current)
+      if (hideTimer.current) clearTimeout(hideTimer.current)
       if (memeTimer.current) clearTimeout(memeTimer.current)
       if (idleActionTimer.current) clearTimeout(idleActionTimer.current)
       if (activityTimer.current) clearTimeout(activityTimer.current)
@@ -462,12 +471,22 @@ const DesktopPet: React.FC = () => {
     }
   }, [clickSound])
 
-  /** One-shot gesture: a click response or an idle fidget, applied as a CSS class. */
-  const playReaction = useCallback((pool: readonly string[], holdMs: number) => {
-    if (reactionTimer.current) clearTimeout(reactionTimer.current)
-    setReaction(pool[Math.floor(Math.random() * pool.length)] ?? null)
-    reactionTimer.current = setTimeout(() => setReaction(null), holdMs)
-  }, [])
+  /** Play one choreographed action; an id without a choreography is simply ignored. */
+  const playAction = useCallback(
+    (id: string) => {
+      const action = getPetAction(id)
+      if (action) void motion.play(action)
+      // The rig joins in per action: hands on a wave, ears on a hop, everything on a dance.
+      if (id === 'wave' || id === 'cheer' || id === 'greet') rig.flutter(['handL', 'handR'], 1.8)
+      else if (id === 'dance') {
+        rig.flutter(undefined, 1.3)
+        rig.sway(2)
+      } else if (id === 'hop' || id === 'jog') rig.flutter(['earL', 'earR'], 1.6)
+      else if (id === 'swing' || id === 'roll') rig.sway(2.2)
+      else if (id === 'eat' || id === 'read' || id === 'diary') rig.flutter(['handL'], 1.2)
+    },
+    [motion, rig.flutter, rig.sway]
+  )
 
   /**
    * Run one self-directed activity: a line, a gesture and a prop held next to the
@@ -475,15 +494,17 @@ const DesktopPet: React.FC = () => {
    * conversations, not that it keeps a diary the user can read.
    */
   const doActivity = useCallback(
-    (activity: (typeof ACTIVITIES)[number]) => {
-      const line = pickLine(`pet.act.${activity.id}`)
-      if (line) showBubble(line, 'info', activity.holdMs)
-      setActivityProp(activity.prop)
-      playReaction([activity.reaction], activity.holdMs)
+    (action: PetAction) => {
+      // The line and the prop live with the choreography, so adding an activity is one
+      // entry in petActions.ts plus its translation, not another branch here.
+      const line = action.line ? pickLine(`pet.act.${action.line}`) : null
+      if (line) showBubble(line, 'info', action.holdMs)
+      setActivityProp(action.prop ?? null)
+      void motion.play(action)
       if (activityTimer.current) clearTimeout(activityTimer.current)
-      activityTimer.current = setTimeout(() => setActivityProp(null), activity.holdMs)
+      activityTimer.current = setTimeout(() => setActivityProp(null), action.holdMs)
     },
-    [pickLine, playReaction, showBubble]
+    [motion, pickLine, showBubble]
   )
 
   /** System toast for finished or failed work — the pet is often the only surface on screen. */
@@ -885,7 +906,7 @@ const DesktopPet: React.FC = () => {
           !menuOpenRef.current &&
           !bubbleTimer.current
         ) {
-          playReaction(IDLE_ACTIONS, IDLE_ACTION_HOLD_MS)
+          playAction(FIDGET_ACTION_IDS[Math.floor(Math.random() * FIDGET_ACTION_IDS.length)]!)
         }
         schedule()
       }, wait)
@@ -894,7 +915,33 @@ const DesktopPet: React.FC = () => {
     return () => {
       if (timer) clearTimeout(timer)
     }
-  }, [idleActions, playReaction])
+  }, [idleActions, playAction])
+
+  // Rig life while nothing else happens: blinks on a random clock plus the occasional
+  // small limb twitch. Both pause while the pet sleeps, chats or has its menu open.
+  useEffect(() => {
+    if (!idleActions || sleeping) return
+    let blinkTimer: ReturnType<typeof setTimeout> | null = null
+    let limbTimer: ReturnType<typeof setTimeout> | null = null
+    const scheduleBlink = () => {
+      blinkTimer = setTimeout(() => {
+        if (!sleepingRef.current && !chatOpenRef.current) rig.blink()
+        scheduleBlink()
+      }, rig.nextBlinkDelay())
+    }
+    const scheduleLimb = () => {
+      limbTimer = setTimeout(() => {
+        if (!sleepingRef.current && !chatOpenRef.current && !menuOpenRef.current) rig.flutter()
+        scheduleLimb()
+      }, rig.nextLimbDelay())
+    }
+    scheduleBlink()
+    scheduleLimb()
+    return () => {
+      if (blinkTimer) clearTimeout(blinkTimer)
+      if (limbTimer) clearTimeout(limbTimer)
+    }
+  }, [idleActions, rig, sleeping])
 
   /** Ask the service to walk somewhere else on this monitor. */
   const wanderNow = useCallback(() => {
@@ -921,10 +968,10 @@ const DesktopPet: React.FC = () => {
             !walkingRef.current
           if (quiet) {
             // Alternating walk/activity keeps it from pacing non-stop or standing still.
-            if (autoWander && Math.random() < 0.45) {
+            if (autoWander && Math.random() < AUTONOMY_WALK_CHANCE) {
               void ipcApi.request('desktop_pet.wander').catch(() => undefined)
             } else {
-              doActivity(ACTIVITIES[Math.floor(Math.random() * ACTIVITIES.length)]!)
+              doActivity(pickAutonomousAction())
             }
           }
           schedule()
@@ -1008,7 +1055,7 @@ const DesktopPet: React.FC = () => {
         ].slice(-rounds * 2)
       }
       settle('done', answer, 'done')
-      if (chatAnimation && parsed.gesture) playReaction([parsed.gesture], REACTION_HOLD_MS)
+      if (chatAnimation && parsed.gesture) playAction(parsed.gesture)
       // The model often writes a fitting sticker; when it stays silent, look for
       // one whose tags match the answer so the pet still reacts visually.
       if (chatImageEnabled) showMeme(parsed.meme ?? pickMemeByText(answer))
@@ -1032,10 +1079,10 @@ const DesktopPet: React.FC = () => {
         return
       }
       playBounce()
-      playReaction(CLICK_REACTIONS, REACTION_HOLD_MS)
+      playAction(CLICK_ACTION_IDS[Math.floor(Math.random() * CLICK_ACTION_IDS.length)]!)
       setInputLock(true) // keep the window interactive while the input is open
       setChatOpen(true)
-    }, 220)
+    }, CLICK_DELAY_MS)
   }
 
   const handleDoubleClick = () => {
@@ -1167,7 +1214,65 @@ const DesktopPet: React.FC = () => {
     if (state.walking) {
       setActivityProp(null)
       scheduleIdle()
+      return
     }
+    // Arriving at the cursor is worth a small hello, otherwise the pet just stops.
+    if (chaseArrival.current) {
+      chaseArrival.current = false
+      playAction('greet')
+    }
+    // The escape run moved the pet away from the cursor without a proximity edge to
+    // report it, so an idle pet that ended up alone walks back by itself.
+    const now = Date.now()
+    if (
+      interactiveEnabled &&
+      followMouse &&
+      !cursorNearRef.current &&
+      !sleepingRef.current &&
+      statusRef.current === 'idle' &&
+      !chatOpenRef.current &&
+      !menuOpenRef.current &&
+      now - lastChaseAt.current > CHASE_COOLDOWN_MS
+    ) {
+      lastChaseAt.current = now
+      chaseArrival.current = true
+      void ipcApi.request('desktop_pet.chase_cursor').catch(() => undefined)
+    }
+  })
+
+  // Interactive behaviour. The service watches the cursor and only reports the edges:
+  // the renderer decides whether this moment is a good one to play along.
+  useIpcOn('desktop_pet.cursor_near', (state) => {
+    cursorNearRef.current = state.near
+    if (!interactiveEnabled) return
+    const quiet =
+      !sleepingRef.current &&
+      statusRef.current === 'idle' &&
+      !chatOpenRef.current &&
+      !menuOpenRef.current &&
+      !walkingRef.current
+    const now = Date.now()
+    if (state.near) {
+      if (!hideAndSeek || !quiet || now - lastHideAt.current < HIDE_AND_SEEK_COOLDOWN_MS) return
+      lastHideAt.current = now
+      // Flinch first, then run: the delay is what makes it look like a decision.
+      playAction('surprise')
+      if (hideTimer.current) clearTimeout(hideTimer.current)
+      hideTimer.current = setTimeout(() => {
+        void ipcApi.request('desktop_pet.dash_to_edge').catch(() => undefined)
+      }, DASH_DELAY_MS)
+      return
+    }
+    if (!followMouse || !quiet || now - lastChaseAt.current < CHASE_COOLDOWN_MS) return
+    lastChaseAt.current = now
+    chaseArrival.current = true
+    void ipcApi.request('desktop_pet.chase_cursor').catch(() => undefined)
+  })
+
+  // A hard throw leaves the pet spinning with stars for a moment after it lands.
+  useIpcOn('desktop_pet.thrown', (state) => {
+    if (state.speed < DIZZY_MIN_SPEED) return
+    playAction('dizzy')
   })
 
   // ─── Pointer plumbing ────────────────────────────────────────────────────
@@ -1307,14 +1412,39 @@ const DesktopPet: React.FC = () => {
 
       {activityProp && !chatOpen && <div className="pet-prop">{activityProp}</div>}
 
-      <div className={[animation, walking ? 'pet-walk' : '', reaction ?? ''].filter(Boolean).join(' ')}>
-        <img
-          ref={imgRef}
-          src={sleeping ? sleepSpriteUrl : spriteUrl}
-          alt="desktop pet"
-          draggable={false}
-          className={walking && walkDir === 'left' ? 'pet-sprite pet-face-left' : 'pet-sprite'}
-        />
+      {/* One animation owner per layer: the body hops and spins, the squash layer leans,
+          the gait layer steps, and the mood layer keeps its slow idle breathing. */}
+      <div className="pet-stage">
+        <div ref={shadowRef} className="pet-shadow" aria-hidden="true" />
+        <div ref={bodyRef} className="pet-body">
+          <div className={walking ? 'pet-gait pet-walk' : 'pet-gait'}>
+            <div ref={squashRef} className="pet-squash">
+              <div className={animation}>
+                {/* The body under the rig is the same sprite with the limbs erased, so a
+                    swinging limb uncovers the background instead of duplicating itself. */}
+                <div className={walking && walkDir === 'left' ? 'pet-sprite-box pet-face-left' : 'pet-sprite-box'}>
+                  <img
+                    ref={imgRef}
+                    src={sleeping ? sleepSpriteUrl : (rig.baseUrl ?? spriteUrl)}
+                    alt="desktop pet"
+                    draggable={false}
+                    className="pet-sprite"
+                  />
+                  {!sleeping && rig.ready && (
+                    <div className="pet-rig" aria-hidden="true">
+                      {rig.limbLayers.map((layer) => (
+                        <div key={layer.id} ref={layer.register} className="pet-limb" style={layer.style} />
+                      ))}
+                      {rig.eyeLayers.map((layer) => (
+                        <div key={layer.id} ref={layer.register} className="pet-eyelid" style={layer.style} />
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
 
       {menuOpen && (

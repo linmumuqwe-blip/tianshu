@@ -73,6 +73,24 @@ const THROW_SAMPLE_WINDOW_MS = 130
 const DRAG_SPRING_STIFFNESS = 0.24
 /** Walking pace of the pet, in logical pixels per second. */
 const WALK_SPEED_PX_PER_S = 110
+/** Spent speeding up from a standstill, so a walk starts with a lean, not a jolt. */
+const WALK_ACCEL_MS = 260
+/** Distance over which a walk settles down again before it stops. */
+const WALK_DECEL_DISTANCE = 90
+/** Walks never park the pet flush against a screen edge. */
+const WALK_MARGIN_PX = 60
+/** How often the main process tells the pet the cursor is sneaking up on it. */
+const CURSOR_POLL_INTERVAL_MS = 400
+/** Cursor closer than this counts as sneaking up on the pet. */
+const CURSOR_NEAR_RADIUS = 96
+/** A chasing pet stops this far short of the cursor instead of sitting on it. */
+const CHASE_STOP_DISTANCE = 110
+/** Chasing is pointless when the cursor is already this close. */
+const CHASE_MIN_DISTANCE = 200
+/** A pet that scurries to an edge keeps this much room from it. */
+const DASH_MARGIN = 20
+/** Landed throws faster than this leave the pet dizzy for a moment. */
+const THROWN_DIZZY_SPEED = 900
 /** A pet held to a screen corner keeps this much margin from the edges. */
 const CORNER_MARGIN = 24
 
@@ -97,6 +115,22 @@ function weatherConditionOf(code: number): PetWeatherCondition {
   if (code >= 71 && code <= 77) return 'snow'
   if (code >= 95) return 'thunder'
   return 'cloudy'
+}
+
+const WEATHER_CITY_SUFFIX = /(特别行政区|自治区|自治州|新区|开发区|街道|省|市|区|县|镇|乡)$/u
+
+/**
+ * Spellings to try for one typed city, most specific first.
+ *
+ * The geocoder matches bare place names, so "莆田市" has to be retried as "莆田"
+ * before the lookup is declared unknown.
+ */
+function weatherCityCandidates(city: string): string[] {
+  const trimmed = city.trim()
+  if (!trimmed) return []
+  const stripped = trimmed.replace(WEATHER_CITY_SUFFIX, '').trim()
+  if (!stripped || stripped === trimmed) return [trimmed]
+  return [trimmed, stripped]
 }
 
 export interface PetWeather {
@@ -142,7 +176,18 @@ export class DesktopPetService extends BaseService implements Activatable {
   private walkTimer: ReturnType<typeof setInterval> | null = null
   private walkVec: { x: number; y: number } | null = null
   private walkRemaining = 0
+  /** Exact point the current walk is heading for; used to snap on arrival. */
+  private walkGoal: { x: number; y: number } | null = null
+
+  /** Milliseconds spent on the current walk. */
+  private walkElapsed = 0
   private walkDir: 'left' | 'right' | null = null
+
+  /** Last observed cursor position, used when the pet decides to chase it. */
+  private cursorPoint: { x: number; y: number } | null = null
+  /** Last proximity verdict pushed to the renderer, so only edges are sent. */
+  private cursorNear = false
+  private cursorPollTimer: ReturnType<typeof setInterval> | null = null
 
   /** Integrator state; null while the sprite is not being thrown. */
   private physicsPos: { x: number; y: number } | null = null
@@ -304,6 +349,7 @@ export class DesktopPetService extends BaseService implements Activatable {
     this.stopPetTimers()
     this.hitPollTimer = setInterval(() => this.syncMousePassthrough(), HIT_POLL_INTERVAL_MS)
     this.fullscreenPollTimer = setInterval(() => this.syncFullscreen(), FULLSCREEN_POLL_INTERVAL_MS)
+    this.cursorPollTimer = setInterval(() => this.syncCursorProximity(), CURSOR_POLL_INTERVAL_MS)
   }
 
   private stopPetTimers(): void {
@@ -315,6 +361,30 @@ export class DesktopPetService extends BaseService implements Activatable {
       clearInterval(this.fullscreenPollTimer)
       this.fullscreenPollTimer = null
     }
+    if (this.cursorPollTimer) {
+      clearInterval(this.cursorPollTimer)
+      this.cursorPollTimer = null
+    }
+  }
+
+  // ─── Cursor proximity (hide and seek) ────────────────────────────────────
+
+  /**
+   * Watch whether the cursor is sneaking up on the pet and tell the renderer when that
+   * flips, so the pet can scurry off instead of waiting to be grabbed.
+   */
+  private syncCursorProximity(): void {
+    const window = this.getPet()
+    if (!window || window.isDestroyed() || !window.isVisible()) return
+    const point = screen.getCursorScreenPoint()
+    this.cursorPoint = point
+    const bounds = window.getBounds()
+    const near =
+      Math.hypot(point.x - (bounds.x + bounds.width / 2), point.y - (bounds.y + bounds.height / 2)) <=
+      CURSOR_NEAR_RADIUS
+    if (near === this.cursorNear) return
+    this.cursorNear = near
+    application.get('IpcApiService').send(this.windowId as string, 'desktop_pet.cursor_near', { near })
   }
 
   private applyIgnoreMouseEvents(window: BrowserWindow, passthrough: boolean): void {
@@ -554,16 +624,19 @@ export class DesktopPetService extends BaseService implements Activatable {
     const [x, y] = window.getPosition()
     const bounds = window.getBounds()
     const area = this.confineArea() ?? screen.getDisplayMatching(bounds).workArea
-    const destination = {
-      x: Math.round(Math.min(Math.max(target.x, area.x), area.x + Math.max(0, area.width - bounds.width))),
-      y: Math.round(Math.min(Math.max(target.y, area.y), area.y + Math.max(0, area.height - bounds.height)))
-    }
+    const destination = this.walkDestination(target, bounds, area)
     const dx = destination.x - x
     const dy = destination.y - y
     const distance = Math.hypot(dx, dy)
+    if (!Number.isFinite(destination.x) || !Number.isFinite(destination.y) || !Number.isFinite(distance)) {
+      logger.warn('Desktop pet walk target is not a finite point', { target, destination, bounds, area })
+      return
+    }
     if (distance < 2) return
+    this.walkGoal = destination
     this.walkVec = { x: dx / distance, y: dy / distance }
     this.walkRemaining = distance
+    this.walkElapsed = 0
     this.walkDir = dx < 0 ? 'left' : 'right'
     this.sendWalkState(true)
     this.walkTimer = setInterval(() => this.stepWalk(), PHYSICS_TICK_MS)
@@ -582,6 +655,64 @@ export class DesktopPetService extends BaseService implements Activatable {
     this.walkTo(target)
   }
 
+  /**
+   * Walk up to the cursor but stop a step short of it, which is what makes the pet read
+   * as curious rather than as standing on the pointer.
+   */
+  chaseCursor(): void {
+    const window = this.getPet()
+    const cursor = this.cursorPoint
+    if (!window || window.isDestroyed() || !cursor) return
+    const [x, y] = window.getPosition()
+    const bounds = window.getBounds()
+    const centerX = x + bounds.width / 2
+    const centerY = y + bounds.height / 2
+    const dx = cursor.x - centerX
+    const dy = cursor.y - centerY
+    const distance = Math.hypot(dx, dy)
+    if (distance < CHASE_MIN_DISTANCE) return
+    const scale = (distance - CHASE_STOP_DISTANCE) / distance
+    this.walkTo({ x: centerX + dx * scale - bounds.width / 2, y: centerY + dy * scale - bounds.height / 2 })
+  }
+
+  /** Scurry to the nearest side of the screen, as if hiding behind it. */
+  dashToEdge(): void {
+    const window = this.getPet()
+    if (!window || window.isDestroyed()) return
+    const bounds = window.getBounds()
+    const [x, y] = window.getPosition()
+    const area = this.confineArea() ?? screen.getDisplayMatching(bounds).workArea
+    const leftEdge = area.x + DASH_MARGIN
+    const rightEdge = area.x + area.width - bounds.width - DASH_MARGIN
+    const distanceToLeft = Math.abs(x - leftEdge)
+    const distanceToRight = Math.abs(x - rightEdge)
+    const targetX = distanceToLeft <= distanceToRight ? leftEdge : rightEdge
+    this.walkTo({ x: targetX, y })
+  }
+
+  /** Speed multiplier: ease in after a standstill, ease out before arriving. */
+  private walkSpeedFactor(): number {
+    const rampUp = Math.min(1, this.walkElapsed / WALK_ACCEL_MS)
+    const rampDown = Math.min(1, Math.max(0.3, this.walkRemaining / WALK_DECEL_DISTANCE))
+    return 0.45 + 0.55 * rampUp * rampDown
+  }
+
+  /** Clamp a walk target into the work area, keeping a margin from the screen edges. */
+  private walkDestination(
+    target: { x: number; y: number },
+    bounds: { width: number; height: number },
+    area: { x: number; y: number; width: number; height: number }
+  ): { x: number; y: number } {
+    const minX = area.x + WALK_MARGIN_PX
+    const maxX = area.x + area.width - bounds.width - WALK_MARGIN_PX
+    const minY = area.y + WALK_MARGIN_PX
+    const maxY = area.y + area.height - bounds.height - WALK_MARGIN_PX
+    return {
+      x: Math.round(Math.min(Math.max(target.x, Math.min(minX, maxX)), Math.max(maxX, minX))),
+      y: Math.round(Math.min(Math.max(target.y, Math.min(minY, maxY)), Math.max(maxY, minY)))
+    }
+  }
+
   private stepWalk(): void {
     const window = this.getPet()
     const direction = this.walkVec
@@ -589,12 +720,29 @@ export class DesktopPetService extends BaseService implements Activatable {
       this.stopWalk(true)
       return
     }
-    const step = (WALK_SPEED_PX_PER_S * PHYSICS_TICK_MS) / 1000
+    this.walkElapsed += PHYSICS_TICK_MS
+    const step = WALK_SPEED_PX_PER_S * this.walkSpeedFactor() * (PHYSICS_TICK_MS / 1000)
     const advance = Math.min(step, this.walkRemaining)
-    this.walkRemaining -= advance
     const [x, y] = window.getPosition()
-    window.setPosition(Math.round(x + direction.x * advance), Math.round(y + direction.y * advance))
-    if (this.walkRemaining <= 0.5) this.stopWalk(true)
+    if (!Number.isFinite(advance) || !Number.isFinite(x) || !Number.isFinite(y)) {
+      logger.warn('Desktop pet walk stopped: non-finite step', { advance, x, y, remaining: this.walkRemaining })
+      this.stopWalk(true)
+      return
+    }
+    this.walkRemaining -= advance
+    const arrived = this.walkRemaining <= 0.5
+    const goal = this.walkGoal
+    const target = arrived && goal ? goal : { x: x + direction.x * advance, y: y + direction.y * advance }
+    const bounds = window.getBounds()
+    const area = this.confineArea() ?? screen.getDisplayMatching(bounds).workArea
+    const safe = arrived && goal ? target : this.walkDestination(target, bounds, area)
+    if (!Number.isFinite(safe.x) || !Number.isFinite(safe.y)) {
+      logger.warn('Desktop pet walk stopped: non-finite position', { target, safe })
+      this.stopWalk(true)
+      return
+    }
+    window.setPosition(Math.round(safe.x), Math.round(safe.y))
+    if (arrived) this.stopWalk(true)
   }
 
   private clearWalkTimer(): void {
@@ -603,7 +751,9 @@ export class DesktopPetService extends BaseService implements Activatable {
       this.walkTimer = null
     }
     this.walkVec = null
+    this.walkGoal = null
     this.walkRemaining = 0
+    this.walkElapsed = 0
   }
 
   /** Stop walking; `notify` is false when the caller is about to start a new walk. */
@@ -766,6 +916,10 @@ export class DesktopPetService extends BaseService implements Activatable {
     this.physicsVel = { ...velocity }
     this.stopPhysicsTimer()
     this.physicsTimer = setInterval(() => this.stepPhysics(), PHYSICS_TICK_MS)
+    const speed = Math.hypot(velocity.x, velocity.y)
+    if (speed >= THROWN_DIZZY_SPEED) {
+      application.get('IpcApiService').send(this.windowId as string, 'desktop_pet.thrown', { speed })
+    }
   }
 
   private stopPhysics(): void {
@@ -922,27 +1076,61 @@ export class DesktopPetService extends BaseService implements Activatable {
 
     // Reply in the UI language so an English build answers "Shanghai", not "上海".
     // Open-Meteo only ships a short list of languages; everything else gets English.
-    const language = /^zh/i.test(String(application.get('PreferenceService').get('app.language') ?? '')) ? 'zh' : 'en'
-    const geoResponse = await net.fetch(
-      `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(query)}&count=1&language=${language}&format=json`,
-      { signal: AbortSignal.timeout(WEATHER_FETCH_TIMEOUT_MS) }
-    )
-    if (!geoResponse.ok) throw new Error(`Geocoding failed: HTTP ${geoResponse.status}`)
-    const geo = (await geoResponse.json()) as {
-      results?: { name?: string; latitude?: number; longitude?: number }[]
+    const uiLanguage = /^zh/i.test(String(application.get('PreferenceService').get('app.language') ?? '')) ? 'zh' : 'en'
+    // The English index does not carry Chinese place names: 莆田市 comes back empty with
+    // language=en but resolves with language=zh. So a Chinese name is always looked up in
+    // Chinese, and every candidate falls back to the other language before the city is
+    // reported as unknown.
+    const languages = /[\u3400-\u9fff]/u.test(query) ? ['zh', 'en'] : [uiLanguage, uiLanguage === 'zh' ? 'en' : 'zh']
+    // Users type what the address bar says ("莆田市", "浦东新区"); the geocoder only
+    // knows the bare name, so a rejected query is retried without the suffix before
+    // the request is reported as an unknown city.
+    let place: { name?: string; latitude?: number; longitude?: number } | undefined
+    let lastFailure: string | null = null
+    search: for (const candidate of weatherCityCandidates(query)) {
+      for (const language of languages) {
+        // Each attempt is isolated: one unreachable lookup (a proxy hiccup, a timeout)
+        // must not abandon the remaining candidates, or a flaky network would make even
+        // a well-known city look unknown.
+        try {
+          const geoResponse = await net.fetch(
+            `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(candidate)}&count=1&language=${language}&format=json`,
+            { signal: AbortSignal.timeout(WEATHER_FETCH_TIMEOUT_MS) }
+          )
+          if (!geoResponse.ok) {
+            lastFailure = `Geocoding failed: HTTP ${geoResponse.status}`
+            continue
+          }
+          const geo = (await geoResponse.json()) as {
+            results?: { name?: string; latitude?: number; longitude?: number }[]
+          }
+          const hit = geo.results?.[0]
+          if (hit && typeof hit.latitude === 'number' && typeof hit.longitude === 'number') {
+            place = hit
+            break search
+          }
+          lastFailure = `Unknown city: ${candidate}`
+        } catch (error) {
+          lastFailure = `Geocoding request failed: ${error instanceof Error ? error.message : String(error)}`
+        }
+      }
     }
-    const place = geo.results?.[0]
-    if (!place || typeof place.latitude !== 'number' || typeof place.longitude !== 'number') {
-      throw new Error(`Unknown city: ${query}`)
-    }
+    if (!place) throw new Error(lastFailure ?? `Unknown city: ${query}`)
 
-    const forecastResponse = await net.fetch(
-      `https://api.open-meteo.com/v1/forecast?latitude=${place.latitude}&longitude=${place.longitude}&current=temperature_2m,weather_code&timezone=auto`,
-      { signal: AbortSignal.timeout(WEATHER_FETCH_TIMEOUT_MS) }
-    )
-    if (!forecastResponse.ok) throw new Error(`Weather failed: HTTP ${forecastResponse.status}`)
-    const forecast = (await forecastResponse.json()) as {
-      current?: { temperature_2m?: number; weather_code?: number }
+    // Name the city in the failure: "the weather host timed out" is otherwise impossible
+    // to tell apart from a typo in the city, which is what the settings screen shows.
+    let forecast: { current?: { temperature_2m?: number; weather_code?: number } }
+    try {
+      const forecastResponse = await net.fetch(
+        `https://api.open-meteo.com/v1/forecast?latitude=${place.latitude}&longitude=${place.longitude}&current=temperature_2m,weather_code&timezone=auto`,
+        { signal: AbortSignal.timeout(WEATHER_FETCH_TIMEOUT_MS) }
+      )
+      if (!forecastResponse.ok) throw new Error(`HTTP ${forecastResponse.status}`)
+      forecast = (await forecastResponse.json()) as typeof forecast
+    } catch (error) {
+      throw new Error(
+        `Weather request failed for ${place.name ?? query}: ${error instanceof Error ? error.message : String(error)}`
+      )
     }
     const temperature = forecast.current?.temperature_2m
     if (typeof temperature !== 'number' || !Number.isFinite(temperature)) {
