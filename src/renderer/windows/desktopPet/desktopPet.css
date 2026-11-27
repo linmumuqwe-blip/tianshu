@@ -689,8 +689,24 @@ body {
   border-radius: 50%;
   pointer-events: none;
   transform: scaleY(0);
-  transform-origin: center center;
+  transform-origin: 50% 0%;
   will-change: transform;
+}
+/* Sleep closes the lids for real: an ease-in fold down that hides whatever lash line
+   the sleeping clip paints, and a dark lash curve so the closed eye reads as drawn. */
+.pet-lid.is-closed {
+  transform: scaleY(1);
+  transition: transform 0.45s ease-in;
+}
+.pet-lid-line {
+  position: absolute;
+  left: 9%;
+  right: 9%;
+  bottom: 6%;
+  height: 9%;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.26);
+  pointer-events: none;
 }
 
 /* Menu entry that opens the performance page, and its disclosure arrow. */

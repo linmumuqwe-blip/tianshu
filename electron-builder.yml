@@ -240,15 +240,9 @@ artifactBuildCompleted: scripts/packaging/artifact-build-completed.js
 releaseInfo:
   releaseNotes: |-
     <!--LANG:en-->
-    Tianshu 2.2.41 - Full video animation set for the desktop pet
+    Tianshu 2.2.42 - A gentler good night, build 49
 
-    - All 30 VP9-alpha video clips delivered and integrated (idle, walk, sleep, eat, read and more)
-    - The pet now lives: idle looks around, works, reads, writes, eats and takes phone calls
-    - One-off reactions (happy, sad, angry, shy, cheer, spin and more) all upgraded to real video
-    <!--LANG:zh-CN-->
-    天枢 2.2.41 - 桌宠视频动画全套上线
+    The desktop pet closes its eyes properly now. Sleep folds a soft upper eyelid down over the artwork (no more rough painted shut-eyes), blinking uses the same top-down fold, and waking up eases the eyes back open.<!--LANG:zh-CN-->
+    天枢 2.2.42 - 更温柔的闭眼，build 49
 
-    - 30 段 VP9 alpha 视频全部交付接入：待机张望、睡觉、忙碌、拖拽、读书、写字、吃饭、打电话等
-    - 桌宠会过日子了：空闲张望、干活、看书、写字、吃饭、接电话
-    - 单次表演动作（开心/生气/难过/害羞/欢呼/转圈等）全部升级为真视频
-    <!--LANG:END-->
+    桌宠闭眼重做：睡觉时由程序绘制上眼睑柔和合眼，盖住动画素材里生硬的闭眼线；眨眼同步改为上睑下合，醒来睁眼也有过渡。<!--LANG:END-->

@@ -31,17 +31,26 @@ export const PET_EYES: Record<string, PetEyeRect[]> = {
   ]
 }
 
-/** Lids cover a little more than the eye so no eye pixel stays visible while closed. */
-const LID_SCALE = 1.2
+/**
+ * Lids are an upper eyelid, not a symmetric patch: they hang from a point well above
+ * the eye and fold down over it (transform-origin at their top edge), which reads as a
+ * real blink instead of a blob growing out of the eyeball. Closed, they also reach a
+ * couple of pixels below the eye — enough to hide whatever lash line the sleeping clip
+ * paints there while the head bobs with the breathing loop (±7 sprite px measured).
+ */
+const LID_WIDTH_SCALE = 1.5
+const LID_ABOVE = 2.6
+const LID_BELOW = 2.0
 
 export function eyeLidStyle(eye: PetEyeRect): CSSProperties {
-  const width = eye.rx * 2 * LID_SCALE
-  const height = eye.ry * 2 * LID_SCALE
+  const width = eye.rx * 2 * LID_WIDTH_SCALE
+  const top = eye.cy - eye.ry * LID_ABOVE
+  const height = eye.ry * (LID_ABOVE + LID_BELOW)
   return {
     left: `${((eye.cx - width / 2) / PET_SPRITE_WIDTH) * 100}%`,
-    top: `${((eye.cy - height / 2) / PET_SPRITE_HEIGHT) * 100}%`,
-    width: `${(width / PET_SPRITE_WIDTH) * 100}%`,
-    height: `${(height / PET_SPRITE_HEIGHT) * 100}%`
+    top: `${((top / PET_SPRITE_HEIGHT) * 100).toFixed(3)}%`,
+    width: `${((width / PET_SPRITE_WIDTH) * 100).toFixed(3)}%`,
+    height: `${((height / PET_SPRITE_HEIGHT) * 100).toFixed(3)}%`
   }
 }
 

@@ -932,6 +932,15 @@ const DesktopPet: React.FC = () => {
       if (!sleepingRef.current) return
       sleepingRef.current = false
       setSleeping(false)
+      for (const lid of lidRefs.current) {
+        if (!lid) continue
+        try {
+          lid.animate([{ transform: 'scaleY(1)' }, { transform: 'scaleY(0)' }], {
+            duration: 220,
+            easing: 'ease-out'
+          })
+        } catch {}
+      }
       if (spoken) showBubble(manifestLine('sleepEnd') ?? pickLine('pet.sleep.end') ?? '唔……我醒了。', 'info', 5000)
     },
     [pickLine, showBubble]
@@ -1707,10 +1716,11 @@ const DesktopPet: React.FC = () => {
                       ref={(node) => {
                         lidRefs.current[index] = node
                       }}
-                      className="pet-lid"
+                      className={`pet-lid${sleeping ? ' is-closed' : ''}`}
                       aria-hidden="true"
-                      style={{ ...eyeLidStyle(eye), background: lidTone }}
-                    />
+                      style={{ ...eyeLidStyle(eye), background: lidTone }}>
+                      <span className="pet-lid-line" />
+                    </div>
                   ))}
                 </div>
               </div>
