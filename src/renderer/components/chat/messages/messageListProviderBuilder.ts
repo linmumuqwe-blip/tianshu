@@ -18,6 +18,8 @@ type MessageLeafActionCapabilities = Pick<
   | 'notifyError'
 >
 
+type MessageHeaderActionCapabilities = Pick<MessageListActions, 'openUserProfile' | 'toggleAuthorProfile'>
+
 export function pickMessageLeafState(
   capabilities: Partial<MessageLeafStateCapabilities>
 ): Partial<MessageLeafStateCapabilities> {
@@ -51,6 +53,17 @@ export function pickMessageLeafActions(
   if (capabilities.notifySuccess) actions.notifySuccess = capabilities.notifySuccess
   if (capabilities.notifyWarning) actions.notifyWarning = capabilities.notifyWarning
   if (capabilities.notifyError) actions.notifyError = capabilities.notifyError
+
+  return actions
+}
+
+export function pickMessageHeaderActions(
+  capabilities: Partial<MessageHeaderActionCapabilities>
+): Partial<MessageHeaderActionCapabilities> {
+  const actions: Partial<MessageHeaderActionCapabilities> = {}
+
+  if (capabilities.openUserProfile) actions.openUserProfile = capabilities.openUserProfile
+  if (capabilities.toggleAuthorProfile) actions.toggleAuthorProfile = capabilities.toggleAuthorProfile
 
   return actions
 }

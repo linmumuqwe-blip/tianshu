@@ -14,7 +14,7 @@ import { type IStreamAdapter, StreamAdapterFactory, type StreamAdapterOptions } 
 import { objectGatewayError } from './errors'
 import type { AgentGatewayContext, MessageConfig } from './gatewayRequest'
 import { gatewayPromptOptions, prepareGatewayMessage } from './prepareGatewayMessage'
-import { isStartupCommitChunk, streamInterruptedError } from './streamLifecycle'
+import { isStartupCommitChunk, requiresSemanticFrames, streamInterruptedError } from './streamLifecycle'
 
 const logger = loggerService.withContext('GatewayObjectStream')
 
@@ -201,7 +201,6 @@ async function openObjectMessage<T>(
   let controller!: ReadableStreamDefaultController<ObjectItem<T>>
   let closed = false
   let started = false
-  let wake: (() => void) | undefined
   let retryActive = false
   const settleRetry = () => {
     if (!retryActive) return
@@ -214,10 +213,6 @@ async function openObjectMessage<T>(
     resolveStart = resolve
     rejectStart = reject
   })
-  const release = () => {
-    wake?.()
-    wake = undefined
-  }
   const commit = () => {
     if (!started) {
       started = true
@@ -230,7 +225,6 @@ async function openObjectMessage<T>(
     settleRetry()
     config.signal?.removeEventListener('abort', abort)
     controller.close()
-    release()
   }
   const fail = (error: unknown) => {
     if (closed) return
@@ -254,29 +248,16 @@ async function openObjectMessage<T>(
     settleRetry()
     config.signal?.removeEventListener('abort', abort)
     if (closeStream) controller.close()
-    release()
     manager.abort(streamId, 'object model consumer closed')
   }
-  const stream = new ReadableStream<ObjectItem<T>>(
-    {
-      start(value) {
-        controller = value
-      },
-      pull() {
-        release()
-      },
-      cancel: () => cancel(false)
+  const stream = new ReadableStream<ObjectItem<T>>({
+    start(value) {
+      controller = value
     },
-    { highWaterMark: 32 }
-  )
+    cancel: () => cancel(false)
+  })
   const listener: StreamListener = {
     id: streamId,
-    ready: () =>
-      closed || (controller.desiredSize ?? 0) > 0
-        ? undefined
-        : new Promise<void>((resolve) => {
-            wake = resolve
-          }),
     onChunk: (chunk) => {
       if (closed) return
       try {
@@ -286,9 +267,16 @@ async function openObjectMessage<T>(
           config.agentContext?.onRetryEvent?.(event)
           return
         }
-        const events = adapter.transformChunk(chunk)
-        write(events)
-        if (isStartupCommitChunk(chunk) || (chunk.type === 'tool-input-error' && events.length > 0)) commit()
+        if (!started && requiresSemanticFrames(chunk)) {
+          const { opening, events } = adapter.transformChunkWithOpening(chunk)
+          write(opening)
+          write(events)
+          if (events.length > 0) commit()
+        } else {
+          const events = adapter.transformChunk(chunk)
+          write(events)
+          if (isStartupCommitChunk(chunk) || (chunk.type === 'tool-input-error' && events.length > 0)) commit()
+        }
       } catch (error) {
         fail(error)
         manager.abort(streamId, 'object model adapter failed')

@@ -12,6 +12,14 @@ dependencies outside the bundled CommonJS Main entry; a static import fails duri
 
 ## Model requests
 
+The gateway binding records the serving route on successful native replies.
+Before Pi converts a later request, the binding remaps matching history to the
+current runtime registration so signed blocks can survive reopening. Foreign
+history uses Pi's native conversion to remove replay state while preserving
+ordinary text and client tool pairs. An active tool result that needs its source
+route continues on the original route when available. The trusted object
+transport checks that the resolved SDK route still matches before sending.
+
 ```text
 Pi session → native Pi provider → protocol objects → Cherry gateway → AI SDK execution
 ```
@@ -19,6 +27,11 @@ Pi session → native Pi provider → protocol objects → Cherry gateway → AI
 Pi owns context, streaming, reasoning replay, tools and compaction. Cherry's gateway owns provider
 selection, upstream credentials and billing. Pi's native transcript remains the replay source;
 product messages are a display projection. Tools advertised to the gateway have no executor there.
+
+The desktop driver reopens the original transcript when it can verify its identity,
+including through a persisted resume token if the branch binding is missing.
+It uses the [Session reference history](../../../../../docs/dev/references/ai/agent-session-runtime.md#first-submission-without-native-history)
+to continue in a fresh native session when the original transcript cannot be located.
 
 Pi and Pi Durable use one gateway compatibility predicate for model selection, child catalogs and
 native binding. The desktop binding injects native protocol object transports; upstream API keys,
@@ -91,9 +104,9 @@ Large tool output is saved under `feature.agents.outputs`, which read tools may 
 
 ## Desktop ownership
 
-`ThreadMessageProjection` receives authoritative SDK messages from the runtime adapter. Main applies
-tool display metadata, and `RootMessageProjection` groups native messages into product replies without
-a second SDK reader. Child output uses an independent `ChildThreadProjection` and product archive;
+The root adapter forwards a native source snapshot for structural reconciliation and delivers text suffixes
+directly. Main applies display metadata at the boundary, and `RootMessageProjection` owns the accepted
+parts. Child output uses an independent `ChildThreadProjection` and product archive;
 the parent reply carries task-card metadata. Goal rounds and background delivery announce autonomous
 turn boundaries.
 Observation loss fails the turn and retires the owner.
@@ -149,10 +162,10 @@ committed child history while its access remains readable, and releases access a
 Native session, goal and subagent tests live in `packages/agent-runtime-pi/tests/`. They use Pi
 providers directly, including scripted native streams with fixed usage for budget assertions.
 `gatewayIntegration.test.ts` exercises real gateway
-execution, provider selection, request options, cancellation, bounded object delivery and SQLite billing against a loopback upstream.
+execution, provider selection, request options, cancellation, object delivery and SQLite billing against a loopback upstream.
 It also rejects internal request JSON encoding and SSE formatting for all four native protocols.
 `PiRuntimeConnection.test.ts` covers desktop connection ownership and native context associations
 with a native test provider substituted at the model-binding boundary.
 The integration uses the real `ApiGatewayService` object-call and capture methods. Native request
-timeouts, hook-failure cleanup and capacity waits are covered separately from upstream idle detection.
+timeouts and hook-failure cleanup are covered separately from upstream idle detection.
 Live-provider and Electron acceptance remain separate checks.

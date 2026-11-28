@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "package": {
     "name": "tianshu",
-    "version": "2.2.3",
+    "version": "2.2.45",
     "description": "天枢 - 私人 AI 工作台",
     "homepage": ""
   },
@@ -79,6 +79,7 @@
       "/settings/computer-use",
       "/settings/data",
       "/settings/dependencies",
+      "/settings/desktop-pet",
       "/settings/file-processing",
       "/settings/general",
       "/settings/local-models",
@@ -431,6 +432,20 @@
       }
     },
     {
+      "id": "chat.message.quote_selection",
+      "titleKey": "chat.message.quote",
+      "categoryKey": "settings.shortcuts.chat",
+      "scope": "renderer",
+      "keybinding": {
+        "defaultBinding": [
+          "CommandOrControl",
+          "Shift",
+          "Y"
+        ],
+        "when": "!input.focused && !webview.focused"
+      }
+    },
+    {
       "id": "chat.message.edit_last_user",
       "titleKey": "settings.shortcuts.edit_last_user_message",
       "categoryKey": "settings.shortcuts.chat",
@@ -481,6 +496,22 @@
         ],
         "global": true,
         "when": "feature.quick_assistant.enabled"
+      }
+    },
+    {
+      "id": "desktop_pet.toggle",
+      "titleKey": "settings.shortcuts.desktop_pet_toggle",
+      "categoryKey": "settings.shortcuts.feature.desktop_pet",
+      "scope": "main",
+      "enablement": "feature.desktop_pet.enabled",
+      "keybinding": {
+        "defaultBinding": [
+          "CommandOrControl",
+          "Shift",
+          "P"
+        ],
+        "global": true,
+        "when": "feature.desktop_pet.enabled"
       }
     },
     {
@@ -874,7 +905,7 @@
     }
   ],
   "providers": {
-    "version": "a6291a3a00ded246",
+    "version": "5179a16fddc562d9",
     "count": 68,
     "entries": [
       {
@@ -1181,6 +1212,11 @@
       "value": "ja-JP",
       "flag": "🇯🇵",
       "label": "日本語"
+    },
+    {
+      "value": "ko-KR",
+      "flag": "🇰🇷",
+      "label": "한국어"
     },
     {
       "value": "ru-RU",
