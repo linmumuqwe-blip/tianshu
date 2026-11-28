@@ -8,6 +8,7 @@ import { ipcApi, useIpcOn } from '@renderer/ipc'
 import { getErrorMessage } from '@renderer/utils/error'
 import { readDefaultModel } from '@renderer/utils/model'
 import { isUniqueModelId, type UniqueModelId } from '@shared/data/types/model'
+import type { VoiceErrorReason } from '@shared/ipc/errors/voice'
 import type { PetWalletBalance, PetWalletSourceView } from '@shared/ipc/schemas/desktopPet'
 
 import { BaifanLayer } from './BaifanLayer'
@@ -151,6 +152,42 @@ const HOLIDAYS: Record<string, { zh: string; en: string }> = {
 
 /** Longest error text a bubble shows; a raw stack message would fill the sprite. */
 const ERROR_MAX_CHARS = 80
+
+/**
+ * One audible line: the server session that owns it, the lease attempt the service
+ * handed out, and the element playing the wav. The command revision moves whenever the
+ * service commands this owner, so it travels with the run instead of being captured.
+ */
+interface PetSpeechRun {
+  sessionId: string
+  outputId: string
+  attemptId: number
+  commandRevision: number
+  audio: HTMLAudioElement
+}
+
+/**
+ * Report what the speaker actually did. The voice service hands out exactly one
+ * playback lease and holds it until its owner confirms: without `playing` it assumes
+ * the line never started and fails the attempt after PLAYBACK_CONFIRMATION_TIMEOUT_MS,
+ * and without a terminal report the lease is never returned, so every later line
+ * answers busy and the pet stays mute for the rest of the session.
+ */
+function reportSpeech(
+  run: PetSpeechRun,
+  phase: 'playing' | 'paused' | 'ended' | 'completed' | 'stopped' | 'failed',
+  reason?: VoiceErrorReason
+): Promise<unknown> {
+  return ipcApi
+    .request('ai.voice.playback.report', {
+      sessionId: run.sessionId,
+      attemptId: run.attemptId,
+      commandRevision: run.commandRevision,
+      phase,
+      ...(reason ? { reason } : {})
+    })
+    .catch(() => undefined)
+}
 
 /**
  * Tell the voice service that one synthesized line is finished with. Both calls are
@@ -443,6 +480,8 @@ const DesktopPet: React.FC = () => {
   const speechAudioRef = useRef<HTMLAudioElement | null>(null)
   /** Server-side session of the audible line; released when the line ends or is cut. */
   const speechSessionRef = useRef<{ sessionId: string; outputId: string | null } | null>(null)
+  /** Playback lease of the audible line, so service commands can be answered. */
+  const speechRunRef = useRef<PetSpeechRun | null>(null)
   /** Pet chat memory, capped by feature.desktop_pet.chat_memory_rounds. */
   const historyRef = useRef<{ role: 'user' | 'assistant'; content: string }[]>([])
   const weatherRef = useRef<{ at: number; text: string } | null>(null)
@@ -593,6 +632,7 @@ const DesktopPet: React.FC = () => {
       }
       const speechSession = speechSessionRef.current
       speechSessionRef.current = null
+      speechRunRef.current = null
       if (speechSession) releaseSpeech(speechSession)
       void audioCtxRef.current?.close().catch(() => undefined)
     }
@@ -768,23 +808,50 @@ const DesktopPet: React.FC = () => {
         const audio = new Audio(result.output.url)
         const volume = Number(ttsVolume)
         audio.volume = Number.isFinite(volume) ? Math.min(1, Math.max(0, volume)) : 0.8
-        const session = { sessionId, outputId }
+        const released: string = result.output.id
+        const session = { sessionId, outputId: released }
+        const run: PetSpeechRun = {
+          sessionId,
+          outputId: released,
+          attemptId: result.playback.attemptId,
+          commandRevision: result.playback.commandRevision,
+          audio
+        }
         const release = () => {
           if (speechSessionRef.current !== session) return
           speechSessionRef.current = null
           speechAudioRef.current = null
+          speechRunRef.current = null
           releaseSpeech(session)
+        }
+        /** Playback ended on its own: report, hand the output back, then close the run. */
+        const finish = async () => {
+          if (speechSessionRef.current !== session) return
+          speechSessionRef.current = null
+          speechAudioRef.current = null
+          speechRunRef.current = null
+          await reportSpeech(run, 'ended')
+          await ipcApi.request('ai.voice.output.release', { sessionId, outputId: released }).catch(() => undefined)
+          // `completed` is only accepted once the output is gone, so it has to follow
+          // the release; together they return the lease to the service.
+          await reportSpeech(run, 'completed')
+          void ipcApi.request('ai.voice.session.discard', { sessionId }).catch(() => undefined)
         }
         speechAudioRef.current = audio
         speechSessionRef.current = session
-        audio.onended = release
-        // A decode or playback failure has to release the audio too; otherwise the
-        // temporary file and the session leak for the lifetime of the app.
-        audio.onerror = release
+        speechRunRef.current = run
+        audio.onended = () => void finish()
+        // A decode or playback failure has to close the session too; otherwise the
+        // lease stays held and the pet goes silent for the rest of the day.
+        audio.onerror = () => {
+          void reportSpeech(run, 'failed', 'operation_failed').then(release)
+        }
         await audio.play()
+        void reportSpeech(run, 'playing')
       } catch {
         speechAudioRef.current = null
         speechSessionRef.current = null
+        speechRunRef.current = null
         releaseSpeech({ sessionId, outputId })
       }
     },
@@ -1032,7 +1099,15 @@ const DesktopPet: React.FC = () => {
       const dreaming = mode === 'sleepTalk'
       try {
         const modelId = await resolveModelId('whisper')
-        if (!modelId) return
+        if (!modelId) {
+          // No model is a normal state for a fresh profile. A pet that only shows
+          // "cannot think of anything" reads as broken, so fall back to a canned line
+          // and let the speaker say it: the voice service does not need a model.
+          const canned = pickLine('pet.whisper.fallback') ?? t('pet.whisper.failed')
+          showBubble(canned, 'info', WHISPER_HOLD_MS)
+          void speak(canned, 'whisper')
+          return
+        }
         const weather = dreaming ? null : await weatherLine()
         const setting = weather ? `${timeContext()}当前天气：${weather}。` : timeContext()
         const system = dreaming
@@ -1059,8 +1134,11 @@ const DesktopPet: React.FC = () => {
         }
         void speak(line, 'whisper')
       } catch {
-        // A whisper is a nicety: no key, no model or a failed call stays silent.
-        if (manual) showBubble(t('pet.whisper.failed'), 'error', 3000)
+        // The model call failing (no key, dead provider, safety filter) must not leave
+        // the pet mute: say a canned line instead so the speaker path still runs.
+        const canned = pickLine('pet.whisper.fallback') ?? t('pet.whisper.failed')
+        showBubble(canned, 'info', WHISPER_HOLD_MS)
+        void speak(canned, 'whisper')
       } finally {
         whisperBusyRef.current = false
       }
@@ -1068,6 +1146,7 @@ const DesktopPet: React.FC = () => {
     [
       displayName,
       personaPrompt,
+      pickLine,
       playBounce,
       resolveModelId,
       scheduleIdle,
@@ -1403,6 +1482,38 @@ const DesktopPet: React.FC = () => {
   })
 
   // Walking edges come from the service, which owns the window movement.
+  // The voice service drives every playback it leases: when it asks this window to
+  // pause, resume or stop, the audio has to follow and say so. An unanswered command
+  // keeps the lease pending, and a pending lease blocks the next line.
+  useIpcOn('ai.voice.session_event', (event) => {
+    if (event.type !== 'command') return
+    const run = speechRunRef.current
+    if (!run || run.sessionId !== event.sessionId) return
+    if (event.playback) {
+      run.attemptId = event.playback.attemptId
+      run.commandRevision = event.playback.commandRevision
+    }
+    if (event.command === 'stop' || event.command === 'retry') {
+      run.audio.pause()
+      void reportSpeech(run, 'stopped').then(() => {
+        speechAudioRef.current = null
+        speechSessionRef.current = null
+        speechRunRef.current = null
+        releaseSpeech({ sessionId: run.sessionId, outputId: run.outputId })
+      })
+      return
+    }
+    if (event.command === 'pause') {
+      run.audio.pause()
+      void reportSpeech(run, 'paused')
+      return
+    }
+    void run.audio
+      .play()
+      .then(() => reportSpeech(run, 'playing'))
+      .catch(() => undefined)
+  })
+
   useIpcOn('desktop_pet.walk_state', (state) => {
     walkingRef.current = state.walking
     setWalking(state.walking)

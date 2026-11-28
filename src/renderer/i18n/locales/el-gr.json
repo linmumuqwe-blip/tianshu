@@ -3748,6 +3748,7 @@
   "pet.weather.snow": "Χιόνι",
   "pet.weather.thunder": "Καταιγίδα",
   "pet.whisper.failed": "Δεν μου 'ρχεται τίποτα τώρα…",
+  "pet.whisper.fallback": "Είμαι εδώ μαζί σου|Λίγο βαριέμαι — παίζουμε;|Χαζολογούσα και με ξύπνησες",
   "pet.work.busy": "Το δουλεύω…",
   "pet.work.done": "Έτοιμο!",
   "pet.work.error": "Κάτι πήγε στραβά…",

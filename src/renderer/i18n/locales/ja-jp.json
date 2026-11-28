@@ -3748,6 +3748,7 @@
   "pet.weather.snow": "雪",
   "pet.weather.thunder": "雷雨",
   "pet.whisper.failed": "いまは何も思いつかない…",
+  "pet.whisper.fallback": "ずっとそばにいるよ|ちょっと退屈、遊んでよ|ぼんやりしてたの、起こしてくれたね",
   "pet.work.busy": "がんばってるよ…",
   "pet.work.done": "できたよ！",
   "pet.work.error": "うまくいかなかった…",

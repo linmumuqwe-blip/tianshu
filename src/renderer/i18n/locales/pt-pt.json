@@ -3748,6 +3748,7 @@
   "pet.weather.snow": "Neve",
   "pet.weather.thunder": "Trovoada",
   "pet.whisper.failed": "Agora não me lembro de nada…",
+  "pet.whisper.fallback": "Estou aqui contigo|Um pouco aborrecida, vamos brincar?|Estava distraída e acordaste-me",
   "pet.work.busy": "A tratar disso…",
   "pet.work.done": "Concluído!",
   "pet.work.error": "Algo correu mal…",

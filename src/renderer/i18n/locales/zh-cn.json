@@ -3748,6 +3748,7 @@
   "pet.weather.snow": "雪",
   "pet.weather.thunder": "雷雨",
   "pet.whisper.failed": "今天想不出说什么…",
+  "pet.whisper.fallback": "我一直在这儿陪着你呀|有点无聊，陪我玩会儿吧|刚才在发呆，被你叫醒啦",
   "pet.work.busy": "干活中…|稍等一下哦|正在努力…",
   "pet.work.done": "搞定啦！|全都做完了～|任务完成！",
   "pet.work.error": "出错了…|这次没成功|哎呀，失败了",

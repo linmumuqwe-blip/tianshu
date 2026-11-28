@@ -3752,6 +3752,7 @@
   "pet.weather.snow": "Sníh",
   "pet.weather.thunder": "Bouřka",
   "pet.whisper.failed": "Teď mě nic nenapadá…",
+  "pet.whisper.fallback": "Jsem hned vedle|Trochu se nudím — pohrajeme si?|Zasnila jsem se a ty jsi mě vzbudil",
   "pet.work.busy": "Pracuji na tom…",
   "pet.work.done": "Hotovo!",
   "pet.work.error": "Něco se pokazilo…",

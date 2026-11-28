@@ -3792,6 +3792,7 @@
   "pet.weather.snow": "Śnieg",
   "pet.weather.thunder": "Burza",
   "pet.whisper.failed": "Nic mi teraz nie przychodzi do głowy…",
+  "pet.whisper.fallback": "Jestem tuż obok|Trochę się nudzę — pobawimy się?|Zamyśliłam się, a ty mnie obudziłeś",
   "pet.work.busy": "Pracuję nad tym…",
   "pet.work.done": "Gotowe!",
   "pet.work.error": "Coś poszło nie tak…",

@@ -1,5 +1,9 @@
 [
   {
+    "version": "2.2.55",
+    "releaseNotes": "<!--LANG:en-->\nTianshu 2.2.55 (build 61)\n\n- Desktop pet speech works again: the pet window now reports playback progress and follows pause/resume/stop, so a finished line releases its playback lease instead of leaving every later line unanswered.\n- When the pet cannot reach a model it speaks a canned line instead of staying mute.\n<!--LANG:END-->\n\n<!--LANG:zh-CN-->\n天枢 2.2.55（build 61）\n\n- 修复桌宠不出声：宠物窗口现在会回报播放进度并响应暂停/继续/停止，一句读完即释放播放租约，不再导致之后每句都被判忙而静默。\n- 宠物拿不到模型时改为说一句内置台词，不再完全没声。\n<!--LANG:END-->"
+  },
+  {
     "version": "2.2.54",
     "releaseNotes": "<!--LANG:en-->\nTianshu 2.2.54 (build 60)\n\n- The pet menu now follows the DSH layout: \"Reload config\" moved up next to \"Back to start\", and the rice-bowl game moved into the More submenu instead of taking a first-level row.\n- Two menu labels say what they do: the wallet row reads \"Check balance\" instead of \"Wallet\", and the whisper row reads \"Murmur\" instead of \"Say something\".\n- A single left click no longer opens the chat box. The context menu already has a chat row, so clicking the pet now only wakes it and plays a reaction.\n\n<!--LANG:zh-CN-->\n天枢 2.2.54（build 60）\n\n- 桌宠菜单改成与 DSH 一致的排布：「重载配置」上移到「回到初始位置」旁边，吃白饭收进「更多」子菜单，不再占一级位置。\n- 两个菜单名字改成它实际做的事：钱包改叫「查看余额」，说句话改叫「碎碎念」。\n- 左键单击不再弹出对话窗。右键菜单里已经有对话项，所以点一下宠物现在只唤醒它并播一个反应动作。\n<!--LANG:END-->"
   },

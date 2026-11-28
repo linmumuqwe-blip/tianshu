@@ -3748,6 +3748,7 @@
   "pet.weather.snow": "눈",
   "pet.weather.thunder": "뇌우",
   "pet.whisper.failed": "지금은 딱히 할 말이 생각나지 않아…",
+  "pet.whisper.fallback": "계속 네 옆에 있을게|조금 심심해, 같이 놀자|멍하니 있었는데 깨워줬네",
   "pet.work.busy": "처리하는 중…|잠시만 기다려 주세요|최선을 다하는 중…",
   "pet.work.done": "다 끝났어!|전부 완료~|작업 완료!",
   "pet.work.error": "뭔가 잘못됐어…|제대로 안 됐네|앗, 실패했어",

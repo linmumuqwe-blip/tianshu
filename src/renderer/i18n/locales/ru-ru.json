@@ -3792,6 +3792,7 @@
   "pet.weather.snow": "Снег",
   "pet.weather.thunder": "Гроза",
   "pet.whisper.failed": "Сейчас ничего не придумывается…",
+  "pet.whisper.fallback": "Я рядом, с тобой|Немного скучно — поиграем?|Я задумалась, а ты меня разбудил",
   "pet.work.busy": "Работаю над этим…",
   "pet.work.done": "Готово!",
   "pet.work.error": "Что-то пошло не так…",

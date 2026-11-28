@@ -3752,6 +3752,7 @@
   "pet.weather.snow": "Zăpadă",
   "pet.weather.thunder": "Furtună",
   "pet.whisper.failed": "Acum nu-mi vine nimic în minte…",
+  "pet.whisper.fallback": "Sunt chiar aici, lângă tine|Puțin plictisită — ne jucăm?|Visam cu ochii deschiși, m-ai trezit",
   "pet.work.busy": "Lucrez la asta…",
   "pet.work.done": "Gata!",
   "pet.work.error": "Ceva n-a mers bine…",

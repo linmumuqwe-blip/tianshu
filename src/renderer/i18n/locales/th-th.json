@@ -3748,6 +3748,7 @@
   "pet.weather.snow": "หิมะ",
   "pet.weather.thunder": "ฟ้าคะนอง",
   "pet.whisper.failed": "ตอนนี้คิดไม่ออกเลย…",
+  "pet.whisper.fallback": "I'm right here with you|A bit bored — play with me?|I was spacing out, you woke me",
   "pet.work.busy": "กำลังทำอยู่…",
   "pet.work.done": "เสร็จแล้ว!",
   "pet.work.error": "มีอะไรผิดพลาด…",

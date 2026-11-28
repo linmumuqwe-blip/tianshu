@@ -3748,6 +3748,7 @@
   "pet.weather.snow": "Neve",
   "pet.weather.thunder": "Temporale",
   "pet.whisper.failed": "Ora non mi viene in mente niente…",
+  "pet.whisper.fallback": "Sono qui con te|Un po' annoiata, giochiamo?|Stavo fantasticando, mi hai svegliata",
   "pet.work.busy": "Ci sto lavorando…",
   "pet.work.done": "Fatto!",
   "pet.work.error": "Qualcosa è andato storto…",

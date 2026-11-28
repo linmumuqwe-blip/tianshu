@@ -3748,6 +3748,7 @@
   "pet.weather.snow": "Snow",
   "pet.weather.thunder": "Thunderstorm",
   "pet.whisper.failed": "Can't think of anything right now…",
+  "pet.whisper.fallback": "I'm right here with you|A bit bored — play with me?|I was spacing out, you woke me",
   "pet.work.busy": "Working on it…|One moment please|Trying my best…",
   "pet.work.done": "All done!|Everything finished~|Task complete!",
   "pet.work.error": "Something went wrong…|That didn't work|Oops, it failed",

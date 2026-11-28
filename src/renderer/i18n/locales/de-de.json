@@ -3748,6 +3748,7 @@
   "pet.weather.snow": "Schnee",
   "pet.weather.thunder": "Gewitter",
   "pet.whisper.failed": "Mir fällt gerade nichts ein…",
+  "pet.whisper.fallback": "Ich bin doch bei dir|Ein bisschen langweilig — spiel mit mir?|Ich war in Gedanken, du hast mich geweckt",
   "pet.work.busy": "Bin dran…",
   "pet.work.done": "Fertig!",
   "pet.work.error": "Da ist etwas schiefgelaufen…",

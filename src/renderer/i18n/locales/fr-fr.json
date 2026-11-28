@@ -3748,6 +3748,7 @@
   "pet.weather.snow": "Neige",
   "pet.weather.thunder": "Orage",
   "pet.whisper.failed": "Je ne trouve rien à dire…",
+  "pet.whisper.fallback": "Je suis juste là, avec toi|Un peu d'ennui — on joue ?|Je rêvassais, tu m'as réveillé",
   "pet.work.busy": "J'y travaille…",
   "pet.work.done": "Terminé !",
   "pet.work.error": "Quelque chose a raté…",

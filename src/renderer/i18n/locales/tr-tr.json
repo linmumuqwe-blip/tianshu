@@ -3748,6 +3748,7 @@
   "pet.weather.snow": "Karlı",
   "pet.weather.thunder": "Fırtına",
   "pet.whisper.failed": "Şu an aklıma bir şey gelmiyor…",
+  "pet.whisper.fallback": "Buradayım, yanındayım|Biraz sıkıldım — oynayalım mı?|Dalmıştım, beni uyandırdın",
   "pet.work.busy": "Üzerinde çalışıyorum…",
   "pet.work.done": "Tamam!",
   "pet.work.error": "Bir şeyler ters gitti…",
