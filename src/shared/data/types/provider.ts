@@ -158,6 +158,32 @@ export const ANTHROPIC_CACHE_TTL_OPTIONS = ['5m', '1h'] as const
 const AnthropicCacheTtlSchema = z.enum(ANTHROPIC_CACHE_TTL_OPTIONS)
 export type AnthropicCacheTtl = z.infer<typeof AnthropicCacheTtlSchema>
 
+/**
+ * A user-declared balance endpoint for one provider.
+ *
+ * Same idea as a desktop-pet wallet source, except the API key is never stored
+ * here: the request is sent with the key already configured under this provider,
+ * substituted into any header carrying `{{key}}`.
+ */
+export const ProviderBalanceApiSchema = z.object({
+  /** HTTP verb of the balance endpoint. */
+  method: z.enum(['GET', 'POST']),
+  /** Absolute http(s) URL. */
+  url: z.string(),
+  /** Request headers; a value containing `{{key}}` receives the provider key. */
+  headers: z.array(z.object({ name: z.string(), value: z.string() })).max(20),
+  /** Dotted path to the remaining balance inside the JSON answer. */
+  valuePath: z.string(),
+  /** Optional dotted path subtracted from `valuePath` (already-spent credits). */
+  subtractPath: z.string().optional(),
+  /** ISO 4217 code, or a free-form label when `unit` is `token`. */
+  currency: z.string(),
+  /** Whether the number is money or a token allowance. */
+  unit: z.enum(['amount', 'token'])
+})
+
+export type ProviderBalanceApi = z.infer<typeof ProviderBalanceApiSchema>
+
 export const ProviderSettingsSchema = z.object({
   billing: ProviderBillingSchema.optional(),
   streamOptions: z
@@ -190,6 +216,10 @@ export const ProviderSettingsSchema = z.object({
 
   // User notes
   notes: z.string().optional(),
+
+  // User-declared balance endpoint. Only needed where the vendor has no built-in
+  // spec (`shared/data/presets/providerBalance.ts`), e.g. a self-hosted gateway.
+  balance: ProviderBalanceApiSchema.optional(),
 
   // GitHub Copilot auth state (stored here because v2 Provider has no isAuthed column)
   isAuthed: z.boolean().optional(),

@@ -1,4 +1,4 @@
-import { Bolt } from 'lucide-react'
+import { Bolt, Wallet } from 'lucide-react'
 import { useCallback, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -10,6 +10,7 @@ import { useProviderEnable } from '../hooks/providerSetting/useProviderEnable'
 import { useProviderMeta } from '../hooks/providerSetting/useProviderMeta'
 import ProviderApiOptionsDrawer from './ProviderApiOptionsDrawer'
 import ProviderBalanceBadge from './ProviderBalanceBadge'
+import ProviderBalanceDrawer from './ProviderBalanceDrawer'
 
 interface ProviderHeaderProps {
   providerId: string
@@ -21,6 +22,7 @@ export default function ProviderHeader({ providerId }: ProviderHeaderProps) {
   const meta = useProviderMeta(providerId)
   const { toggleProviderEnabled } = useProviderEnable(providerId)
   const [apiOptionsOpen, setApiOptionsOpen] = useState(false)
+  const [balanceOpen, setBalanceOpen] = useState(false)
   const [isTogglingEnabled, setIsTogglingEnabled] = useState(false)
 
   const handleToggleEnabled = useCallback(
@@ -64,6 +66,17 @@ export default function ProviderHeader({ providerId }: ProviderHeaderProps) {
                   meta.fancyProviderName
                 )}
               </h1>
+              <Tooltip content={t('settings.provider.balance_drawer.open')}>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="size-7 shrink-0 rounded-lg p-0 text-muted-foreground shadow-none hover:bg-accent/40 hover:text-foreground"
+                  aria-label={t('settings.provider.balance_drawer.open')}
+                  onClick={() => setBalanceOpen(true)}>
+                  <Wallet className="size-3.5" aria-hidden />
+                </Button>
+              </Tooltip>
               {meta.showApiOptionsButton && (
                 <Tooltip content={t('settings.provider.api.options.label')}>
                   <Button
@@ -80,7 +93,7 @@ export default function ProviderHeader({ providerId }: ProviderHeaderProps) {
             </div>
           </div>
         </div>
-        <ProviderBalanceBadge providerId={providerId} />
+        <ProviderBalanceBadge providerId={providerId} onConfigure={() => setBalanceOpen(true)} />
         <Switch
           checked={provider.isEnabled}
           disabled={isTogglingEnabled}
@@ -92,6 +105,7 @@ export default function ProviderHeader({ providerId }: ProviderHeaderProps) {
         open={apiOptionsOpen}
         onClose={() => setApiOptionsOpen(false)}
       />
+      <ProviderBalanceDrawer providerId={providerId} open={balanceOpen} onClose={() => setBalanceOpen(false)} />
     </>
   )
 }

@@ -37,7 +37,14 @@ interface BalanceState {
  * copied anywhere else. Clicking re-queries; providers without a balance API show
  * a console link instead of an invented number.
  */
-export default function ProviderBalanceBadge({ providerId }: { providerId: string }) {
+export default function ProviderBalanceBadge({
+  providerId,
+  onConfigure
+}: {
+  providerId: string
+  /** Opens the endpoint editor; without it an unsupported provider stays a plain label. */
+  onConfigure?: () => void
+}) {
   const { t, i18n } = useTranslation()
   const [state, setState] = useState<BalanceState | null>(null)
   const [busy, setBusy] = useState(false)
@@ -67,17 +74,40 @@ export default function ProviderBalanceBadge({ providerId }: { providerId: strin
   if (!state) return null
 
   if (!state.supported) {
+    if (onConfigure && !state.unavailable) {
+      // No usable API — offer the one thing that can make this row work instead
+      // of leaving the user with a dead label.
+      return (
+        <Tooltip content={t('settings.provider.balance.configure_hint')}>
+          <button
+            type="button"
+            onClick={onConfigure}
+            className="shrink-0 rounded-md px-1.5 py-0.5 text-[11px] text-muted-foreground underline-offset-2 hover:bg-accent/40 hover:underline">
+            {t('settings.provider.balance.configure')}
+          </button>
+        </Tooltip>
+      )
+    }
+    if (state.consoleUrl) {
+      return (
+        <a
+          href={state.consoleUrl}
+          target="_blank"
+          rel="noreferrer"
+          className="shrink-0 text-[11px] text-muted-foreground underline-offset-2 hover:underline"
+          title={t(state.unavailable ? 'settings.provider.balance.retired' : 'settings.provider.balance.unsupported')}>
+          {t(
+            state.unavailable
+              ? 'settings.provider.balance.retired_short'
+              : 'settings.provider.balance.unsupported_short'
+          )}
+        </a>
+      )
+    }
     return (
-      <a
-        href={state.consoleUrl}
-        target="_blank"
-        rel="noreferrer"
-        className="shrink-0 text-[11px] text-muted-foreground underline-offset-2 hover:underline"
-        title={t(state.unavailable ? 'settings.provider.balance.retired' : 'settings.provider.balance.unsupported')}>
-        {t(
-          state.unavailable ? 'settings.provider.balance.retired_short' : 'settings.provider.balance.unsupported_short'
-        )}
-      </a>
+      <span className="shrink-0 text-[11px] text-muted-foreground" title={t('settings.provider.balance.unsupported')}>
+        {t('settings.provider.balance.unsupported_short')}
+      </span>
     )
   }
 

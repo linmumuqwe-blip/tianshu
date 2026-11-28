@@ -17,6 +17,7 @@ import {
   EndpointConfigOverrideSchema,
   type Provider,
   type ProviderSettings,
+  ProviderBalanceApiSchema,
   ProviderSettingsSchema
 } from '../../types/provider'
 import { ProviderBillingSchema } from '../../types/providerBilling'
@@ -85,6 +86,24 @@ const ProviderSettingsMergePatchSchema = z.object({
   timeout: ProviderSettingsSchema.shape.timeout.nullable().optional(),
   extraHeaders: z.record(z.string(), z.string().nullable()).nullable().optional(),
   notes: ProviderSettingsSchema.shape.notes.nullable().optional(),
+  // A null removes the user-declared balance endpoint; the shape is deliberately
+  // spelled out because this PATCH contract is a per-field allow-list and any
+  // field missing here is silently dropped on save.
+  balance: z
+    .strictObject({
+      method: ProviderBalanceApiSchema.shape.method.nullable().optional(),
+      url: ProviderBalanceApiSchema.shape.url.nullable().optional(),
+      headers: z
+        .array(z.strictObject({ name: z.string(), value: z.string() }))
+        .nullable()
+        .optional(),
+      valuePath: ProviderBalanceApiSchema.shape.valuePath.nullable().optional(),
+      subtractPath: ProviderBalanceApiSchema.shape.subtractPath.nullable().optional(),
+      currency: ProviderBalanceApiSchema.shape.currency.nullable().optional(),
+      unit: ProviderBalanceApiSchema.shape.unit.nullable().optional()
+    })
+    .nullable()
+    .optional(),
   isAuthed: ProviderSettingsSchema.shape.isAuthed.nullable().optional(),
   oauthUsername: ProviderSettingsSchema.shape.oauthUsername.nullable().optional(),
   oauthAvatar: ProviderSettingsSchema.shape.oauthAvatar.nullable().optional()
