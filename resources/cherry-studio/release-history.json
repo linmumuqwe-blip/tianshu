@@ -1,7 +1,7 @@
 [
   {
     "version": "2.2.55",
-    "releaseNotes": "<!--LANG:en-->\nTianshu 2.2.55 (build 61)\n\n- Desktop pet speech works again: the pet window now reports playback progress and follows pause/resume/stop, so a finished line releases its playback lease instead of leaving every later line unanswered.\n- When the pet cannot reach a model it speaks a canned line instead of staying mute.\n<!--LANG:END-->\n\n<!--LANG:zh-CN-->\n天枢 2.2.55（build 61）\n\n- 修复桌宠不出声：宠物窗口现在会回报播放进度并响应暂停/继续/停止，一句读完即释放播放租约，不再导致之后每句都被判忙而静默。\n- 宠物拿不到模型时改为说一句内置台词，不再完全没声。\n<!--LANG:END-->"
+    "releaseNotes": "<!--LANG:en-->\nTianshu 2.2.55 (build 61)\n\n- Desktop pet speech works again: the pet window now reports playback progress and follows pause/resume/stop, so a finished line releases its playback lease instead of leaving every later line unanswered.\n- The pet now narrates running work in real time: one line when a task starts, then a progress line every 10% (at most once per 6 seconds), plus the existing finish line.\n- When the pet cannot reach a model it speaks a canned line instead of staying mute.\n<!--LANG:END-->\n\n<!--LANG:zh-CN-->\n天枢 2.2.55（build 61）\n\n- 修复桌宠不出声：宠物窗口现在会回报播放进度并响应暂停/继续/停止，一句读完即释放播放租约，不再导致之后每句都被判忙而静默。\n- 新增实时任务进度播报：任务开始时说一句，之后每跨 10% 报一次进度（最快 6 秒一句），结束时仍有收尾播报。\n- 宠物拿不到模型时改为说一句内置台词，不再完全没声。\n<!--LANG:END-->"
   },
   {
     "version": "2.2.54",

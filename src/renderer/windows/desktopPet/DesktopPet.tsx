@@ -59,6 +59,14 @@ const WHISPER_HOLD_MS = 7000
 /** A meme sticker stays pinned next to the pet this long. */
 const MEME_HOLD_MS = 6500
 
+/**
+ * Task progress is spoken at a readable pace, not on every event: the bubble follows
+ * each tick, the voice only when the percentage crossed a step *and* enough time has
+ * passed. Without both gates a slower task would read numbers nonstop.
+ */
+const PROGRESS_SPEAK_GAP_MS = 6_000
+const PROGRESS_SPEAK_STEP = 10
+
 /** A fetched weather answer is reused this long before asking again. */
 const WEATHER_CACHE_MS = 10 * 60_000
 /** Longest text handed to the speech synthesizer; a chat reply can be long. */
@@ -482,6 +490,8 @@ const DesktopPet: React.FC = () => {
   const speechSessionRef = useRef<{ sessionId: string; outputId: string | null } | null>(null)
   /** Playback lease of the audible line, so service commands can be answered. */
   const speechRunRef = useRef<PetSpeechRun | null>(null)
+  /** Last spoken progress per running operation: when, and at which step. */
+  const progressSpeechRef = useRef<Record<string, { at: number; step: number }>>({})
   /** Pet chat memory, capped by feature.desktop_pet.chat_memory_rounds. */
   const historyRef = useRef<{ role: 'user' | 'assistant'; content: string }[]>([])
   const weatherRef = useRef<{ at: number; text: string } | null>(null)
@@ -1436,6 +1446,24 @@ const DesktopPet: React.FC = () => {
         phase === 'start' ? (manifestLine('busy') ?? pickLine('pet.work.thinking') ?? label) : busyText(label, fraction)
       showBubble(statusLine, 'info')
       if (statusTimer.current) clearTimeout(statusTimer.current)
+      // Real-time progress: a task that runs for a minute should be narrated while it
+      // runs, not only when it ends. Speech is rate-limited so the pet does not read
+      // every tick out loud.
+      if (phase === 'start') {
+        progressSpeechRef.current[id] = { at: Date.now(), step: -1 }
+        void speak(t('pet.work.start', { label }), 'status')
+      } else {
+        const spoken = progressSpeechRef.current[id] ?? { at: 0, step: -1 }
+        const percent = typeof fraction === 'number' ? Math.round(fraction * 100) : null
+        const step = percent === null ? spoken.step : Math.floor(percent / PROGRESS_SPEAK_STEP)
+        if (step > spoken.step && Date.now() - spoken.at >= PROGRESS_SPEAK_GAP_MS) {
+          progressSpeechRef.current[id] = { at: Date.now(), step }
+          void speak(
+            percent === null ? t('pet.work.progress_unknown', { label }) : t('pet.work.progress', { label, percent }),
+            'status'
+          )
+        }
+      }
       return
     }
 
@@ -1444,6 +1472,8 @@ const DesktopPet: React.FC = () => {
       // Other operations are still running — stay busy, keep their bubble.
       return
     }
+
+    delete progressSpeechRef.current[id]
 
     if (phase === 'done') {
       const line = manifestLine('done') ?? pickLine('pet.work.done') ?? t('pet.status.done')
