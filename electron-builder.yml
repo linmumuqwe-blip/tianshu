@@ -240,11 +240,11 @@ artifactBuildCompleted: scripts/packaging/artifact-build-completed.js
 releaseInfo:
   releaseNotes: |-
     <!--LANG:en-->
-    Tianshu 2.2.45 (build 51)
+    Tianshu 2.2.46 (build 52)
 
-    Desktop pet wallet: the pet right-click menu gains a Wallet page, and Desktop Pet settings gain a Balance sources section. Add your own balance APIs - Moonshot, DeepSeek and OpenRouter are built in, and a custom template takes a method, URL, headers, a dotted balance path, a currency and a unit. Every source keeps its own API key, encrypted on this device with the system keystore; keys from Model Providers are never reused, so a build you share cannot leak them.
+    Desktop pet: the right-click menu gains a Rice-bowl game — the pet window turns into a strip across the bottom of the screen, rice drops from above and the pet chases it, with a catch counter and quips. Rice bowls and rice balls use dsh-pet's prop art (MIT), downscaled to 128 px, while the pet itself keeps Tianshu's own animation clips. The pet also learned to eat a token: a new 🪙 performance reachable from the same menu and part of its random idle pool.
     <!--LANG:zh-CN-->
-    天枢 2.2.45（build 51）
+    天枢 2.2.46（build 52）
 
-    桌宠钱包：桌宠右键菜单新增「钱包」页，设置→桌面宠物新增「余额来源」区块，可自行添加余额 API。内置 Moonshot、DeepSeek、OpenRouter 三家，另可用自定义模板填写请求方法、地址、请求头、余额字段点号路径、币种与单位。每个来源单独填写 API 密钥，用系统密钥链加密保存在本机；绝不复用「模型服务」里的密钥，分享安装包也不会泄露。
+    桌宠：「吃白饭」小游戏上线——宠物窗口会临时变成屏幕底部的一条横舞台，饭从天而降，宠物左右跑着抢，有接住计数和台词；饭碗与饭团改用 dsh-pet 的道具图（MIT 许可，缩放到 128 像素），宠物动作仍用天枢原创片段。桌宠还学会了啃 Token：新增 🪙 表演，右键菜单可点，也会自己随机做。
     <!--LANG:END-->

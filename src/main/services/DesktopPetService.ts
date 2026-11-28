@@ -162,6 +162,12 @@ export class DesktopPetService extends BaseService implements Activatable {
   /** Anchor captured at drag start; null when no drag is in progress. */
   private dragOrigin: { mouseX: number; mouseY: number; winX: number; winY: number } | null = null
 
+  /** 「吃白饭」舞台进行中：窗口被拉成屏幕底部的横条，此时不接收鼠标。 */
+  private baifanActive = false
+
+  /** 舞台开始前的窗口位置，收场时原样还原。 */
+  private baifanRestore: Rectangle | null = null
+
   private hitMask: PetHitMask | null = null
   /** Renderer asked to stay interactive (chat bubble or context menu open). */
   private inputLocked = false
@@ -400,6 +406,11 @@ export class DesktopPetService extends BaseService implements Activatable {
   private syncMousePassthrough(): void {
     const window = this.getPet()
     if (!window || window.isDestroyed() || !window.isVisible()) return
+    // 舞台覆盖屏幕底部一整条，命中掩码也随窗口尺寸失效：期间一律穿透。
+    if (this.baifanActive) {
+      this.applyIgnoreMouseEvents(window, true)
+      return
+    }
     const interactive = this.inputLocked || this.dragOrigin !== null || this.isCursorOverSprite(window)
     this.applyIgnoreMouseEvents(window, !interactive)
   }
@@ -429,6 +440,8 @@ export class DesktopPetService extends BaseService implements Activatable {
   private syncFullscreen(): void {
     const window = this.getPet()
     if (!window || window.isDestroyed()) return
+    // 小游戏期间不要因为别的窗口全屏就把舞台藏掉。
+    if (this.baifanActive) return
     const fullscreen = BrowserWindow.getAllWindows().some(
       (candidate) => candidate !== window && !candidate.isDestroyed() && candidate.isFullScreen()
     )
@@ -1212,6 +1225,40 @@ export class DesktopPetService extends BaseService implements Activatable {
 
   async walletRefreshAll(): Promise<PetWalletSourceView[]> {
     return this.getWalletStore().refreshAll()
+  }
+
+  // ─── 「吃白饭」舞台 ───────────────────────────────────────────────────────
+
+  /**
+   * 把桌宠窗口暂时拉成屏幕底部的横条，当作小游戏的舞台。
+   *
+   * 单独开一个窗口本来更干净，但那要动 WindowType 枚举、窗口注册表、渲染入口
+   * 和打包配置；改用宠物窗口自己变形，改动面小，收场时还原 bounds 即可。
+   */
+  async baifanBegin(): Promise<void> {
+    const window = this.getPet()
+    if (this.baifanActive || !window || window.isDestroyed()) return
+    const area = screen.getDisplayMatching(window.getBounds()).workArea
+    const height = Math.min(420, Math.round(area.height * 0.45))
+    this.baifanRestore = window.getBounds()
+    this.baifanActive = true
+    window.setBounds({ x: area.x, y: area.y + area.height - height, width: area.width, height })
+    // 舞台铺满屏幕底部一条，若还接收鼠标就会挡住下面的窗口；游戏本身不需要点击。
+    this.passthroughApplied = null
+    this.applyIgnoreMouseEvents(window, true)
+  }
+
+  /** 收场：还原窗口位置并交回点击穿透的判定。 */
+  async baifanEnd(score: number): Promise<void> {
+    this.baifanActive = false
+    logger.info(`baifan round finished with score ${score}`)
+    const window = this.getPet()
+    if (this.baifanRestore && window && !window.isDestroyed()) {
+      window.setBounds(this.baifanRestore)
+    }
+    this.baifanRestore = null
+    this.passthroughApplied = null
+    this.syncMousePassthrough()
   }
 
   /**

@@ -170,6 +170,15 @@ export const desktopPetRequestSchemas = {
   'desktop_pet.wallet_refresh_all': defineRoute({
     input: z.void(),
     output: z.object({ sources: z.array(petWalletSourceSchema) })
+  }),
+  /** 「吃白饭」：把宠物窗口拉成底部横条舞台 / 收场还原。 */
+  'desktop_pet.baifan_begin': defineRoute({
+    input: z.void(),
+    output: z.void()
+  }),
+  'desktop_pet.baifan_end': defineRoute({
+    input: z.object({ score: z.number().int().min(0).max(999) }),
+    output: z.void()
   })
 }
 

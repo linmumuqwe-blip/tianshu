@@ -726,6 +726,30 @@ export const PET_ACTIONS: PetAction[] = [
     ]
   },
   {
+    // 「吃 Token」：把一枚硬币抛起来啃一口，纯粹是个彩蛋，没有余额含义。
+    id: 'token',
+    prop: '🪙',
+    line: 'token',
+    holdMs: 1600,
+    weight: 2,
+    beats: [
+      squash(
+        [
+          { transform: 'translateY(0) scale(1, 1)' },
+          { transform: 'translateY(-4%) scale(1.02, 0.98)', offset: 0.35 },
+          { transform: 'translateY(0) scale(1, 1)' }
+        ],
+        320
+      ),
+      squash(
+        [{ transform: 'rotate(0deg)' }, { transform: 'rotate(6deg)', offset: 0.5 }, { transform: 'rotate(0deg)' }],
+        320,
+        SOFT,
+        60
+      )
+    ]
+  },
+  {
     id: 'dizzy',
     holdMs: 2000,
     weight: 0,

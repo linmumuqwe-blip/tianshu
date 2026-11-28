@@ -721,3 +721,56 @@ body {
   font-size: 0.75rem;
   opacity: 0.7;
 }
+
+/* 「吃白饭」舞台：窗口此时被拉成屏幕底部的横条，饭粒层铺满整个窗口。 */
+.pet-baifan {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.pet-baifan-bar {
+  position: absolute;
+  top: 6px;
+  left: 50%;
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  font-size: 0.75rem;
+  opacity: 0.85;
+  transform: translateX(-50%);
+}
+
+.pet-baifan-score {
+  display: inline-flex;
+  gap: 0.25rem;
+  align-items: center;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.pet-baifan-badge {
+  width: 1.125rem;
+  height: 1.125rem;
+}
+
+.pet-baifan-hint {
+  opacity: 0.7;
+}
+
+.pet-baifan-rice {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 40px;
+  height: 40px;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.18));
+  will-change: transform;
+}
+
+.pet-baifan-bowl {
+  width: 54px;
+  height: 54px;
+}

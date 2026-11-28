@@ -80,5 +80,11 @@ export const desktopPetHandlers: IpcHandlersFor<typeof desktopPetRequestSchemas>
   }),
   'desktop_pet.wallet_refresh_all': async () => ({
     sources: await application.get('DesktopPetService').walletRefreshAll()
-  })
+  }),
+  'desktop_pet.baifan_begin': async () => {
+    await application.get('DesktopPetService').baifanBegin()
+  },
+  'desktop_pet.baifan_end': async ({ score }) => {
+    await application.get('DesktopPetService').baifanEnd(score)
+  }
 }

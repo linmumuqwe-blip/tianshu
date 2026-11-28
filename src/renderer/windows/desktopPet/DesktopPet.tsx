@@ -10,10 +10,12 @@ import { readDefaultModel } from '@renderer/utils/model'
 import { isUniqueModelId, type UniqueModelId } from '@shared/data/types/model'
 import type { PetWalletSourceView } from '@shared/ipc/schemas/desktopPet'
 
+import { BaifanLayer } from './BaifanLayer'
 import type { PetAction } from './petActions'
 import { CLICK_ACTION_IDS, FIDGET_ACTION_IDS, getPetAction, pickAutonomousAction } from './petActions'
 import type { PetLineKey } from './petAssets'
 import { MEMES, MEME_URLS, PET_MANIFESTS, PET_SPRITES, memePrompt, pickMemeByText } from './petAssets'
+import type { BaifanRiceKind } from './petBaifan'
 import { clipSource, hasPetClip, preloadClips } from './petClips'
 import { usePetClip } from './usePetClip'
 import { usePetMotion } from './usePetMotion'
@@ -89,7 +91,7 @@ function isCorner(value: unknown): value is Corner {
  * spinning, clapping, writing, eating — because a menu pick should visibly do
  * something, unlike the subtle micro-gestures the pet uses on its own.
  */
-const PERFORM_ACTIONS = ['spin', 'clap', 'diary', 'eat', 'dance', 'greet'] as const
+const PERFORM_ACTIONS = ['spin', 'clap', 'diary', 'eat', 'token', 'dance', 'greet'] as const
 
 /** How long a shown balance stays fresh before the wallet page re-queries it. */
 const WALLET_STALE_MS = 5 * 60_000
@@ -190,6 +192,11 @@ const DesktopPet: React.FC = () => {
   const [dragging, setDragging] = useState(false)
   /** One-shot clip currently overriding the state loop (hop, dizzy...); clears itself. */
   const [actionClip, setActionClip] = useState<string | null>(null)
+  /** 「吃白饭」舞台正在演出：主进程此时把窗口拉成屏幕底部的横条。 */
+  const [baifanOn, setBaifanOn] = useState(false)
+  const baifanOnRef = useRef(false)
+  /** 宠物舞台节点；舞台游戏把横向位移直接写在它的 transform 上。 */
+  const stageRef = useRef<HTMLDivElement | null>(null)
   const [sleepEnabled] = usePreference('feature.desktop_pet.sleep_enabled')
   const [sleepIdleMinutes] = usePreference('feature.desktop_pet.sleep_idle_minutes')
   const [whisperEnabled] = usePreference('feature.desktop_pet.whisper_enabled')
@@ -650,6 +657,8 @@ const DesktopPet: React.FC = () => {
    */
   const playAction = useCallback(
     (id: string) => {
+      // 舞台演出期间宠物归游戏管，闲置动作不该插进来抢动画。
+      if (baifanOnRef.current) return
       if (hasPetClip(id)) {
         setActionClip(id)
         return
@@ -1112,6 +1121,7 @@ const DesktopPet: React.FC = () => {
         () => {
           const quiet =
             !sleepingRef.current &&
+            !baifanOnRef.current &&
             statusRef.current === 'idle' &&
             !chatOpenRef.current &&
             !menuOpenRef.current &&
@@ -1503,6 +1513,51 @@ const DesktopPet: React.FC = () => {
   }
 
   /**
+   * 开一局「吃白饭」。主进程先把窗口拉成屏幕底部的横条舞台，等它落位之后再挂
+   * 饭粒层——否则第一粒饭会按旧窗口的尺寸掉。
+   */
+  const startBaifan = () => {
+    closeMenu()
+    if (baifanOnRef.current) return
+    baifanOnRef.current = true
+    if (sleepingRef.current) {
+      wakeUp(false)
+      scheduleIdle()
+    } else {
+      noteActivity()
+    }
+    void (async () => {
+      try {
+        await ipcApi.request('desktop_pet.baifan_begin')
+        const opening = pickLine('pet.baifan.line.start')
+        if (opening) showBubble(opening, 'info', 2000)
+        await new Promise((resolve) => setTimeout(resolve, 700))
+        setBaifanOn(true)
+      } catch {
+        baifanOnRef.current = false
+        setBaifanOn(false)
+      }
+    })()
+  }
+
+  /** 一局收场：还原窗口、把成绩报给主进程（顺带还原点击穿透）。 */
+  const finishBaifan = (score: number) => {
+    baifanOnRef.current = false
+    setBaifanOn(false)
+    if (stageRef.current) stageRef.current.style.transform = ''
+    setActionClip('cheer')
+    const closing = pickLine('pet.baifan.line.full')
+    if (closing) showBubble(closing.replace('{{n}}', String(score)), 'info', 3600)
+    void ipcApi.request('desktop_pet.baifan_end', { score }).catch(() => undefined)
+  }
+
+  const handleBaifanEat = (kind: BaifanRiceKind) => {
+    setActionClip('eat')
+    const line = pickLine(kind === 'bowl' ? 'pet.baifan.line.bowl' : 'pet.baifan.line.ball')
+    if (line) showBubble(line, 'info', 1500)
+  }
+
+  /**
    * Open the wallet page. Cached balances paint immediately; only sources whose
    * number is missing or older than `WALLET_STALE_MS` hit the network, so a quick
    * look at the menu does not mean four API calls every time.
@@ -1668,7 +1723,7 @@ const DesktopPet: React.FC = () => {
 
       {/* One animation owner per layer: the body carries window-following hops and leans,
           the gait layer steps, and the canvas inside draws exactly one clip frame. */}
-      <div className="pet-stage">
+      <div className="pet-stage" ref={stageRef}>
         <div ref={shadowRef} className="pet-shadow" aria-hidden="true" />
         <div ref={bodyRef} className="pet-body">
           <div className={gaitClass}>
@@ -1711,6 +1766,10 @@ const DesktopPet: React.FC = () => {
         </div>
       </div>
 
+      {baifanOn && (
+        <BaifanLayer stageRef={stageRef} hint={t('pet.baifan.hint')} onEat={handleBaifanEat} onFinish={finishBaifan} />
+      )}
+
       {menuOpen && (
         <div className={menuPage === 'wallet' ? 'pet-menu pet-menu-wallet' : 'pet-menu'}>
           {menuPage === 'main' ? (
@@ -1734,6 +1793,9 @@ const DesktopPet: React.FC = () => {
                 <span className="pet-menu-caret" aria-hidden="true">
                   ▸
                 </span>
+              </button>
+              <button className="pet-menu-item" type="button" onClick={startBaifan}>
+                {t('pet.menu.baifan')}
               </button>
               <button
                 className="pet-menu-item"
