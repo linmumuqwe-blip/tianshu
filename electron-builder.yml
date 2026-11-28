@@ -240,11 +240,11 @@ artifactBuildCompleted: scripts/packaging/artifact-build-completed.js
 releaseInfo:
   releaseNotes: |-
     <!--LANG:en-->
-    Tianshu 2.2.46 (build 52)
+    Tianshu 2.2.47 (build 53)
 
-    Desktop pet: the right-click menu gains a Rice-bowl game — the pet window turns into a strip across the bottom of the screen, rice drops from above and the pet chases it, with a catch counter and quips. Rice bowls and rice balls use dsh-pet's prop art (MIT), downscaled to 128 px, while the pet itself keeps Tianshu's own animation clips. The pet also learned to eat a token: a new 🪙 performance reachable from the same menu and part of its random idle pool.
+    Desktop pet: the whole character is swapped to dsh-pet's "Big Fat Fish" (MIT). 36 animation clips, 27 stickers and the idle/sleep/drag sprites now come from dsh-pet, and the previous whale-girl artwork is gone. The pet window is now 16:9 (560×315 base) so the 640×360 clips fill it.
     <!--LANG:zh-CN-->
-    天枢 2.2.46（build 52）
+    天枢 2.2.47（build 53）
 
-    桌宠：「吃白饭」小游戏上线——宠物窗口会临时变成屏幕底部的一条横舞台，饭从天而降，宠物左右跑着抢，有接住计数和台词；饭碗与饭团改用 dsh-pet 的道具图（MIT 许可，缩放到 128 像素），宠物动作仍用天枢原创片段。桌宠还学会了啃 Token：新增 🪙 表演，右键菜单可点，也会自己随机做。
+    桌宠：整只换成 dsh-pet 的「大肥鱼」形象（MIT 许可）——36 段动画、27 张表情与三态立绘全部取自 dsh-pet，原先的鲸鱼娘素材已移除；窗口改为 16:9（基准 560×315），以匹配 640×360 的动画画幅。
     <!--LANG:END-->

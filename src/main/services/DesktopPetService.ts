@@ -48,6 +48,15 @@ function isAiActivity(reason: string): boolean {
 }
 
 /** How often the cursor is checked against the sprite hit mask. */
+/**
+ * The shipped animation frames are 640x360, so the window is kept at 16:9. A
+ * portrait window would letterbox the clip to half its height; the aspect lock
+ * also stops a manual resize from squashing the artwork.
+ */
+const DESKTOP_PET_ASPECT_RATIO = 16 / 9
+const DESKTOP_PET_BASE_WIDTH = 560
+const DESKTOP_PET_BASE_HEIGHT = 315
+
 const HIT_POLL_INTERVAL_MS = 60
 /** How often app windows are checked for a fullscreen state change. */
 const FULLSCREEN_POLL_INTERVAL_MS = 1000
@@ -316,11 +325,12 @@ export class DesktopPetService extends BaseService implements Activatable {
     const opacity = preferenceService.get('feature.desktop_pet.opacity')
     const scale = preferenceService.get('feature.desktop_pet.scale')
     if (typeof opacity === 'number') window.setOpacity(Math.min(1, Math.max(0.2, opacity)))
+    // The artwork ships as 16:9 frames (640x360), so the window keeps that aspect
+    // ratio: a portrait window would letterbox the clip down to half height.
+    window.setAspectRatio(DESKTOP_PET_ASPECT_RATIO)
     if (typeof scale === 'number') {
-      const baseWidth = 240
-      const baseHeight = 280
       const factor = Math.min(2, Math.max(0.5, scale))
-      window.setSize(Math.round(baseWidth * factor), Math.round(baseHeight * factor))
+      window.setSize(Math.round(DESKTOP_PET_BASE_WIDTH * factor), Math.round(DESKTOP_PET_BASE_HEIGHT * factor))
     }
   }
 
