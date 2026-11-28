@@ -1537,7 +1537,13 @@ const DesktopPet: React.FC = () => {
       noteActivity()
     }
     const action = getPetAction(id)
-    if (action) doActivity(action)
+    if (action) {
+      doActivity(action)
+      return
+    }
+    // Video-only ids have no PetAction entry. Falling through to playAction keeps the
+    // menu honest: a row that names an animation always plays that animation.
+    playAction(id)
   }
 
   /**
