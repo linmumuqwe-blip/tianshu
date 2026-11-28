@@ -67,5 +67,18 @@ export const desktopPetHandlers: IpcHandlersFor<typeof desktopPetRequestSchemas>
   'desktop_pet.notify': async ({ type, title, message }) => {
     await application.get('DesktopPetService').notifyForPet(type, title, message)
   },
-  'desktop_pet.weather': async ({ city }) => application.get('DesktopPetService').weather(city)
+  'desktop_pet.weather': async ({ city }) => application.get('DesktopPetService').weather(city),
+  'desktop_pet.wallet_list': async () => ({ sources: await application.get('DesktopPetService').walletList() }),
+  'desktop_pet.wallet_save': async (input) => ({
+    source: await application.get('DesktopPetService').walletSave(input)
+  }),
+  'desktop_pet.wallet_delete': async ({ id }) => {
+    await application.get('DesktopPetService').walletDelete(id)
+  },
+  'desktop_pet.wallet_refresh': async ({ id }) => ({
+    source: await application.get('DesktopPetService').walletRefresh(id)
+  }),
+  'desktop_pet.wallet_refresh_all': async () => ({
+    sources: await application.get('DesktopPetService').walletRefreshAll()
+  })
 }

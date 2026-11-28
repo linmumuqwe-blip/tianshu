@@ -27,6 +27,8 @@ import { useTheme } from '@renderer/hooks/useTheme'
 import { ipcApi } from '@renderer/ipc'
 import { PET_IDS, PET_MANIFESTS } from '@renderer/windows/desktopPet/petAssets'
 
+import DesktopPetWalletSettings from './DesktopPetWalletSettings'
+
 /** Sentinel for the "follow the default model" choice; Select cannot hold an empty value. */
 const DEFAULT_OPTION = '__default__'
 
@@ -705,7 +707,7 @@ const DesktopPetSettings: React.FC = () => {
                     placeholder={t('settings.desktopPet.whisper_prompt_placeholder')}
                     onChange={(event) => setWhisperPrompt(event.target.value)}
                   />
-                  <span className="text-muted-foreground text-xs">{t('settings.desktopPet.whisper_prompt_hint')}</span>
+                  <span className="text-xs text-muted-foreground">{t('settings.desktopPet.whisper_prompt_hint')}</span>
                 </div>
               </>
             )}
@@ -926,9 +928,11 @@ const DesktopPetSettings: React.FC = () => {
                   {t('settings.desktopPet.weather_city_test')}
                 </button>
               </div>
-              {weatherProbe && <span className="text-muted-foreground text-xs">{weatherProbe}</span>}
+              {weatherProbe && <span className="text-xs text-muted-foreground">{weatherProbe}</span>}
             </div>
           </SettingGroup>
+
+          <DesktopPetWalletSettings theme={theme} />
         </>
       )}
     </SettingsContentColumn>

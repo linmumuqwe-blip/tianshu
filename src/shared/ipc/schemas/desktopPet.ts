@@ -4,6 +4,73 @@ import type { TraceConsoleProgressEvent } from '@shared/types/traceConsole'
 
 import { defineRoute } from '../define'
 
+/** Template a wallet source was created from; `custom` means fully hand-written. */
+export const petWalletPresetIdSchema = z.enum(['moonshot', 'deepseek', 'openrouter', 'custom'])
+
+export const petWalletMethodSchema = z.enum(['GET', 'POST'])
+
+export const petWalletUnitSchema = z.enum(['amount', 'token'])
+
+/** Why a refresh produced no balance. Translated in the renderer (`pet.wallet.error.*`). */
+export const petWalletErrorCodeSchema = z.enum(['no_key', 'network', 'http', 'path', 'value', 'unknown'])
+
+/**
+ * Outcome of the last refresh. A tagged union rather than nullable fields, so the
+ * renderer cannot read `value` without first proving `ok`.
+ */
+export const petWalletBalanceSchema = z.discriminatedUnion('ok', [
+  z.object({ ok: z.literal(true), value: z.number(), at: z.number() }),
+  z.object({
+    ok: z.literal(false),
+    code: petWalletErrorCodeSchema,
+    status: z.number().int().optional(),
+    detail: z.string().optional(),
+    at: z.number()
+  })
+])
+
+/** A source as the UI sees it: configuration plus the last balance, never the key. */
+export const petWalletSourceSchema = z.object({
+  id: z.string(),
+  preset: petWalletPresetIdSchema,
+  name: z.string(),
+  method: petWalletMethodSchema,
+  url: z.string(),
+  headers: z.array(z.object({ name: z.string(), value: z.string() })),
+  valuePath: z.string(),
+  subtractPath: z.string(),
+  currency: z.string(),
+  unit: petWalletUnitSchema,
+  hasKey: z.boolean(),
+  last: petWalletBalanceSchema.nullable()
+})
+
+/**
+ * Save payload. An absent or blank `apiKey` keeps the stored key: the form never
+ * carries the secret back to the renderer, so editing a name must not wipe it.
+ */
+export const petWalletSourceInputSchema = z.object({
+  id: z.string().max(64).optional(),
+  preset: petWalletPresetIdSchema,
+  name: z.string().trim().min(1).max(64),
+  method: petWalletMethodSchema,
+  url: z.string().trim().min(1).max(2048),
+  headers: z.array(z.object({ name: z.string().trim().max(128), value: z.string().max(2048) })).max(20),
+  valuePath: z.string().trim().max(256),
+  subtractPath: z.string().trim().max(256),
+  currency: z.string().trim().min(1).max(8),
+  unit: petWalletUnitSchema,
+  apiKey: z.string().max(4096).optional(),
+  clearKey: z.boolean().optional()
+})
+
+export type PetWalletPresetId = z.infer<typeof petWalletPresetIdSchema>
+export type PetWalletMethod = z.infer<typeof petWalletMethodSchema>
+export type PetWalletUnit = z.infer<typeof petWalletUnitSchema>
+export type PetWalletBalance = z.infer<typeof petWalletBalanceSchema>
+export type PetWalletSourceView = z.infer<typeof petWalletSourceSchema>
+export type PetWalletSourceInput = z.infer<typeof petWalletSourceInputSchema>
+
 /**
  * Desktop pet IPC schemas. Commands are thin delegates to DesktopPetService
  * (window lifecycle + fullscreen behavior) and stay independent of WindowManager
@@ -80,6 +147,29 @@ export const desktopPetRequestSchemas = {
       code: z.number().int(),
       fetchedAt: z.number()
     })
+  }),
+  // Wallet balances. The sources and their encrypted keys live in the main process
+  // (src/main/services/desktopPet/petWallet.ts); the renderer only ever sees the
+  // last known balance and whether a key is configured, never the key itself.
+  'desktop_pet.wallet_list': defineRoute({
+    input: z.void(),
+    output: z.object({ sources: z.array(petWalletSourceSchema) })
+  }),
+  'desktop_pet.wallet_save': defineRoute({
+    input: petWalletSourceInputSchema,
+    output: z.object({ source: petWalletSourceSchema })
+  }),
+  'desktop_pet.wallet_delete': defineRoute({
+    input: z.object({ id: z.string().max(64) }),
+    output: z.void()
+  }),
+  'desktop_pet.wallet_refresh': defineRoute({
+    input: z.object({ id: z.string().max(64) }),
+    output: z.object({ source: petWalletSourceSchema })
+  }),
+  'desktop_pet.wallet_refresh_all': defineRoute({
+    input: z.void(),
+    output: z.object({ sources: z.array(petWalletSourceSchema) })
   })
 }
 

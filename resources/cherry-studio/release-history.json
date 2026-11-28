@@ -1,5 +1,9 @@
 [
   {
+    "version": "2.2.45",
+    "releaseNotes": "<!--LANG:en-->\nTianshu 2.2.45 (build 51)\n\nDesktop pet wallet: the pet right-click menu gains a Wallet page, and Desktop Pet settings gain a Balance sources section. Add your own balance APIs - Moonshot, DeepSeek and OpenRouter are built in, and a custom template takes a method, URL, headers, a dotted balance path, a currency and a unit. Every source keeps its own API key, encrypted on this device with the system keystore; keys from Model Providers are never reused, so a build you share cannot leak them.\n<!--LANG:zh-CN-->\n天枢 2.2.45（build 51）\n\n桌宠钱包：桌宠右键菜单新增「钱包」页，设置→桌面宠物新增「余额来源」区块，可自行添加余额 API。内置 Moonshot、DeepSeek、OpenRouter 三家，另可用自定义模板填写请求方法、地址、请求头、余额字段点号路径、币种与单位。每个来源单独填写 API 密钥，用系统密钥链加密保存在本机；绝不复用「模型服务」里的密钥，分享安装包也不会泄露。\n<!--LANG:END-->"
+  },
+  {
     "version": "2.2.44",
     "releaseNotes": "<!--LANG:en-->\nTianshu 2.2.44 (build 50)\n\nDesktop pet: removed the program-drawn eyelids entirely. Blinking and the sleep-eye overlay are gone - the pet now just plays its authored video animations, including the sleeping clip's own painted closed eyes. Also removed the two blink settings.\n<!--LANG:zh-CN-->\n天枢 2.2.44（build 50）\n\n桌宠：完全移除程序绘制的眼睑。眨眼与睡觉盖眼效果一并删除，桌宠直接播放原作视频动画（睡觉时就是素材里画好的闭眼）。设置页同步移除眨眼两项设置。\n<!--LANG:END-->"
   },

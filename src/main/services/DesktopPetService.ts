@@ -27,7 +27,10 @@ import { application } from '@application'
 import { loggerService } from '@logger'
 import { type Activatable, BaseService, DependsOn, Injectable, Phase, ServicePhase } from '@main/core/lifecycle'
 import { WindowType } from '@main/core/window/types'
+import type { PetWalletSourceInput, PetWalletSourceView } from '@shared/ipc/schemas/desktopPet'
 import type { TraceConsoleProgressEvent } from '@shared/types/traceConsole'
+
+import { PetWalletStore } from './desktopPet/petWallet'
 
 const logger = loggerService.withContext('DesktopPetService')
 
@@ -1175,6 +1178,40 @@ export class DesktopPetService extends BaseService implements Activatable {
     this.weatherCache.set(key, result)
     logger.info('resolved desktop pet weather', { city: result.city, code, temperature })
     return result
+  }
+
+  /**
+   * Balance sources shown on the pet's wallet page.
+   *
+   * Kept on this service (instead of a new injectable service) because the store is
+   * lazily created state with no lifecycle of its own; see `PetWalletStore` for why
+   * the sources live in their own encrypted file rather than a database table.
+   */
+  private walletStore: PetWalletStore | null = null
+
+  private getWalletStore(): PetWalletStore {
+    this.walletStore ??= new PetWalletStore()
+    return this.walletStore
+  }
+
+  async walletList(): Promise<PetWalletSourceView[]> {
+    return this.getWalletStore().list()
+  }
+
+  async walletSave(input: PetWalletSourceInput): Promise<PetWalletSourceView> {
+    return this.getWalletStore().save(input)
+  }
+
+  async walletDelete(id: string): Promise<void> {
+    await this.getWalletStore().remove(id)
+  }
+
+  async walletRefresh(id: string): Promise<PetWalletSourceView> {
+    return this.getWalletStore().refresh(id)
+  }
+
+  async walletRefreshAll(): Promise<PetWalletSourceView[]> {
+    return this.getWalletStore().refreshAll()
   }
 
   /**

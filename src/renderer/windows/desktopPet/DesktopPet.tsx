@@ -8,6 +8,7 @@ import { ipcApi, useIpcOn } from '@renderer/ipc'
 import { getErrorMessage } from '@renderer/utils/error'
 import { readDefaultModel } from '@renderer/utils/model'
 import { isUniqueModelId, type UniqueModelId } from '@shared/data/types/model'
+import type { PetWalletSourceView } from '@shared/ipc/schemas/desktopPet'
 
 import type { PetAction } from './petActions'
 import { CLICK_ACTION_IDS, FIDGET_ACTION_IDS, getPetAction, pickAutonomousAction } from './petActions'
@@ -90,6 +91,22 @@ function isCorner(value: unknown): value is Corner {
  */
 const PERFORM_ACTIONS = ['spin', 'clap', 'diary', 'eat', 'dance', 'greet'] as const
 
+/** How long a shown balance stays fresh before the wallet page re-queries it. */
+const WALLET_STALE_MS = 5 * 60_000
+
+/**
+ * Failure reasons, written out one by one: the i18n unused-key check reads literal
+ * dotted keys from the source, so a template-built key would look unused.
+ */
+const WALLET_ERROR_KEYS: Record<string, string> = {
+  no_key: 'pet.wallet.error.no_key',
+  network: 'pet.wallet.error.network',
+  http: 'pet.wallet.error.http',
+  path: 'pet.wallet.error.path',
+  value: 'pet.wallet.error.value',
+  unknown: 'pet.wallet.error.unknown'
+}
+
 /** Prompts written for the model follow the UI language, not the build language. */
 function prefersChinese(language: string | undefined): boolean {
   return (language ?? 'zh').toLowerCase().startsWith('zh')
@@ -147,8 +164,13 @@ function releaseSpeech(session: { sessionId: string; outputId: string | null }):
 const DesktopPet: React.FC = () => {
   const { t, i18n } = useTranslation()
   const [menuOpen, setMenuOpen] = useState(false)
-  /** Main menu page, or the submenu that picks one performance. */
-  const [menuPage, setMenuPage] = useState<'main' | 'perform'>('main')
+  /** Main menu page, or one of the submenus (performances, wallet). */
+  const [menuPage, setMenuPage] = useState<'main' | 'perform' | 'wallet'>('main')
+  /** Balance sources for the wallet page; refreshed when that page opens. */
+  const [walletSources, setWalletSources] = useState<PetWalletSourceView[]>([])
+  const [walletBusy, setWalletBusy] = useState(false)
+  /** Guards a second refresh when the menu is reopened before the first one lands. */
+  const walletBusyRef = useRef(false)
   const [bounce, setBounce] = useState(false)
   const [status, setStatus] = useState<PetStatus>('idle')
   const [sleeping, setSleeping] = useState(false)
@@ -1480,6 +1502,55 @@ const DesktopPet: React.FC = () => {
     if (action) doActivity(action)
   }
 
+  /**
+   * Open the wallet page. Cached balances paint immediately; only sources whose
+   * number is missing or older than `WALLET_STALE_MS` hit the network, so a quick
+   * look at the menu does not mean four API calls every time.
+   */
+  const openWallet = () => {
+    setMenuPage('wallet')
+    if (walletBusyRef.current) return
+    walletBusyRef.current = true
+    setWalletBusy(true)
+    void (async () => {
+      try {
+        const listed = await ipcApi.request('desktop_pet.wallet_list')
+        setWalletSources(listed.sources)
+        const stale = listed.sources.some((source) => !source.last || Date.now() - source.last.at > WALLET_STALE_MS)
+        if (stale) {
+          const fresh = await ipcApi.request('desktop_pet.wallet_refresh_all')
+          setWalletSources(fresh.sources)
+        }
+      } catch {
+        // A failed list leaves the previous rows; the next open retries.
+      } finally {
+        walletBusyRef.current = false
+        setWalletBusy(false)
+      }
+    })()
+  }
+
+  /** One row tapped: refresh just that provider. */
+  const refreshWalletSource = async (id: string) => {
+    try {
+      const { source } = await ipcApi.request('desktop_pet.wallet_refresh', { id })
+      setWalletSources((current) => current.map((item) => (item.id === id ? source : item)))
+    } catch {
+      // Keep the last number; the row already explains a failed query.
+    }
+  }
+
+  const walletValueText = (source: PetWalletSourceView): string => {
+    const last = source.last
+    if (!last) return '—'
+    if (!last.ok) return t(WALLET_ERROR_KEYS[last.code] ?? WALLET_ERROR_KEYS.unknown)
+    if (source.unit === 'token') {
+      const amount = new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 0 }).format(last.value)
+      return `${amount} ${t('pet.wallet.token_suffix')}`
+    }
+    return formatWalletCurrency(last.value, source.currency, i18n.language)
+  }
+
   const handleContextMenu = (event: React.MouseEvent) => {
     event.preventDefault()
     // Waking here would make the "叫醒它" menu entry unreachable: a sleeping pet keeps
@@ -1641,7 +1712,7 @@ const DesktopPet: React.FC = () => {
       </div>
 
       {menuOpen && (
-        <div className="pet-menu">
+        <div className={menuPage === 'wallet' ? 'pet-menu pet-menu-wallet' : 'pet-menu'}>
           {menuPage === 'main' ? (
             <>
               <button
@@ -1654,6 +1725,12 @@ const DesktopPet: React.FC = () => {
               </button>
               <button className="pet-menu-item pet-menu-sub" onClick={() => setMenuPage('perform')}>
                 {t('pet.menu.perform')}
+                <span className="pet-menu-caret" aria-hidden="true">
+                  ▸
+                </span>
+              </button>
+              <button className="pet-menu-item pet-menu-sub" onClick={openWallet}>
+                {t('pet.menu.wallet')}
                 <span className="pet-menu-caret" aria-hidden="true">
                   ▸
                 </span>
@@ -1712,7 +1789,7 @@ const DesktopPet: React.FC = () => {
                 {t('pet.menu.close')}
               </button>
             </>
-          ) : (
+          ) : menuPage === 'perform' ? (
             <>
               <button className="pet-menu-item" onClick={() => setMenuPage('main')}>
                 {t('pet.menu.back')}
@@ -1723,11 +1800,45 @@ const DesktopPet: React.FC = () => {
                 </button>
               ))}
             </>
+          ) : (
+            <>
+              <button className="pet-menu-item" onClick={() => setMenuPage('main')}>
+                {t('pet.menu.back')}
+              </button>
+              {walletBusy && <div className="pet-wallet-hint">{t('pet.wallet.refreshing')}</div>}
+              {!walletBusy && walletSources.length === 0 && (
+                <div className="pet-wallet-hint">{t('pet.wallet.empty')}</div>
+              )}
+              {walletSources.map((source) => (
+                <button
+                  key={source.id}
+                  className="pet-menu-item pet-wallet-row"
+                  title={source.last && !source.last.ok ? source.last.detail : source.url}
+                  onClick={() => void refreshWalletSource(source.id)}>
+                  <span className="pet-wallet-name">{source.name}</span>
+                  <span
+                    className={
+                      source.last?.ok === false ? 'pet-wallet-value pet-wallet-value-muted' : 'pet-wallet-value'
+                    }>
+                    {walletValueText(source)}
+                  </span>
+                </button>
+              ))}
+            </>
           )}
         </div>
       )}
     </div>
   )
+}
+
+/** Money in the source's own currency; an unknown ISO code must not blank the row. */
+function formatWalletCurrency(value: number, currency: string, locale: string): string {
+  try {
+    return new Intl.NumberFormat(locale, { style: 'currency', currency, maximumFractionDigits: 2 }).format(value)
+  } catch {
+    return `${value.toFixed(2)} ${currency}`
+  }
 }
 
 /** One-line activity caption shown in the bubble while a task is running. */

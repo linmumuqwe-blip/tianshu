@@ -684,3 +684,40 @@ body {
   font-size: 0.7rem;
   opacity: 0.6;
 }
+
+/* Wallet page: the menu is a fixed 9rem, which truncates "OpenRouter $12.34".
+ * Widen only while that page is open; long provider names ellipsize. */
+.pet-menu-wallet {
+  width: 12rem;
+}
+
+.pet-wallet-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.pet-wallet-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pet-wallet-value {
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.85;
+}
+
+/* A provider we could not read: the reason matters, there is no number to show. */
+.pet-wallet-value-muted {
+  font-size: 0.75rem;
+  opacity: 0.6;
+}
+
+.pet-wallet-hint {
+  padding: 0.25rem 0.625rem;
+  font-size: 0.75rem;
+  opacity: 0.7;
+}
