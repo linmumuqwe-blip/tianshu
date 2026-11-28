@@ -171,6 +171,10 @@ export const desktopPetRequestSchemas = {
     input: z.void(),
     output: z.object({ sources: z.array(petWalletSourceSchema) })
   }),
+  // Menu item "reload": rebuild the pet window from scratch. Bound scene state
+  // (clip cache, speech queue, weather cache) is dropped with it, which is what a
+  // user expects from a reload after editing the artwork pack or preferences.
+  'desktop_pet.reload': defineRoute({ input: z.void(), output: z.void() }),
   /** 「吃白饭」：把宠物窗口拉成底部横条舞台 / 收场还原。 */
   'desktop_pet.baifan_begin': defineRoute({
     input: z.void(),

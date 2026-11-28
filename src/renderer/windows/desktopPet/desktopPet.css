@@ -774,3 +774,206 @@ body {
   width: 54px;
   height: 54px;
 }
+
+/* The tree menu can hold a whole action category, so it scrolls instead of outgrowing
+ * the window: the pet window is only 315px tall at the default scale. */
+.pet-menu {
+  max-height: calc(100% - 0.5rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+/* A panel (to-do list, sticker grid) is wider and taller than the item list. */
+.pet-panel {
+  position: absolute;
+  top: 0.25rem;
+  right: 0.25rem;
+  bottom: 0.25rem;
+  left: 0.25rem;
+  z-index: 11;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--pet-border);
+  border-radius: 0.5rem;
+  background: var(--pet-background);
+  padding: 0.375rem;
+  font-size: 0.8125rem;
+  color: var(--pet-foreground);
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.35);
+  backdrop-filter: blur(6px);
+}
+
+.pet-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0 0.125rem 0.25rem;
+  font-weight: 600;
+  opacity: 0.85;
+}
+
+.pet-panel-close {
+  cursor: pointer;
+  line-height: 1;
+  opacity: 0.6;
+}
+
+.pet-panel-close:hover {
+  opacity: 1;
+}
+
+/* ── to-do list ─────────────────────────────────────────────────────────── */
+.pet-todo {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.25rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+.pet-todo-input {
+  display: flex;
+  gap: 0.25rem;
+}
+
+.pet-todo-input input {
+  min-width: 0;
+  flex: 1;
+  border: 1px solid var(--pet-border);
+  border-radius: 0.375rem;
+  background: transparent;
+  padding: 0.25rem 0.375rem;
+  color: inherit;
+  font: inherit;
+  outline: none;
+}
+
+.pet-todo-input input:focus {
+  border-color: var(--pet-foreground);
+}
+
+.pet-todo-input button {
+  cursor: pointer;
+  border: 1px solid var(--pet-border);
+  border-radius: 0.375rem;
+  padding: 0.25rem 0.5rem;
+  font: inherit;
+}
+
+.pet-todo-input button:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.pet-todo-count,
+.pet-todo-empty {
+  padding: 0.125rem;
+  font-size: 0.75rem;
+  opacity: 0.6;
+}
+
+.pet-todo-row {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  border-radius: 0.375rem;
+  padding: 0.25rem 0.375rem;
+}
+
+.pet-todo-row:hover {
+  background-color: var(--pet-muted);
+}
+
+.pet-todo-row.is-done .pet-todo-text {
+  text-decoration: line-through;
+  opacity: 0.55;
+}
+
+.pet-todo-toggle,
+.pet-todo-remove {
+  cursor: pointer;
+  line-height: 1;
+  opacity: 0.7;
+}
+
+.pet-todo-toggle:hover,
+.pet-todo-remove:hover {
+  opacity: 1;
+}
+
+.pet-todo-text {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ── sticker grid ───────────────────────────────────────────────────────── */
+.pet-memes {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.pet-memes-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0 0.125rem;
+  font-weight: 600;
+  opacity: 0.85;
+}
+
+.pet-memes-close {
+  cursor: pointer;
+  line-height: 1;
+  opacity: 0.6;
+}
+
+.pet-memes-close:hover {
+  opacity: 1;
+}
+
+.pet-memes-empty {
+  padding: 0.25rem;
+  font-size: 0.75rem;
+  opacity: 0.6;
+}
+
+.pet-memes-grid {
+  display: grid;
+  min-height: 0;
+  flex: 1;
+  grid-template-columns: repeat(auto-fill, minmax(3rem, 1fr));
+  gap: 0.25rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+.pet-memes-cell {
+  cursor: pointer;
+  border-radius: 0.375rem;
+  padding: 0.125rem;
+}
+
+.pet-memes-cell:hover {
+  background-color: var(--pet-muted);
+}
+
+.pet-memes-cell img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 0.25rem;
+}

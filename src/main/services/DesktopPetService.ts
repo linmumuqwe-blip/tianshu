@@ -535,6 +535,19 @@ export class DesktopPetService extends BaseService implements Activatable {
     void this.deactivate().catch((error) => logger.error('Failed to deactivate desktop pet', error))
   }
 
+  /**
+   * Rebuild the pet window (menu item "reload").
+   *
+   * Closing and reopening is the honest way to reload: the renderer holds decoded clip
+   * frames, an audio graph and a speech queue, none of which have a reset path, and a
+   * preference that changes the window (scale, opacity) is re-applied by createPet().
+   * The preference is left untouched, so the pet comes back on its own.
+   */
+  async reloadPet(): Promise<void> {
+    await this.deactivate()
+    await this.activate()
+  }
+
   setOpacity(opacity: number): void {
     const window = this.getPet()
     if (window && !window.isDestroyed()) window.setOpacity(Math.min(1, Math.max(0.2, opacity)))

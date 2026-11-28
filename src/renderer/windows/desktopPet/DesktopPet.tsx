@@ -17,6 +17,11 @@ import type { PetLineKey } from './petAssets'
 import { MEMES, MEME_URLS, PET_MANIFESTS, PET_SPRITES, memePrompt, pickMemeByText } from './petAssets'
 import type { BaifanRiceKind } from './petBaifan'
 import { clipSource, hasPetClip, preloadClips } from './petClips'
+import PetMemes from './PetMemes'
+import type { PetMenuLeaf, PetMenuNode } from './petMenu'
+import { buildPetMenuTree, isPetMenuBranch, resolvePetMenuPath } from './petMenu'
+import PetMenu from './PetMenuList'
+import PetTodoPanel from './PetTodo'
 import { usePetClip } from './usePetClip'
 import { usePetMotion } from './usePetMotion'
 import { usePetVideo } from './usePetVideo'
@@ -91,7 +96,6 @@ function isCorner(value: unknown): value is Corner {
  * spinning, clapping, writing, eating — because a menu pick should visibly do
  * something, unlike the subtle micro-gestures the pet uses on its own.
  */
-const PERFORM_ACTIONS = ['spin', 'clap', 'diary', 'eat', 'token', 'dance', 'greet'] as const
 
 /** How long a shown balance stays fresh before the wallet page re-queries it. */
 const WALLET_STALE_MS = 5 * 60_000
@@ -181,8 +185,13 @@ function releaseSpeech(session: { sessionId: string; outputId: string | null }):
 const DesktopPet: React.FC = () => {
   const { t, i18n } = useTranslation()
   const [menuOpen, setMenuOpen] = useState(false)
-  /** Main menu page, or one of the submenus (performances, wallet). */
-  const [menuPage, setMenuPage] = useState<'main' | 'perform' | 'wallet'>('main')
+  /**
+   * Branch ids from the root down, so the menu can walk back out of the action and
+   * display-position branches instead of stacking fly-out panels in a 560px window.
+   */
+  const [menuPath, setMenuPath] = useState<string[]>([])
+  /** A page that replaces the tree entirely: the wallet list, the to-do list, stickers. */
+  const [menuPanel, setMenuPanel] = useState<'wallet' | 'todo' | 'memes' | null>(null)
   /** Balance sources for the wallet page; refreshed when that page opens. */
   const [walletSources, setWalletSources] = useState<PetWalletSourceView[]>([])
   /** Balances read from the keys already configured under Settings → Model Providers. */
@@ -232,7 +241,7 @@ const DesktopPet: React.FC = () => {
   const [bubbleFontSize] = usePreference('feature.desktop_pet.bubble_font_size')
   const [sleepTalkEnabled] = usePreference('feature.desktop_pet.sleep_talk_enabled')
   const [sleepTalkIntervalMinutes] = usePreference('feature.desktop_pet.sleep_talk_interval_minutes')
-  const [cornerPosition] = usePreference('feature.desktop_pet.corner_position')
+  const [cornerPosition, setCornerPosition] = usePreference('feature.desktop_pet.corner_position')
   const [idleActions] = usePreference('feature.desktop_pet.idle_actions')
   const [petName] = usePreference('feature.desktop_pet.pet_name')
   const [fontFamily] = usePreference('feature.desktop_pet.font_family')
@@ -1508,6 +1517,8 @@ const DesktopPet: React.FC = () => {
   const closeMenu = () => {
     menuOpenRef.current = false
     setMenuOpen(false)
+    setMenuPath([])
+    setMenuPanel(null)
   }
 
   const closeChat = () => {
@@ -1580,7 +1591,8 @@ const DesktopPet: React.FC = () => {
    * look at the menu does not mean four API calls every time.
    */
   const openWallet = () => {
-    setMenuPage('wallet')
+    setMenuPath([])
+    setMenuPanel('wallet')
     if (walletBusyRef.current) return
     walletBusyRef.current = true
     setWalletBusy(true)
@@ -1655,6 +1667,117 @@ const DesktopPet: React.FC = () => {
     return formatWalletCurrency(last.value, row.currency, i18n.language)
   }
 
+  /** The tree the menu is currently showing, honouring the branch path walked so far. */
+  const menuNodes = useMemo(
+    () =>
+      buildPetMenuTree({
+        translate: t,
+        locale: i18n.language,
+        sleeping
+      }),
+    [t, i18n.language, sleeping]
+  )
+
+  const menuBranch = useMemo(() => resolvePetMenuPath(menuNodes, menuPath), [menuNodes, menuPath])
+
+  /** Walk into a branch, or run a leaf. One entry point keeps the guards in one place. */
+  const handleMenuSelect = (node: PetMenuNode) => {
+    if (isPetMenuBranch(node)) {
+      setMenuPath((current) => [...current, node.id])
+      return
+    }
+    void runMenuLeaf(node)
+  }
+
+  /**
+   * Everything a menu row can do.
+   *
+   * Each handler closes the menu first: the pet window is tiny and a menu left open
+   * would keep the input lock on, so the next click on the sprite would be swallowed.
+   */
+  const runMenuLeaf = async (leaf: PetMenuLeaf): Promise<void> => {
+    switch (leaf.action) {
+      case 'open_main':
+        closeMenu()
+        void ipcApi.request('desktop_pet.open_main_window')
+        return
+      case 'wallet':
+        openWallet()
+        return
+      case 'todo':
+        setMenuPath([])
+        setMenuPanel('todo')
+        return
+      case 'memes':
+        setMenuPath([])
+        setMenuPanel('memes')
+        return
+      case 'chat':
+        closeMenu()
+        setChatOpen(true)
+        return
+      case 'weather': {
+        closeMenu()
+        const line = await weatherLine()
+        showBubble(line ?? t('pet.weather.failed'), 'info', line ? WHISPER_HOLD_MS : 4000)
+        return
+      }
+      case 'whisper':
+        closeMenu()
+        void runWhisper('manual')
+        return
+      case 'sleep':
+        closeMenu()
+        goSleep()
+        return
+      case 'wake':
+        closeMenu()
+        wakeUp(true)
+        scheduleIdle()
+        return
+      case 'baifan':
+        startBaifan()
+        return
+      case 'walk':
+        closeMenu()
+        wanderNow()
+        return
+      case 'corner': {
+        closeMenu()
+        const corner = leaf.arg
+        if (!corner || !isCorner(corner)) return
+        // Persist first: the settings page reads the same key, and a remembered corner
+        // must survive the next window creation.
+        setCornerPosition(corner)
+        void ipcApi.request('desktop_pet.snap_corner', { corner }).catch(() => undefined)
+        return
+      }
+      case 'home':
+        closeMenu()
+        void ipcApi.request('desktop_pet.reset_position').catch(() => undefined)
+        return
+      case 'reload':
+        closeMenu()
+        void ipcApi.request('desktop_pet.reload').catch(() => undefined)
+        return
+      case 'action': {
+        const id = leaf.arg
+        if (id) performAction(id)
+        return
+      }
+      case 'hide':
+        closeMenu()
+        void ipcApi.request('desktop_pet.hide')
+        return
+      case 'close':
+        closeMenu()
+        void ipcApi.request('desktop_pet.close')
+        return
+      default:
+        closeMenu()
+    }
+  }
+
   const handleContextMenu = (event: React.MouseEvent) => {
     event.preventDefault()
     // Waking here would make the "叫醒它" menu entry unreachable: a sleeping pet keeps
@@ -1663,8 +1786,9 @@ const DesktopPet: React.FC = () => {
     // Keep the ref in sync with the click that opened the menu: a menu action may run
     // before React commits the state and its syncing effect (see the whisper guard).
     menuOpenRef.current = !menuOpen
-    // Every open starts on the main page; a stale submenu would greet the user.
-    setMenuPage('main')
+    // Every open starts at the root; a stale branch would greet the user.
+    setMenuPath([])
+    setMenuPanel(null)
     setMenuOpen((open) => !open)
   }
 
@@ -1740,7 +1864,7 @@ const DesktopPet: React.FC = () => {
         <div className="pet-chat" onPointerDown={(e) => e.stopPropagation()}>
           <div className="pet-chat-head">
             <span>{t('pet.chat.title')}</span>
-            <button className="pet-chat-close" onClick={closeChat} aria-label="close">
+            <button type="button" className="pet-chat-close" onClick={closeChat} aria-label="close">
               ×
             </button>
           </div>
@@ -1760,6 +1884,7 @@ const DesktopPet: React.FC = () => {
             }}
           />
           <button
+            type="button"
             className="pet-chat-send"
             disabled={!chatInput.trim() || chatBusy}
             onClick={() => void askPet(chatInput.trim())}>
@@ -1819,148 +1944,92 @@ const DesktopPet: React.FC = () => {
         <BaifanLayer stageRef={stageRef} hint={t('pet.baifan.hint')} onEat={handleBaifanEat} onFinish={finishBaifan} />
       )}
 
-      {menuOpen && (
-        <div className={menuPage === 'wallet' ? 'pet-menu pet-menu-wallet' : 'pet-menu'}>
-          {menuPage === 'main' ? (
-            <>
-              <button
-                className="pet-menu-item"
-                onClick={() => {
-                  closeMenu()
-                  void ipcApi.request('desktop_pet.open_main_window')
-                }}>
-                {t('pet.menu.open_main')}
-              </button>
-              <button className="pet-menu-item pet-menu-sub" onClick={() => setMenuPage('perform')}>
-                {t('pet.menu.perform')}
-                <span className="pet-menu-caret" aria-hidden="true">
-                  ▸
-                </span>
-              </button>
-              <button className="pet-menu-item pet-menu-sub" onClick={openWallet}>
-                {t('pet.menu.wallet')}
-                <span className="pet-menu-caret" aria-hidden="true">
-                  ▸
-                </span>
-              </button>
-              <button className="pet-menu-item" type="button" onClick={startBaifan}>
-                {t('pet.menu.baifan')}
-              </button>
-              <button
-                className="pet-menu-item"
-                onClick={() => {
-                  closeMenu()
-                  wanderNow()
-                }}>
-                {t('pet.menu.walk')}
-              </button>
-              <button
-                className="pet-menu-item"
-                onClick={() => {
-                  closeMenu()
-                  void runWhisper('manual')
-                }}>
-                {t('pet.menu.whisper')}
-              </button>
-              <button
-                className="pet-menu-item"
-                onClick={() => {
-                  closeMenu()
-                  if (sleepingRef.current) {
-                    wakeUp(true)
-                    scheduleIdle()
-                  } else {
-                    goSleep()
-                  }
-                }}>
-                {sleeping ? t('pet.menu.wake') : t('pet.menu.sleep')}
-              </button>
-              <button
-                className="pet-menu-item"
-                onClick={() => {
-                  closeMenu()
-                  void ipcApi.request('desktop_pet.reset_position').catch(() => undefined)
-                }}>
-                {t('pet.menu.reset')}
-              </button>
-              <button
-                className="pet-menu-item"
-                onClick={() => {
-                  closeMenu()
-                  void ipcApi.request('desktop_pet.hide')
-                }}>
-                {t('pet.menu.hide')}
-              </button>
-              <button
-                className="pet-menu-item"
-                onClick={() => {
-                  closeMenu()
-                  void ipcApi.request('desktop_pet.close')
-                }}>
-                {t('pet.menu.close')}
-              </button>
-            </>
-          ) : menuPage === 'perform' ? (
-            <>
-              <button className="pet-menu-item" onClick={() => setMenuPage('main')}>
-                {t('pet.menu.back')}
-              </button>
-              {PERFORM_ACTIONS.map((id) => (
-                <button key={id} className="pet-menu-item" onClick={() => performAction(id)}>
-                  {t(`pet.perform.${id}`)}
-                </button>
-              ))}
-            </>
-          ) : (
-            <>
-              <button className="pet-menu-item" onClick={() => setMenuPage('main')}>
-                {t('pet.menu.back')}
-              </button>
-              {walletBusy && <div className="pet-wallet-hint">{t('pet.wallet.refreshing')}</div>}
-              {providerBalances.map((row) => (
-                <button
-                  key={row.providerId}
-                  type="button"
-                  className="pet-menu-item pet-wallet-row"
-                  title={
-                    row.supported
-                      ? row.balance && !row.balance.ok
-                        ? row.balance.detail
-                        : row.consoleUrl
-                      : t('pet.wallet.provider_unsupported')
-                  }
-                  onClick={() => void refreshProviderBalance(row.providerId)}>
-                  <span className="pet-wallet-name">{row.providerName}</span>
-                  <span
-                    className={
-                      !row.supported || row.balance?.ok === false
-                        ? 'pet-wallet-value pet-wallet-value-muted'
-                        : 'pet-wallet-value'
-                    }>
-                    {row.supported ? providerValueText(row) : t('pet.wallet.provider_unsupported_short')}
-                  </span>
-                </button>
-              ))}
-              {!walletBusy && walletSources.length === 0 && providerBalances.length === 0 && (
-                <div className="pet-wallet-hint">{t('pet.wallet.empty')}</div>
-              )}
-              {walletSources.map((source) => (
-                <button
-                  key={source.id}
-                  className="pet-menu-item pet-wallet-row"
-                  title={source.last && !source.last.ok ? source.last.detail : source.url}
-                  onClick={() => void refreshWalletSource(source.id)}>
-                  <span className="pet-wallet-name">{source.name}</span>
-                  <span
-                    className={
-                      source.last?.ok === false ? 'pet-wallet-value pet-wallet-value-muted' : 'pet-wallet-value'
-                    }>
-                    {walletValueText(source)}
-                  </span>
-                </button>
-              ))}
-            </>
+      {menuOpen && menuPanel === null && (
+        <PetMenu
+          nodes={menuBranch}
+          onSelect={handleMenuSelect}
+          onBack={menuPath.length > 0 ? () => setMenuPath((current) => current.slice(0, -1)) : null}
+          backLabel={t('pet.menu.back')}
+        />
+      )}
+
+      {menuOpen && menuPanel === 'wallet' && (
+        <PetMenu
+          nodes={[]}
+          wide
+          onSelect={handleMenuSelect}
+          onBack={() => setMenuPanel(null)}
+          backLabel={t('pet.menu.back')}>
+          {walletBusy && <div className="pet-wallet-hint">{t('pet.wallet.refreshing')}</div>}
+          {providerBalances.map((row) => (
+            <button
+              key={row.providerId}
+              type="button"
+              className="pet-menu-item pet-wallet-row"
+              title={
+                row.supported
+                  ? row.balance && !row.balance.ok
+                    ? row.balance.detail
+                    : row.consoleUrl
+                  : t('pet.wallet.provider_unsupported')
+              }
+              onClick={() => void refreshProviderBalance(row.providerId)}>
+              <span className="pet-wallet-name">{row.providerName}</span>
+              <span
+                className={
+                  !row.supported || row.balance?.ok === false
+                    ? 'pet-wallet-value pet-wallet-value-muted'
+                    : 'pet-wallet-value'
+                }>
+                {row.supported ? providerValueText(row) : t('pet.wallet.provider_unsupported_short')}
+              </span>
+            </button>
+          ))}
+          {!walletBusy && walletSources.length === 0 && providerBalances.length === 0 && (
+            <div className="pet-wallet-hint">{t('pet.wallet.empty')}</div>
           )}
+          {walletSources.map((source) => (
+            <button
+              key={source.id}
+              type="button"
+              className="pet-menu-item pet-wallet-row"
+              title={source.last && !source.last.ok ? source.last.detail : source.url}
+              onClick={() => void refreshWalletSource(source.id)}>
+              <span className="pet-wallet-name">{source.name}</span>
+              <span
+                className={source.last?.ok === false ? 'pet-wallet-value pet-wallet-value-muted' : 'pet-wallet-value'}>
+                {walletValueText(source)}
+              </span>
+            </button>
+          ))}
+        </PetMenu>
+      )}
+
+      {menuOpen && menuPanel === 'todo' && (
+        <div className="pet-panel" onPointerDown={(event) => event.stopPropagation()}>
+          <div className="pet-panel-head">
+            <span>{t('pet.todo.title')}</span>
+            <button
+              type="button"
+              className="pet-panel-close"
+              aria-label={t('pet.menu.close')}
+              onClick={() => closeMenu()}>
+              ×
+            </button>
+          </div>
+          <PetTodoPanel />
+        </div>
+      )}
+
+      {menuOpen && menuPanel === 'memes' && (
+        <div className="pet-panel" onPointerDown={(event) => event.stopPropagation()}>
+          <PetMemes
+            onPick={(id) => {
+              closeMenu()
+              showMeme(id)
+            }}
+            onClose={() => closeMenu()}
+          />
         </div>
       )}
     </div>

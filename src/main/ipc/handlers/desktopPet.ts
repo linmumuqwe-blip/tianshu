@@ -61,6 +61,9 @@ export const desktopPetHandlers: IpcHandlersFor<typeof desktopPetRequestSchemas>
   'desktop_pet.snap_corner': async ({ corner }) => {
     application.get('DesktopPetService').snapToCorner(corner)
   },
+  'desktop_pet.reload': async () => {
+    await application.get('DesktopPetService').reloadPet()
+  },
   'desktop_pet.reset_position': async () => {
     application.get('DesktopPetService').resetPosition()
   },
