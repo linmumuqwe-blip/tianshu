@@ -1255,7 +1255,11 @@ const DesktopPet: React.FC = () => {
     }
   }
 
-  /** Single click opens chat (or wakes the pet); delayed so a double-click can cancel it. */
+  /**
+   * Single click wakes the pet and plays a reaction, nothing more; delayed so a
+   * double-click can cancel it. Chat lives in the context menu now, so a plain click
+   * no longer opens an input the menu already offers.
+   */
   const handleClick = () => {
     if (clickTimer.current) clearTimeout(clickTimer.current)
     clickTimer.current = setTimeout(() => {
@@ -1268,7 +1272,6 @@ const DesktopPet: React.FC = () => {
       // as a double jump, so the fallback only runs when no clip covers it.
       if (!hasPetClip('hop')) playBounce()
       playAction(CLICK_ACTION_IDS[Math.floor(Math.random() * CLICK_ACTION_IDS.length)]!)
-      setChatOpen(true)
     }, CLICK_DELAY_MS)
   }
 

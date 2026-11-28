@@ -122,7 +122,6 @@ export function buildPetMenuTree(options: PetMenuOptions): PetMenuNode[] {
       label: sleeping ? translate('pet.menu.wake') : translate('pet.menu.sleep'),
       action: sleeping ? 'wake' : 'sleep'
     },
-    { id: 'baifan', label: translate('pet.menu.baifan'), action: 'baifan' },
     { id: 'actions', label: translate('pet.menu.actions'), children: actionGroups },
     {
       id: 'display',
@@ -134,13 +133,14 @@ export function buildPetMenuTree(options: PetMenuOptions): PetMenuNode[] {
         arg: corner
       }))
     },
+    { id: 'reload', label: translate('pet.menu.reload'), action: 'reload' },
     { id: 'home', label: translate('pet.menu.home'), action: 'home' },
     {
       id: 'more',
       label: translate('pet.menu.more'),
       children: [
+        { id: 'baifan', label: translate('pet.menu.baifan'), action: 'baifan' },
         { id: 'walk', label: translate('pet.menu.walk'), action: 'walk' },
-        { id: 'reload', label: translate('pet.menu.reload'), action: 'reload' },
         { id: 'hide', label: translate('pet.menu.hide'), action: 'hide' },
         { id: 'close', label: translate('pet.menu.close'), action: 'close' }
       ]
