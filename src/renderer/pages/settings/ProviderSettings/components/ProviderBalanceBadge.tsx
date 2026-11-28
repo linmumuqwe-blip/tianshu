@@ -1,8 +1,9 @@
 import { RefreshCw } from 'lucide-react'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Tooltip } from '@cherrystudio/ui'
+import { useProvider } from '@renderer/hooks/useProvider'
 import { ipcApi } from '@renderer/ipc'
 import type { PetWalletBalance } from '@shared/ipc/schemas/desktopPet'
 
@@ -46,8 +47,17 @@ export default function ProviderBalanceBadge({
   onConfigure?: () => void
 }) {
   const { t, i18n } = useTranslation()
+  const { provider } = useProvider(providerId)
   const [state, setState] = useState<BalanceState | null>(null)
   const [busy, setBusy] = useState(false)
+
+  /**
+   * The endpoint the row should query. Serialised so the effect below reacts to
+   * an edit in the drawer — `settings` is rebuilt on every provider refresh, so
+   * comparing the object itself would re-query on unrelated changes.
+   */
+  const declaration = JSON.stringify(provider?.settings?.balance ?? null)
+  const loadedDeclaration = useRef<string | null>(null)
 
   const load = useCallback(
     async (refresh: boolean) => {
@@ -68,8 +78,13 @@ export default function ProviderBalanceBadge({
   )
 
   useEffect(() => {
-    void load(false)
-  }, [load])
+    // Saving the endpoint must show its result right away: the main process
+    // caches an answer for five minutes, so a stale entry would otherwise keep
+    // the old row (or the old failure) on screen.
+    const changed = loadedDeclaration.current !== null && loadedDeclaration.current !== declaration
+    loadedDeclaration.current = declaration
+    void load(changed)
+  }, [declaration, load])
 
   if (!state) return null
 

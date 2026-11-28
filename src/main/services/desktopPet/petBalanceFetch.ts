@@ -68,7 +68,10 @@ export async function fetchBalanceAt(endpoint: BalanceEndpoint, key: string | nu
 
   const value = toNumber(readDottedPath(document, endpoint.valuePath))
   if (value === null) {
-    return { ok: false, code: 'path', detail: endpoint.valuePath, at }
+    // Name the fields the answer actually carries, so a wrong path can be fixed
+    // from the tooltip instead of guessing at the vendor's JSON shape. Symbols
+    // only: this string is shown verbatim in every locale.
+    return { ok: false, code: 'path', detail: `${endpoint.valuePath} → [${topLevelKeys(document).join(', ')}]`, at }
   }
   const subtract = endpoint.subtractPath ? toNumber(readDottedPath(document, endpoint.subtractPath)) : null
   const total = value - (subtract ?? 0)
@@ -88,6 +91,12 @@ async function readBody(response: Response): Promise<string> {
 function describe(error: unknown): string {
   if (error instanceof Error) return error.message.slice(0, 200)
   return String(error).slice(0, 200)
+}
+
+/** Up to eight field names of an object answer; empty for arrays and scalars. */
+function topLevelKeys(document: unknown): string[] {
+  if (document === null || typeof document !== 'object' || Array.isArray(document)) return []
+  return Object.keys(document as Record<string, unknown>).slice(0, 8)
 }
 
 /**

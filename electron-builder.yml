@@ -44,8 +44,10 @@ files:
   # Those .exe files are output, never input: without this the whole archive lands in app.asar.
   - "!releases"
   # Build output directories must never be packed back into app.asar.
+  # `dist*` also covers ad-hoc output directories such as `dist249`, which have
+  # no separator for `!dist-*` to match; one of them once landed inside app.asar.
   - "!dist"
-  - "!dist-*"
+  - "!dist*"
   - "!release"
   - "!test-results"
   - "!**/node_modules/**/*.cpp"
@@ -241,21 +243,19 @@ artifactBuildCompleted: scripts/packaging/artifact-build-completed.js
 releaseInfo:
   releaseNotes: |-
     <!--LANG:en-->
-    Tianshu 2.2.50 (build 56)
+    Tianshu 2.2.51 (build 57)
 
-    Custom model providers can now declare their own balance endpoint, so a gateway or a vendor without a built-in API is no longer stuck at "No API".
+    The balance chip now updates the moment you save an endpoint, and a wrong balance field tells you which fields the answer actually has.
 
-    - [Providers] A wallet button next to the provider name opens a balance-endpoint editor: method, URL, headers, balance field, optional field to subtract, currency and unit. The request reuses the API key already configured for that provider, substituted for `{{key}}` in a header value, so no key is ever typed twice or copied elsewhere.
-    - [Providers] A built-in entry is only a default: declaring your own endpoint replaces it, and "Use the built-in endpoint" removes the declaration again. Vendors that retired their API (SiliconFlow) can be revived this way.
-    - [Providers] The balance chip is clickable: under an unsupported provider it reads "Set up" and opens the editor directly.
-    - [Desktop pet] The wallet page in the pet menu lists the same declared endpoints next to the built-in ones.
+    - [Providers] Saving the balance endpoint re-queries the providers balance immediately instead of waiting for the five-minute cache, so a freshly declared gateway shows its number right away.
+    - [Providers] When the balance field is not in the answer, the tooltip now names the fields the vendor did return (for example `remaining → [balance, daily_usage]`), so the path can be corrected without guessing at the JSON.
+    - [Build] The `.gitignore` and the packaging excludes now cover every ad-hoc `dist*` output directory, so a local build folder can never be packed back into app.asar again.
     <!--LANG:zh-CN-->
-    天枢 2.2.50（build 56）
+    天枢 2.2.51（build 57）
 
-    自己添加的模型服务商也能指定余额查询接口了，中转站或没有内置接口的厂商不会再一直显示「无接口」。
+    余额徽标在保存接口后立即刷新；填错余额字段时，会直接告诉你接口实际返回了哪些字段。
 
-    - [模型服务] 服务商名称旁的余额按钮可以打开接口编辑：请求方法、地址、请求头、余额字段、可选的扣减字段、币种与单位。请求会使用这个服务商已配置的 API 密钥，在请求头的值里写 `{{key}}` 就会被替换，因此密钥不需要填第二遍，也不会被复制到别处。
-    - [模型服务] 内置接口只是默认值：自己声明后以声明为准，「改用内置接口」会删掉声明。已经停用接口的厂商（如硅基流动）可以借此恢复。
-    - [模型服务] 余额徽标可点击：厂商不支持时显示「设置接口」，直接打开编辑器。
-    - [桌面宠物] 桌宠菜单的钱包页会把自定义接口和内置厂商并列显示。
+    - [模型服务] 保存余额接口后会立刻重新查询，不再等五分钟缓存，刚声明的中转站当场就能看到金额。
+    - [模型服务] 如果余额字段在返回内容里不存在，悬浮提示会列出接口真正返回的字段（例如 `remaining → [balance, daily_usage]`），照着改就行，不用去猜 JSON 结构。
+    - [构建] `.gitignore` 与打包排除规则改为覆盖所有 `dist*` 输出目录，本地构建目录不会再被误打进 app.asar。
     <!--LANG:END-->
