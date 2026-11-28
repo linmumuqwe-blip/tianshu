@@ -1,4 +1,5 @@
 import { application } from '@application'
+import { synthesizeEdgeSpeech } from '@main/services/desktopPet/petSpeechEdge'
 import type { desktopPetRequestSchemas } from '@shared/ipc/schemas/desktopPet'
 import type { IpcHandlersFor } from '@shared/ipc/types'
 
@@ -63,6 +64,11 @@ export const desktopPetHandlers: IpcHandlersFor<typeof desktopPetRequestSchemas>
   },
   'desktop_pet.reload': async () => {
     await application.get('DesktopPetService').reloadPet()
+  },
+  'desktop_pet.speak_edge': async ({ text, voice }) => {
+    // 合成放在主进程：渲染进程的 WebSocket Origin 被固定成 `file://`，服务端会掐断。
+    const audio = await synthesizeEdgeSpeech(text, voice)
+    return { audio: audio.toString('base64') }
   },
   'desktop_pet.reset_position': async () => {
     application.get('DesktopPetService').resetPosition()

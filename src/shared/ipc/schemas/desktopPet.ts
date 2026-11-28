@@ -175,6 +175,12 @@ export const desktopPetRequestSchemas = {
   // (clip cache, speech queue, weather cache) is dropped with it, which is what a
   // user expects from a reload after editing the artwork pack or preferences.
   'desktop_pet.reload': defineRoute({ input: z.void(), output: z.void() }),
+  // Edge 在线语音：一句台词换一段 mp3（base64）。必须走主进程——服务端校验 Origin，
+  // 渲染进程的 WebSocket 会被固定成 `file://` 而遭拒。
+  'desktop_pet.speak_edge': defineRoute({
+    input: z.strictObject({ text: z.string().min(1), voice: z.string() }),
+    output: z.object({ audio: z.string() })
+  }),
   /** 「吃白饭」：把宠物窗口拉成底部横条舞台 / 收场还原。 */
   'desktop_pet.baifan_begin': defineRoute({
     input: z.void(),

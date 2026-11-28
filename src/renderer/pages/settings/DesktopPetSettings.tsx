@@ -25,6 +25,7 @@ import {
 import { useModels } from '@renderer/hooks/useModel'
 import { useTheme } from '@renderer/hooks/useTheme'
 import { ipcApi } from '@renderer/ipc'
+import { DEFAULT_EDGE_VOICE, EDGE_VOICES, isEdgeVoiceId } from '@renderer/windows/desktopPet/edgeTts'
 import { PET_IDS, PET_MANIFESTS } from '@renderer/windows/desktopPet/petAssets'
 
 import DesktopPetWalletSettings from './DesktopPetWalletSettings'
@@ -125,6 +126,8 @@ const DesktopPetSettings: React.FC = () => {
   const [whisperImageEnabled, setWhisperImageEnabled] = usePreference('feature.desktop_pet.whisper_image_enabled')
 
   const [ttsEnabled, setTtsEnabled] = usePreference('feature.desktop_pet.tts_enabled')
+  const [voiceEngine, setVoiceEngine] = usePreference('feature.desktop_pet.voice_engine')
+  const [edgeVoiceId, setEdgeVoiceId] = usePreference('feature.desktop_pet.voice_id')
   const [ttsVolume, setTtsVolume] = usePreference('feature.desktop_pet.tts_volume')
   const [speakWhispers, setSpeakWhispers] = usePreference('feature.desktop_pet.speak_whispers')
   const [speakReplies, setSpeakReplies] = usePreference('feature.desktop_pet.speak_replies')
@@ -839,6 +842,60 @@ const DesktopPetSettings: React.FC = () => {
                     format={(value) => `${value}%`}
                   />
                 </SettingRow>
+                <SettingDivider />
+                <SettingRow>
+                  <SettingRowTitle className="flex items-center gap-1">
+                    <span>{t('settings.desktopPet.voice_engine')}</span>
+                    <InfoTooltip
+                      content={t('settings.desktopPet.voice_engine_hint')}
+                      placement="right"
+                      iconProps={{ className: 'cursor-pointer' }}
+                    />
+                  </SettingRowTitle>
+                  <Select
+                    value={voiceEngine === 'system' ? 'system' : 'edge'}
+                    onValueChange={(value) => void setVoiceEngine(value)}>
+                    <SelectTrigger
+                      className="w-auto max-w-60 shrink-0 rounded-lg"
+                      aria-label={t('settings.desktopPet.voice_engine')}>
+                      <SelectValue>
+                        {voiceEngine === 'system'
+                          ? t('settings.desktopPet.voice_engine_system')
+                          : t('settings.desktopPet.voice_engine_edge')}
+                      </SelectValue>
+                    </SelectTrigger>
+                    <SelectContent align="end" position="popper">
+                      <SelectItem value="edge">{t('settings.desktopPet.voice_engine_edge')}</SelectItem>
+                      <SelectItem value="system">{t('settings.desktopPet.voice_engine_system')}</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </SettingRow>
+                {voiceEngine !== 'system' && (
+                  <>
+                    <SettingDivider />
+                    <SettingRow>
+                      <SettingRowTitle>{t('settings.desktopPet.voice_id')}</SettingRowTitle>
+                      <Select
+                        value={isEdgeVoiceId(edgeVoiceId) ? edgeVoiceId : DEFAULT_EDGE_VOICE}
+                        onValueChange={(value) => void setEdgeVoiceId(value)}>
+                        <SelectTrigger
+                          className="w-auto max-w-60 shrink-0 rounded-lg"
+                          aria-label={t('settings.desktopPet.voice_id')}>
+                          <SelectValue>
+                            {EDGE_VOICES.find((voice) => voice.id === edgeVoiceId)?.name ?? EDGE_VOICES[0].name}
+                          </SelectValue>
+                        </SelectTrigger>
+                        <SelectContent align="end" position="popper">
+                          {EDGE_VOICES.map((voice) => (
+                            <SelectItem key={voice.id} value={voice.id}>
+                              {`${voice.name} · ${voice.tag}`}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </SettingRow>
+                  </>
+                )}
                 <SettingDivider />
                 <SettingRow>
                   <SettingRowTitle>{t('settings.desktopPet.speak_whispers')}</SettingRowTitle>

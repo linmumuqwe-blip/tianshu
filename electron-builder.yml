@@ -243,17 +243,13 @@ artifactBuildCompleted: scripts/packaging/artifact-build-completed.js
 releaseInfo:
   releaseNotes: |-
     <!--LANG:en-->
-    Tianshu 2.2.55 (build 61)
+    Tianshu 2.2.56 (build 62)
 
-    - Desktop pet speech works again: the pet window now reports playback progress and follows pause/resume/stop, so a finished line releases its playback lease instead of leaving every later line unanswered.
-    - The pet now narrates running work in real time: one line when a task starts, then a progress line every 10% (at most once per 6 seconds), plus the existing finish line.
-    - When the pet cannot reach a model it speaks a canned line instead of staying mute.
-    <!--LANG:END-->
-
+    - Desktop pet speech now uses Edge online neural voices by default (Xiaoyi, Xiaoxiao, Yunxi, Yunjian), which sound far more natural than the built-in Windows voice. Pick the engine and voice under Settings → Desktop pet → Voice.
+    - If the online voice cannot be reached, the pet quietly falls back to the system voice instead of going silent.
     <!--LANG:zh-CN-->
-    天枢 2.2.55（build 61）
+    天枢 2.2.56（build 62）
 
-    - 修复桌宠不出声：宠物窗口现在会回报播放进度并响应暂停/继续/停止，一句读完即释放播放租约，不再导致之后每句都被判忙而静默。
-    - 新增实时任务进度播报：任务开始时说一句，之后每跨 10% 报一次进度（最快 6 秒一句），结束时仍有收尾播报。
-    - 宠物拿不到模型时改为说一句内置台词，不再完全没声。
+    - 桌宠说话默认改用 Edge 在线神经语音（晓伊、晓晓、云希、云健），比本机自带的 Windows 语音自然得多。可在「设置 → 桌面宠物 → 声音引擎 / 音色」里切换。
+    - 在线语音连不上时自动退回系统语音，不会突然变哑。
     <!--LANG:END-->

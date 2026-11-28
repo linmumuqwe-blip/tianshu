@@ -531,6 +531,10 @@ export interface PreferenceSchemas {
     // target-key-definitions/complex/complex
     'feature.desktop_pet.tts_volume': number
     // target-key-definitions/complex/complex
+    'feature.desktop_pet.voice_engine': string
+    // target-key-definitions/complex/complex
+    'feature.desktop_pet.voice_id': string
+    // target-key-definitions/complex/complex
     'feature.desktop_pet.weather_city': string
     // target-key-definitions/complex/complex
     'feature.desktop_pet.whisper_enabled': boolean
@@ -1081,6 +1085,8 @@ export const DefaultPreferences: PreferenceSchemas = {
     'feature.desktop_pet.speak_whispers': false,
     'feature.desktop_pet.tts_enabled': false,
     'feature.desktop_pet.tts_volume': 0.8,
+    'feature.desktop_pet.voice_engine': 'edge',
+    'feature.desktop_pet.voice_id': 'zh-CN-XiaoyiNeural',
     'feature.desktop_pet.weather_city': '',
     'feature.desktop_pet.whisper_enabled': false,
     'feature.desktop_pet.whisper_image_enabled': true,

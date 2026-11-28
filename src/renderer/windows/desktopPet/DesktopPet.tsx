@@ -12,6 +12,7 @@ import type { VoiceErrorReason } from '@shared/ipc/errors/voice'
 import type { PetWalletBalance, PetWalletSourceView } from '@shared/ipc/schemas/desktopPet'
 
 import { BaifanLayer } from './BaifanLayer'
+import { DEFAULT_EDGE_VOICE, isEdgeVoiceId, synthesizeEdgeSpeech } from './edgeTts'
 import type { PetAction } from './petActions'
 import { CLICK_ACTION_IDS, FIDGET_ACTION_IDS, getPetAction, pickAutonomousAction } from './petActions'
 import type { PetLineKey } from './petAssets'
@@ -283,6 +284,9 @@ const DesktopPet: React.FC = () => {
   const [speakWhispers] = usePreference('feature.desktop_pet.speak_whispers')
   const [speakReplies] = usePreference('feature.desktop_pet.speak_replies')
   const [ttsVolume] = usePreference('feature.desktop_pet.tts_volume')
+  /** `edge` = online neural voices; anything else keeps the in-app voice session. */
+  const [voiceEngine] = usePreference('feature.desktop_pet.voice_engine')
+  const [edgeVoiceId] = usePreference('feature.desktop_pet.voice_id')
   const [bubbleFontSize] = usePreference('feature.desktop_pet.bubble_font_size')
   const [sleepTalkEnabled] = usePreference('feature.desktop_pet.sleep_talk_enabled')
   const [sleepTalkIntervalMinutes] = usePreference('feature.desktop_pet.sleep_talk_interval_minutes')
@@ -486,6 +490,8 @@ const DesktopPet: React.FC = () => {
   const audioCtxRef = useRef<AudioContext | null>(null)
   /** Currently playing TTS element, so a new line can cut the previous one. */
   const speechAudioRef = useRef<HTMLAudioElement | null>(null)
+  /** Edge speech plays outside the voice session, so it keeps its own element. */
+  const edgeAudioRef = useRef<HTMLAudioElement | null>(null)
   /** Server-side session of the audible line; released when the line ends or is cut. */
   const speechSessionRef = useRef<{ sessionId: string; outputId: string | null } | null>(null)
   /** Playback lease of the audible line, so service commands can be answered. */
@@ -791,6 +797,45 @@ const DesktopPet: React.FC = () => {
       const line = text.trim()
       if (!line) return
 
+      // Edge speech is synthesized right here instead of through the voice session: the
+      // service hands back WAV only and holds a lease until the renderer reports
+      // playback progress, which a fire-and-forget mp3 does not fit. When the socket is
+      // blocked or the service changed, fall through to the session below rather than
+      // going silent.
+      if (voiceEngine === 'edge') {
+        const stale = speechSessionRef.current
+        speechAudioRef.current?.pause()
+        speechAudioRef.current = null
+        speechSessionRef.current = null
+        speechRunRef.current = null
+        edgeAudioRef.current?.pause()
+        edgeAudioRef.current = null
+        if (stale) releaseSpeech(stale)
+        try {
+          const spoken = line.slice(0, TTS_MAX_CHARS)
+          const bytes = await synthesizeEdgeSpeech(
+            spoken,
+            isEdgeVoiceId(edgeVoiceId) ? edgeVoiceId : DEFAULT_EDGE_VOICE
+          )
+          const blobUrl = URL.createObjectURL(new Blob([bytes.buffer as ArrayBuffer], { type: 'audio/mpeg' }))
+          const audio = new Audio(blobUrl)
+          const volume = Number(ttsVolume)
+          audio.volume = Number.isFinite(volume) ? Math.min(1, Math.max(0, volume)) : 0.8
+          const done = (): void => {
+            if (edgeAudioRef.current !== audio) return
+            edgeAudioRef.current = null
+            URL.revokeObjectURL(blobUrl)
+          }
+          edgeAudioRef.current = audio
+          audio.onended = done
+          audio.onerror = done
+          await audio.play()
+          return
+        } catch {
+          // Offline or the endpoint refused: keep the previous voice for this line.
+        }
+      }
+
       // Only one line is ever audible. Cut the previous one and release its session
       // first: the voice service keeps every synthesized result until told otherwise.
       const previous = speechSessionRef.current
@@ -865,7 +910,7 @@ const DesktopPet: React.FC = () => {
         releaseSpeech({ sessionId, outputId })
       }
     },
-    [speakReplies, speakStatusEnabled, speakWhispers, ttsEnabled, ttsVolume]
+    [edgeVoiceId, speakReplies, speakStatusEnabled, speakWhispers, ttsEnabled, ttsVolume, voiceEngine]
   )
 
   /**
