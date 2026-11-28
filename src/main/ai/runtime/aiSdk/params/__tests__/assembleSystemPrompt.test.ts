@@ -86,7 +86,7 @@ describe('assembleSystemPrompt', () => {
 
       expect(out).toContain('base')
       expect(out).toContain('## Choosing a response format')
-      expect(out.split('\n\n').at(-1)).toMatch(/^By default, respond in Deutsch\./)
+      expect(out?.split('\n\n').at(-1)).toMatch(/^By default, respond in Deutsch\./)
     })
 
     it('follows the global reply language when the Assistant inherits it', async () => {
