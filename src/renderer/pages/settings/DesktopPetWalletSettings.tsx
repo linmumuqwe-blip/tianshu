@@ -196,6 +196,7 @@ const DesktopPetWalletSettings: React.FC<Props> = ({ theme }) => {
       <SettingTitle>{t('settings.desktopPet.wallet_title')}</SettingTitle>
       <SettingDivider />
       <div className="flex flex-col gap-2 px-4 py-2">
+        <span className="text-xs text-muted-foreground">{t('settings.desktopPet.wallet_provider_hint')}</span>
         <SettingRowTitle className="flex items-center gap-1">
           <span>{t('settings.desktopPet.wallet_hint')}</span>
           <InfoTooltip

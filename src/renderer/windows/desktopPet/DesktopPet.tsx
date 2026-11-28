@@ -8,7 +8,7 @@ import { ipcApi, useIpcOn } from '@renderer/ipc'
 import { getErrorMessage } from '@renderer/utils/error'
 import { readDefaultModel } from '@renderer/utils/model'
 import { isUniqueModelId, type UniqueModelId } from '@shared/data/types/model'
-import type { PetWalletSourceView } from '@shared/ipc/schemas/desktopPet'
+import type { PetWalletBalance, PetWalletSourceView } from '@shared/ipc/schemas/desktopPet'
 
 import { BaifanLayer } from './BaifanLayer'
 import type { PetAction } from './petActions'
@@ -109,6 +109,21 @@ const WALLET_ERROR_KEYS: Record<string, string> = {
   unknown: 'pet.wallet.error.unknown'
 }
 
+/**
+ * One row on the wallet page that comes from Settings → Model Providers: the key is
+ * the one already configured there, so the pet shows these without any extra setup.
+ */
+interface ProviderBalanceRow {
+  providerId: string
+  providerName: string
+  supported: boolean
+  unavailable: boolean
+  consoleUrl: string
+  currency: string
+  unit: 'amount' | 'token'
+  balance: PetWalletBalance | null
+}
+
 /** Prompts written for the model follow the UI language, not the build language. */
 function prefersChinese(language: string | undefined): boolean {
   return (language ?? 'zh').toLowerCase().startsWith('zh')
@@ -170,6 +185,8 @@ const DesktopPet: React.FC = () => {
   const [menuPage, setMenuPage] = useState<'main' | 'perform' | 'wallet'>('main')
   /** Balance sources for the wallet page; refreshed when that page opens. */
   const [walletSources, setWalletSources] = useState<PetWalletSourceView[]>([])
+  /** Balances read from the keys already configured under Settings → Model Providers. */
+  const [providerBalances, setProviderBalances] = useState<ProviderBalanceRow[]>([])
   const [walletBusy, setWalletBusy] = useState(false)
   /** Guards a second refresh when the menu is reopened before the first one lands. */
   const walletBusyRef = useRef(false)
@@ -1568,6 +1585,13 @@ const DesktopPet: React.FC = () => {
     walletBusyRef.current = true
     setWalletBusy(true)
     void (async () => {
+      // Provider balances ride along and are awaited separately: they read the keys
+      // already configured under Settings → Model Providers, so they must paint even
+      // when the user has never set up a wallet source of their own.
+      const balances = ipcApi.request('provider.balance_list', {}).then(
+        (listed) => listed.entries,
+        () => null
+      )
       try {
         const listed = await ipcApi.request('desktop_pet.wallet_list')
         setWalletSources(listed.sources)
@@ -1578,10 +1602,11 @@ const DesktopPet: React.FC = () => {
         }
       } catch {
         // A failed list leaves the previous rows; the next open retries.
-      } finally {
-        walletBusyRef.current = false
-        setWalletBusy(false)
       }
+      const providerRows = await balances
+      if (providerRows) setProviderBalances(providerRows)
+      walletBusyRef.current = false
+      setWalletBusy(false)
     })()
   }
 
@@ -1590,6 +1615,19 @@ const DesktopPet: React.FC = () => {
     try {
       const { source } = await ipcApi.request('desktop_pet.wallet_refresh', { id })
       setWalletSources((current) => current.map((item) => (item.id === id ? source : item)))
+    } catch {
+      // Keep the last number; the row already explains a failed query.
+    }
+  }
+
+  /** One provider row tapped: re-read that vendor's balance with its configured key. */
+  const refreshProviderBalance = async (providerId: string) => {
+    try {
+      const next = await ipcApi.request('provider.balance_get', { providerId, refresh: true })
+      // `next` carries only the balance facts, so keep the row's name and console link.
+      setProviderBalances((current) =>
+        current.map((row) => (row.providerId === providerId ? { ...row, ...next } : row))
+      )
     } catch {
       // Keep the last number; the row already explains a failed query.
     }
@@ -1604,6 +1642,17 @@ const DesktopPet: React.FC = () => {
       return `${amount} ${t('pet.wallet.token_suffix')}`
     }
     return formatWalletCurrency(last.value, source.currency, i18n.language)
+  }
+
+  const providerValueText = (row: ProviderBalanceRow): string => {
+    const last = row.balance
+    if (!last) return '—'
+    if (!last.ok) return t(WALLET_ERROR_KEYS[last.code] ?? WALLET_ERROR_KEYS.unknown)
+    if (row.unit === 'token') {
+      const amount = new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 0 }).format(last.value)
+      return `${amount} ${t('pet.wallet.token_suffix')}`
+    }
+    return formatWalletCurrency(last.value, row.currency, i18n.language)
   }
 
   const handleContextMenu = (event: React.MouseEvent) => {
@@ -1868,7 +1917,31 @@ const DesktopPet: React.FC = () => {
                 {t('pet.menu.back')}
               </button>
               {walletBusy && <div className="pet-wallet-hint">{t('pet.wallet.refreshing')}</div>}
-              {!walletBusy && walletSources.length === 0 && (
+              {providerBalances.map((row) => (
+                <button
+                  key={row.providerId}
+                  type="button"
+                  className="pet-menu-item pet-wallet-row"
+                  title={
+                    row.supported
+                      ? row.balance && !row.balance.ok
+                        ? row.balance.detail
+                        : row.consoleUrl
+                      : t('pet.wallet.provider_unsupported')
+                  }
+                  onClick={() => void refreshProviderBalance(row.providerId)}>
+                  <span className="pet-wallet-name">{row.providerName}</span>
+                  <span
+                    className={
+                      !row.supported || row.balance?.ok === false
+                        ? 'pet-wallet-value pet-wallet-value-muted'
+                        : 'pet-wallet-value'
+                    }>
+                    {row.supported ? providerValueText(row) : t('pet.wallet.provider_unsupported_short')}
+                  </span>
+                </button>
+              ))}
+              {!walletBusy && walletSources.length === 0 && providerBalances.length === 0 && (
                 <div className="pet-wallet-hint">{t('pet.wallet.empty')}</div>
               )}
               {walletSources.map((source) => (

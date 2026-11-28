@@ -2,12 +2,11 @@ import { randomUUID } from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 
-import { net, safeStorage } from 'electron'
+import { safeStorage } from 'electron'
 
 import { application } from '@application'
 import { loggerService } from '@logger'
 import { atomicWriteFile } from '@main/utils/file'
-import { PET_WALLET_KEY_TOKEN } from '@shared/data/presets/petWallet'
 import type {
   PetWalletBalance,
   PetWalletMethod,
@@ -18,11 +17,10 @@ import type {
 } from '@shared/ipc/schemas/desktopPet'
 import { AbsoluteFilePathSchema } from '@shared/types/file'
 
+import { fetchBalanceAt } from './petBalanceFetch'
+
 const logger = loggerService.withContext('PetWallet')
 
-const FETCH_TIMEOUT_MS = 10_000
-/** Balances are tiny; anything larger is not a balance document. */
-const MAX_RESPONSE_CHARS = 512 * 1024
 const BALANCE_TTL_MS = 5 * 60_000
 
 /** Persisted shape: configuration plus the ciphertext of the source's own API key. */
@@ -150,71 +148,9 @@ export class PetWalletStore {
     return this.list()
   }
 
+  /** Delegates to the shared endpoint reader so wallet sources and provider balances agree. */
   private async fetchBalance(source: StoredWalletSource): Promise<PetWalletBalance> {
-    const at = Date.now()
-    const key = this.decryptKey(source.keyCipher)
-    if (!key) return { ok: false, code: 'no_key', at }
-
-    const headers: Record<string, string> = {}
-    for (const header of source.headers) {
-      if (!header.name) continue
-      headers[header.name] = header.value.replaceAll(PET_WALLET_KEY_TOKEN, key)
-    }
-
-    let response: Response
-    try {
-      response = await net.fetch(source.url, {
-        method: source.method,
-        headers,
-        body: source.method === 'POST' ? '{}' : undefined,
-        signal: AbortSignal.timeout(FETCH_TIMEOUT_MS)
-      })
-    } catch (error) {
-      return { ok: false, code: 'network', detail: this.describe(error), at }
-    }
-
-    if (!response.ok) {
-      const body = await this.readBody(response)
-      return {
-        ok: false,
-        code: 'http',
-        status: response.status,
-        detail: body.slice(0, 200) || response.statusText,
-        at
-      }
-    }
-
-    const text = await this.readBody(response)
-    let document: unknown
-    try {
-      document = JSON.parse(text)
-    } catch (error) {
-      return { ok: false, code: 'unknown', detail: this.describe(error), at }
-    }
-
-    const raw = readDottedPath(document, source.valuePath)
-    const value = toNumber(raw)
-    if (value === null) {
-      return { ok: false, code: 'path', detail: source.valuePath, at }
-    }
-    const subtract = source.subtractPath ? toNumber(readDottedPath(document, source.subtractPath)) : null
-    const total = value - (subtract ?? 0)
-    if (!Number.isFinite(total)) return { ok: false, code: 'value', at }
-    return { ok: true, value: total, at }
-  }
-
-  private async readBody(response: Response): Promise<string> {
-    try {
-      const text = await response.text()
-      return text.length > MAX_RESPONSE_CHARS ? text.slice(0, MAX_RESPONSE_CHARS) : text
-    } catch {
-      return ''
-    }
-  }
-
-  private describe(error: unknown): string {
-    if (error instanceof Error) return error.message.slice(0, 200)
-    return String(error).slice(0, 200)
+    return fetchBalanceAt(source, this.decryptKey(source.keyCipher))
   }
 
   private toView(source: StoredWalletSource): PetWalletSourceView {
@@ -301,31 +237,4 @@ export class PetWalletStore {
     })
     this.cache = sources
   }
-}
-
-/**
- * Read `a.b.0.c` out of a JSON document. Array indices are numeric segments;
- * anything else is an object key. Returns `undefined` when a segment is missing.
- */
-export function readDottedPath(document: unknown, dottedPath: string): unknown {
-  const segments = dottedPath
-    .split('.')
-    .map((segment) => segment.trim())
-    .filter((segment) => segment.length > 0)
-  let cursor: unknown = document
-  for (const segment of segments) {
-    if (cursor === null || typeof cursor !== 'object') return undefined
-    cursor = (cursor as Record<string, unknown>)[segment]
-  }
-  return cursor
-}
-
-/** Accepts numbers and numeric strings; anything else is "not a balance". */
-function toNumber(value: unknown): number | null {
-  if (typeof value === 'number') return Number.isFinite(value) ? value : null
-  if (typeof value === 'string' && value.trim().length > 0) {
-    const parsed = Number(value)
-    return Number.isFinite(parsed) ? parsed : null
-  }
-  return null
 }

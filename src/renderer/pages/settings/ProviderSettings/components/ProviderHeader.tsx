@@ -9,6 +9,7 @@ import { toast } from '@renderer/services/toast'
 import { useProviderEnable } from '../hooks/providerSetting/useProviderEnable'
 import { useProviderMeta } from '../hooks/providerSetting/useProviderMeta'
 import ProviderApiOptionsDrawer from './ProviderApiOptionsDrawer'
+import ProviderBalanceBadge from './ProviderBalanceBadge'
 
 interface ProviderHeaderProps {
   providerId: string
@@ -79,6 +80,7 @@ export default function ProviderHeader({ providerId }: ProviderHeaderProps) {
             </div>
           </div>
         </div>
+        <ProviderBalanceBadge providerId={providerId} />
         <Switch
           checked={provider.isEnabled}
           disabled={isTogglingEnabled}

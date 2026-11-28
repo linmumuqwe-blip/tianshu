@@ -1,0 +1,128 @@
+import { RefreshCw } from 'lucide-react'
+import { useCallback, useEffect, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+
+import { Tooltip } from '@cherrystudio/ui'
+import { ipcApi } from '@renderer/ipc'
+import type { PetWalletBalance } from '@shared/ipc/schemas/desktopPet'
+
+/**
+ * Failure reasons are written out one by one: the i18n unused-key check reads
+ * literal dotted keys from the source, so a template-built key would look unused.
+ */
+const BALANCE_ERROR_KEYS: Record<string, string> = {
+  no_key: 'settings.provider.balance.error.no_key',
+  network: 'settings.provider.balance.error.network',
+  http: 'settings.provider.balance.error.http',
+  path: 'settings.provider.balance.error.path',
+  value: 'settings.provider.balance.error.value',
+  unknown: 'settings.provider.balance.error.unknown'
+}
+
+interface BalanceState {
+  supported: boolean
+  unavailable: boolean
+  consoleUrl: string
+  currency: string
+  unit: 'amount' | 'token'
+  balance: PetWalletBalance | null
+}
+
+/**
+ * Account balance for the provider's configured key, shown next to its name in
+ * Settings → Model Providers.
+ *
+ * The number is read from the vendor's own balance endpoint using the API key the
+ * user already entered here — nothing has to be configured twice, and no key is
+ * copied anywhere else. Clicking re-queries; providers without a balance API show
+ * a console link instead of an invented number.
+ */
+export default function ProviderBalanceBadge({ providerId }: { providerId: string }) {
+  const { t, i18n } = useTranslation()
+  const [state, setState] = useState<BalanceState | null>(null)
+  const [busy, setBusy] = useState(false)
+
+  const load = useCallback(
+    async (refresh: boolean) => {
+      setBusy(true)
+      try {
+        const next = await ipcApi.request(
+          'provider.balance_get',
+          refresh ? { providerId, refresh: true } : { providerId }
+        )
+        setState(next)
+      } catch {
+        setState(null)
+      } finally {
+        setBusy(false)
+      }
+    },
+    [providerId]
+  )
+
+  useEffect(() => {
+    void load(false)
+  }, [load])
+
+  if (!state) return null
+
+  if (!state.supported) {
+    return (
+      <a
+        href={state.consoleUrl}
+        target="_blank"
+        rel="noreferrer"
+        className="shrink-0 text-[11px] text-muted-foreground underline-offset-2 hover:underline"
+        title={t(state.unavailable ? 'settings.provider.balance.retired' : 'settings.provider.balance.unsupported')}>
+        {t(
+          state.unavailable ? 'settings.provider.balance.retired_short' : 'settings.provider.balance.unsupported_short'
+        )}
+      </a>
+    )
+  }
+
+  const text = describeBalance(state, t, i18n.language)
+  const failed = state.balance?.ok === false
+
+  return (
+    <Tooltip content={tooltipFor(state, t)}>
+      <button
+        type="button"
+        onClick={() => void load(true)}
+        className={`flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] tabular-nums hover:bg-accent/40 ${
+          failed ? 'text-muted-foreground' : 'text-foreground'
+        }`}>
+        <span>{text}</span>
+        <RefreshCw className={`size-3 opacity-50 ${busy ? 'animate-spin' : ''}`} aria-hidden />
+      </button>
+    </Tooltip>
+  )
+}
+
+function describeBalance(state: BalanceState, t: (key: string) => string, locale: string): string {
+  const balance = state.balance
+  if (!balance) return t('settings.provider.balance.idle')
+  if (!balance.ok) return t(BALANCE_ERROR_KEYS[balance.code] ?? BALANCE_ERROR_KEYS.unknown)
+  if (state.unit === 'token') {
+    return `${new Intl.NumberFormat(locale, { maximumFractionDigits: 0 }).format(balance.value)} ${t('pet.wallet.token_suffix')}`
+  }
+  return formatCurrency(balance.value, state.currency, locale)
+}
+
+function tooltipFor(state: BalanceState, t: (key: string) => string): string {
+  const balance = state.balance
+  if (balance && !balance.ok) {
+    const reason = t(BALANCE_ERROR_KEYS[balance.code] ?? BALANCE_ERROR_KEYS.unknown)
+    return balance.detail ? `${reason}: ${balance.detail}` : reason
+  }
+  return t('settings.provider.balance.hint')
+}
+
+/** Money in the provider's own currency; an unknown ISO code must not blank the badge. */
+function formatCurrency(value: number, currency: string, locale: string): string {
+  try {
+    return new Intl.NumberFormat(locale, { style: 'currency', currency, maximumFractionDigits: 2 }).format(value)
+  } catch {
+    return `${value.toFixed(2)} ${currency}`
+  }
+}
