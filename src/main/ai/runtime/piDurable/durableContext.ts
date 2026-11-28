@@ -36,11 +36,12 @@ export function reserveDurableBranchTx(
   })
 }
 
-export function prepareDurableBranch(sessionId: string, messageId?: string) {
+export function prepareDurableBranch(sessionId: string, messageId?: string, missingContextId?: string) {
   agentSessionService.assertIndependentSession(sessionId)
   return application.get('DbService').withWriteTx((tx) => {
     const root = ensureAgentSessionRootTx(tx, sessionId)
-    let existing = contexts.branchTx(tx, sessionId, messageId ?? root)
+    const anchorMessageId = messageId ?? root
+    let existing = contexts.branchTx(tx, sessionId, anchorMessageId)
     if (existing && contexts.backendTx(tx, existing.backendId).locator.kind !== 'pi-durable') {
       // Nothing native exists for a Session that never ran a turn, so a branch reserved by another
       // runtime can be released and the Session bound to Pi Durable instead of failing the turn.
@@ -48,8 +49,16 @@ export function prepareDurableBranch(sessionId: string, messageId?: string) {
         throw new Error('The selected branch belongs to another runtime')
       existing = undefined
     }
-    if (existing) return existing
+    if (existing) {
+      if (existing.id !== missingContextId) return existing
+      contexts.detachBranchTx(tx, existing.id)
+    }
     const backend = allocateDurableBackendTx(tx)
-    return contexts.reserveBranchTx(tx, { sessionId, backendId: backend.id, anchorMessageId: messageId ?? root })
+    return contexts.reserveBranchTx(tx, {
+      sessionId,
+      backendId: backend.id,
+      anchorMessageId: existing?.anchorMessageId ?? anchorMessageId,
+      checkpointMapping: { referenceHistory: true }
+    })
   })
 }

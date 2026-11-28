@@ -62,6 +62,23 @@ describe('builtinToolPolicy', () => {
     expect(findBuiltinToolPolicy('mcp__cherry-tools__session_rename', new Set())).toBeUndefined()
   })
 
+  it('asks before every Agent or Assistant create and every settings change, even under Full Access, while config stays approval-free', () => {
+    for (const runtimeName of [
+      'mcp__assistant__create_agent',
+      'mcp__assistant__create_assistant',
+      'mcp__assistant__update_agent',
+      'mcp__cherry-tools__agent_create',
+      'mcp__cherry-tools__assistant_create',
+      'mcp__cherry-tools__config_update'
+    ]) {
+      expect(findBuiltinToolPolicy(runtimeName, WITH_HOST_TOOLS)).toMatchObject({
+        approval: 'required',
+        bypassApproval: 'enforce'
+      })
+    }
+    expect(findBuiltinToolPolicy('mcp__cherry-tools__config', WITHOUT_HOST_TOOLS)?.approval).toBe('auto')
+  })
+
   it('auto-approves downloads and app launching once the user picks Full Access', () => {
     const mountedServers = new Set(['assistant', 'assistant-files'])
     for (const tool of ['download_url', 'open_path']) {

@@ -147,10 +147,9 @@ src/main/features/apiGateway/        ← the HTTP server (Elysia + @elysia/node)
 ├── ModernMcpProxy.ts                ← MCP 2026-07-28 discovery, MRTR and subscriptions
 ├── gatewayRequest.ts                ← trusted request options and admitted provider/endpoint resolution
 ├── prepareGatewayMessage.ts         ← shared protocol conversion and request overrides
-├── objectStream.ts                  ← bounded native protocol object transport for Pi / Pi Durable
+├── objectStream.ts                  ← native protocol object transport for Pi / Pi Durable
 ├── proxyStream.ts                   ← `processMessage()` — converter → single SDK call → response adapter
-├── reasoningCache.ts                ← google / openrouter reasoning-signature caches
-├── openrouter.ts                    ← OpenRouter `reasoning_details` type contract (used by reasoningCache)
+├── reasoningCache.ts                ← Google signatures and OpenRouter reasoning details captured per tool call
 ├── providerExport.ts                ← provider/model export payload served to paired devices over remote access
 ├── middleware/
 │   └── auth.ts                      ← desktop API-key auth
@@ -278,11 +277,14 @@ the listener fails, it remains unbound and the command reports an error.
 
 ### Internal listener for Cherry consumers
 
-Agent runtimes and PDF translation reach models through a second listener that
+Claude Code and PDF translation reach models through a second listener that
 `ApiGatewayService` starts on `127.0.0.1` with an ephemeral port the first time
 it is needed. It is independent of the user's `enabled` preference and stays up
-until the service stops. Its keys live only in memory and are never persisted or
-shown: `ensureInternalGateway` returns one unrestricted key, and
+until the service stops. Its keys live only in memory. `ensureInternalGateway`
+issues Claude Code a credential bound to its Agent session. The listener
+verifies that credential against the claimed session before opening its replay
+checkpoint. Calling `ensureInternalGateway` without a session ID returns the
+general internal key, which grants no checkpoint access.
 `createScopedCredential({ path, model })` issues a key for a single consumer run
 that only calls that path with that model and is revoked by `dispose`. The
 internal listener accepts only those keys, sent in a header, and the public
@@ -291,8 +293,8 @@ are listed and served by the public gateway as `cherryai-subscription:<apiModelI
 including in Code Mate's gateway model picker. Requests use the signed-in CherryAI
 account and its subscription quota; the provider refreshes model entitlements
 before sending, and the server enforces quota. Internal consumers still apply
-their feature-specific model selection rules. Gateway requests run without Cherry's retries or
-fallback models, so a request is served only by the model it named.
+their feature-specific model selection rules. Gateway requests run without
+Cherry's retries or fallback models.
 
 Internal Anthropic requests prefer Anthropic Messages when the model declares
 that endpoint and the provider configures it. This preserves native thinking
@@ -394,11 +396,10 @@ A streaming request has two error regimes:
   change. A later error or pause therefore emits the dialect's terminal SSE
   error frame and closes the stream.
 
-The in-process object transport also releases its iterator when an adapter accepts a
-deliverable tool-error call, before a textless batch can fill the bounded event queue
-and block further production. Non-object tool arguments still fail before this release.
-The native `timeoutMs` bounds startup and subsequent upstream idle waits; capacity waits do not
-count as upstream idleness. Native providers release the response on every terminal path,
+The in-process object transport uses the same commitment chunks: a failure before
+commitment rejects the call, and a later failure ends its event iterator. Unread events
+are not bounded separately; the stream manager already accumulates the same response.
+The native `timeoutMs` bounds startup and subsequent upstream idle waits. Native providers release the response on every terminal path,
 including a rejected response hook before iteration. Gemini loads its SDK response wrapper
 on demand and rejects config fields the shared converter cannot represent.
 
@@ -633,13 +634,6 @@ frames exclude AI-SDK stack, URL, and request/response diagnostic extras.
 Anthropic status-only 413 errors use `request_too_large` in both JSON responses and
 terminal SSE error frames.
 
-Native Pi bindings acquire a process-shared payload allowance before SDK request serialization.
-Conservative JSON costs above 8 MiB share 64 MiB of allowance; an oversized request uses
-the whole allowance without truncation. The allowance is held until the model stream settles.
-Small calls bypass it, while very large image-history calls may wait for another response.
-Queued cancellation and gateway shutdown release or cancel admission. Conversation history
-and model image content remain complete.
-
 For authenticated internal runtime requests, the prompt stream also passes its original
 provider exception to the gateway without putting it in persisted or renderer-facing error
 state. The existing endpoint error handlers retain provider response details while shaping
@@ -665,6 +659,12 @@ Public gateway clients continue to receive the sanitized errors above.
   window messages, or run summary compaction. Protocol conversion and provider
   serialization still run normally. Prompt assembly, deferred-tool discovery,
   and Responses system-message removal apply only to Cherry-owned context.
+- **Claude Code provider state.** For authenticated Claude Code Agent sessions,
+  the gateway records upstream replay state in the Agent session checkpoint and
+  matches it to assistant blocks that occur exactly once in the returned history.
+  The AI SDK applies route compatibility to matched state. When a pending tool
+  continuation requires its original route, the gateway resolves that route
+  directly, even if the newly requested model is disabled.
 - **Caller-owned loop.** Gateway requests use single-step SDK `streamText` /
   `generateText`, without `ToolLoopAgent`, local tool execution, AI tool repair,
   or model fallback. HTTP gateway requests disable SDK request retries. Internal Pi object

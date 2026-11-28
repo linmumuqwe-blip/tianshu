@@ -1,0 +1,9 @@
+export PATH="/c/ts-bin:$PATH"; export CI=true
+echo "=== src/main/ai/localModel/acquisition/__tests__/tarballArtifact.test.ts"; node_modules/.bin/vitest.cmd run --project main src/main/ai/localModel/acquisition/__tests__/tarballArtifact.test.ts 2>&1 | grep -E "^ *(Test Files|Tests )" 
+echo "=== src/main/services/remoteAccess/__tests__/deviceIdentity.test.ts"; node_modules/.bin/vitest.cmd run --project main src/main/services/remoteAccess/__tests__/deviceIdentity.test.ts 2>&1 | grep -E "^ *(Test Files|Tests )" 
+echo "=== src/main/services/webSearch/providers/__tests__/ApiProviders.test.ts"; node_modules/.bin/vitest.cmd run --project main src/main/services/webSearch/providers/__tests__/ApiProviders.test.ts 2>&1 | grep -E "^ *(Test Files|Tests )" 
+echo "=== src/main/services/__tests__/OpenClawService.test.ts"; node_modules/.bin/vitest.cmd run --project main src/main/services/__tests__/OpenClawService.test.ts 2>&1 | grep -E "^ *(Test Files|Tests )" 
+echo "=== src/main/services/__tests__/MainWindowService.test.ts"; node_modules/.bin/vitest.cmd run --project main src/main/services/__tests__/MainWindowService.test.ts 2>&1 | grep -E "^ *(Test Files|Tests )" 
+echo "=== src/main/data/services/__tests__/ArtifactService.test.ts"; node_modules/.bin/vitest.cmd run --project main src/main/data/services/__tests__/ArtifactService.test.ts 2>&1 | grep -E "^ *(Test Files|Tests )" 
+echo "=== src/main/services/__tests__/AppUpdaterService.scheduler.test.ts"; node_modules/.bin/vitest.cmd run --project main src/main/services/__tests__/AppUpdaterService.scheduler.test.ts 2>&1 | grep -E "^ *(Test Files|Tests )" 
+echo "=== src/main/ai/runtime/aiSdk/params/__tests__/buildAgentParams.test.ts"; node_modules/.bin/vitest.cmd run --project main src/main/ai/runtime/aiSdk/params/__tests__/buildAgentParams.test.ts 2>&1 | grep -E "^ *(Test Files|Tests )" 

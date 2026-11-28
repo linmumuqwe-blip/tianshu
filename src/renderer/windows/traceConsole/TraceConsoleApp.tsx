@@ -8,7 +8,6 @@ import { ipcApi, useIpcOn } from '@renderer/ipc'
 import { cn } from '@renderer/utils/style'
 import {
   applyMessageProjectionUpdate,
-  type MessageProjectionUpdate,
   type MessageProjectionView,
   type TopicProjectionState
 } from '@shared/ai/messageProjection'
@@ -29,6 +28,12 @@ import {
 } from './traceLogModel'
 
 type ProjectionView = MessageProjectionView<TopicProjectionState>
+
+/**
+ * Live part patches arrive in 80ms-coalesced bursts. A single trailing baseline refresh per
+ * burst is cheaper than indexing every part id, and the log is rebuilt from the snapshot anyway.
+ */
+const BASELINE_REFRESH_MS = 200
 
 /**
  * One row per log line. Reasoning rows render as prose, tool rows as a prompt line
@@ -148,6 +153,23 @@ export default function TraceConsoleApp() {
     setView(next)
   }, [])
 
+  /** A pending baseline refresh, so a burst of live part patches costs one attach. */
+  const refreshTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const requestBaseline = useCallback(() => {
+    if (refreshTimerRef.current !== null) return
+    refreshTimerRef.current = setTimeout(() => {
+      refreshTimerRef.current = null
+      setBaselineEpoch((epoch) => epoch + 1)
+    }, BASELINE_REFRESH_MS)
+  }, [])
+  useEffect(
+    () => () => {
+      if (refreshTimerRef.current !== null) clearTimeout(refreshTimerRef.current)
+      refreshTimerRef.current = null
+    },
+    []
+  )
+
   /**
    * Progress that happened before this window existed is delivered with the init data —
    * folded once per window, so opening the console mid-download shows the rows that are
@@ -228,7 +250,15 @@ export default function TraceConsoleApp() {
     const current = viewRef.current
     // A gap or a foreign kind can only be recovered from a new baseline, never partially.
     if (!current) return
-    const next = applyMessageProjectionUpdate(current, update as MessageProjectionUpdate<TopicProjectionState>)
+    // Canonical turns publish most of their content as live *part* patches (agent reasoning and
+    // tool calls are never sent as whole-message updates). Folding those needs a part index this
+    // console deliberately does not keep, and the log ignores prose anyway, so one debounced
+    // baseline refresh per burst recovers the same snapshot for free.
+    if (update.type === 'parts') {
+      requestBaseline()
+      return
+    }
+    const next = applyMessageProjectionUpdate(current, update)
     if (!next) {
       setBaselineEpoch((epoch) => epoch + 1)
       return
