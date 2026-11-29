@@ -226,7 +226,7 @@ export class DesktopPetService extends BaseService implements Activatable {
     // Mirror trace-console activity into the pet window. Best-effort: the pet may be
     // disabled or hidden, in which case there is nobody to push to.
     this.registerDisposable(
-      application.get('TraceConsoleService').onProgress((event) => {
+      application.get('TraceConsoleService').subscribeProgress((event) => {
         this.forwardTraceProgress(event)
       })
     )

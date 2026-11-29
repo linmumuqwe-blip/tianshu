@@ -1526,7 +1526,7 @@ const DesktopPet: React.FC = () => {
       notify('success', line)
       if (speakStatusEnabled) void speak(line, 'status')
     } else {
-      const reason = detail ? ` · ${detail}` : ''
+      const reason = detail ? ` · ${summarizeDetail(detail)}` : ''
       const line = `${manifestLine('error') ?? pickLine('pet.work.error') ?? t('pet.status.error')}${reason}`
       settle('error', line, 'error')
       notify('error', line)
@@ -2232,6 +2232,22 @@ const DesktopPet: React.FC = () => {
 }
 
 /** Money in the source's own currency; an unknown ISO code must not blank the row. */
+/**
+ * One readable line out of a subprocess transcript.
+ *
+ * Installs report their failure as the whole captured output — dozens of lines of mise
+ * noise around the one line that matters. The bubble holds a sentence, so prefer the line
+ * that names the error and fall back to the first non-empty one.
+ */
+function summarizeDetail(detail: string, max = 80): string {
+  const lines = detail
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean)
+  const picked = lines.find((line) => /\berror\b/i.test(line)) ?? lines[0] ?? ''
+  return picked.length > max ? `${picked.slice(0, max - 1)}…` : picked
+}
+
 function formatWalletCurrency(value: number, currency: string, locale: string): string {
   try {
     return new Intl.NumberFormat(locale, { style: 'currency', currency, maximumFractionDigits: 2 }).format(value)

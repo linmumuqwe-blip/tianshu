@@ -1,5 +1,13 @@
 [
   {
+    "version": "2.2.58",
+    "releaseNotes": "<!--LANG:en-->\nTianshu 2.2.58 (build 64)\n\n- Background installs now stream their percentage to the desktop pet even when the Trace Console window is closed; with the pet on screen every further 10% is narrated (at most once every 6 seconds).\n- Failure bubbles keep one readable line instead of the whole subprocess transcript.\n<!--LANG:zh-CN-->\n天枢 2.2.58（build 64）\n\n- 组件的后台下载/安装现在会把百分比进度同步给桌宠（此前只有打开「追踪控制台」才有细粒度进度），桌宠在场即播报：开始一句、每再跨 10% 一句（最快 6 秒一次）、结束一句。\n- 失败提示只保留一行关键信息，不再把整段命令行输出塞进气泡与语音。\n<!--LANG:END-->"
+  },
+  {
+    "version": "2.2.57",
+    "releaseNotes": "<!--LANG:en-->\nTianshu 2.2.57 (build 63)\n\n- Background downloads and installs now report real percentages even when the Trace Console window is closed: the pet mirrors those rows, so the streaming probe no longer treats a closed console as an empty audience.\n- With the pet on screen, a tool install now narrates its start, every further 10% (at most once every 6 seconds) and its finish.\n<!--LANG:zh-CN-->\n天枢 2.2.57（build 63）\n\n- 后台下载与安装在未打开「追踪控制台」时也会报告真实百分比：桌宠会镜像这些进度，流式上报不再把「控制台关着」当成没人看。\n- 桌宠在场时，安装组件会播报开始、每再跨 10%（最快 6 秒一次）以及结束。\n<!--LANG:END-->"
+  },
+  {
     "version": "2.2.56",
     "releaseNotes": "<!--LANG:en-->\nTianshu 2.2.56 (build 62)\n\n- Desktop pet speech now uses Edge online neural voices by default (Xiaoyi, Xiaoxiao, Yunxi, Yunjian), which sound far more natural than the built-in Windows voice. Pick the engine and voice under Settings → Desktop pet → Voice.\n- If the online voice cannot be reached, the pet quietly falls back to the system voice instead of going silent.\n<!--LANG:zh-CN-->\n天枢 2.2.56（build 62）\n\n- 桌宠说话默认改用 Edge 在线神经语音（晓伊、晓晓、云希、云健），比本机自带的 Windows 语音自然得多。可在「设置 → 桌面宠物 → 声音引擎 / 音色」里切换。\n- 在线语音连不上时自动退回系统语音，不会突然变哑。\n<!--LANG:END-->"
   },

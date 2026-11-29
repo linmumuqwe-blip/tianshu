@@ -38,6 +38,22 @@ export function isTraceConsoleOpen(): boolean {
   }
 }
 
+/**
+ * Whether a progress update would reach anybody right now.
+ *
+ * Same best-effort contract as {@link reportTraceProgress}, and the same two audiences:
+ * the console window, or a mirror such as the desktop pet. Producers that have to stream
+ * a subprocess to build their updates check this first and stay on the buffered path when
+ * nobody is watching.
+ */
+export function shouldStreamProgress(): boolean {
+  try {
+    return application.get('TraceConsoleService').shouldStreamProgress()
+  } catch {
+    return false
+  }
+}
+
 /** One mid-operation update: a step name, a measured fraction, or transfer counters. */
 export type TraceProgressStep = Pick<
   TraceConsoleProgressEvent,

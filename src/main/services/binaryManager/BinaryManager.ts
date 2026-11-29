@@ -14,7 +14,7 @@ import { loggerService } from '@logger'
 import { BaseService, Injectable, Phase, ServicePhase } from '@main/core/lifecycle'
 import { isWin } from '@main/core/platform'
 import { regionService } from '@main/services/RegionService'
-import { isTraceConsoleOpen, reportTraceProgress } from '@main/services/TraceConsoleProgressBridge'
+import { reportTraceProgress, shouldStreamProgress } from '@main/services/TraceConsoleProgressBridge'
 import {
   dedupePathSegments,
   getBinaryIsolatedHomeEnv,
@@ -1244,7 +1244,12 @@ export class BinaryManager extends BaseService {
       // Streaming is opt-in and exists only to feed the trace console; the buffered
       // execFile path stays the default so every other caller keeps its exact shape.
       if (opts?.onOutput) {
-        return await runCommandStreaming(this.miseBin, args, { cwd: os.tmpdir(), env, timeoutMs, signal: opts.signal }, opts.onOutput)
+        return await runCommandStreaming(
+          this.miseBin,
+          args,
+          { cwd: os.tmpdir(), env, timeoutMs, signal: opts.signal },
+          opts.onOutput
+        )
       }
       return await execFileAsync(this.miseBin, args, {
         cwd: os.tmpdir(),
@@ -1278,7 +1283,7 @@ export class BinaryManager extends BaseService {
    * only to drop every event at the far end would cost without showing anything.
    */
   private toolInstallReporter(name: string): ((line: string) => void) | undefined {
-    if (!isTraceConsoleOpen()) return undefined
+    if (!shouldStreamProgress()) return undefined
     return (line) => {
       const step = parseMiseProgressLine(line)
       if (!step) return

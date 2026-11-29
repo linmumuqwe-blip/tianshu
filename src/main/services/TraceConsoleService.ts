@@ -136,6 +136,41 @@ export class TraceConsoleService extends BaseService {
    * every progress event, so a caller that would have to stream a subprocess to produce
    * them can stay on the cheap path instead.
    */
+  /**
+   * Live consumers of progress updates that are not the console window itself.
+   *
+   * Counting subscriptions is what lets a producer decide whether streaming is worth it.
+   * The console being closed used to mean "nobody is watching", but the desktop pet
+   * mirrors these rows into a window the user already has open, so a closed console is
+   * no longer the same as an empty audience.
+   */
+  private progressSubscribers = 0
+
+  /** Whether any consumer would see an update if one were reported right now. */
+  public shouldStreamProgress(): boolean {
+    return this.isOpen() || this.progressSubscribers > 0
+  }
+
+  /**
+   * Track one live progress consumer and return its detach function.
+   *
+   * Producers ask `shouldStreamProgress()` before paying for a streamed subprocess, so the
+   * count has to drop back to zero when the consumer goes away.
+   */
+  public subscribeProgress(listener: (event: TraceConsoleProgressEvent) => void): () => void {
+    this.progressSubscribers += 1
+    const subscription = this.onProgress(listener)
+    let attached = true
+    const detach = () => {
+      if (!attached) return
+      attached = false
+      this.progressSubscribers = Math.max(0, this.progressSubscribers - 1)
+      subscription.dispose()
+    }
+    this.registerDisposable({ dispose: detach })
+    return detach
+  }
+
   public isOpen(): boolean {
     if (!this.windowId) return false
     const win = application.get('WindowManager').getWindow(this.windowId)
