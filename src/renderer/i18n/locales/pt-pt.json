@@ -3754,6 +3754,7 @@
   "pet.work.error": "Algo correu mal…",
   "pet.work.progress": "{{label}} — {{percent}}% feito",
   "pet.work.progress_unknown": "Estou a tratar de {{label}}",
+  "pet.work.stage": "step {{step}} of {{total}}",
   "pet.work.start": "Vou começar {{label}}",
   "pet.work.thinking": "Deixa-me pensar…|A começar|Vou ver",
   "pet.work.waiting": "Um momento, a pensar…|Já quase…|A preparar a resposta…",

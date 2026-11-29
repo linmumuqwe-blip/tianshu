@@ -3758,6 +3758,7 @@
   "pet.work.error": "Něco se pokazilo…",
   "pet.work.progress": "{{label}} — hotovo {{percent}} %",
   "pet.work.progress_unknown": "Pracuji na {{label}}",
+  "pet.work.stage": "step {{step}} of {{total}}",
   "pet.work.start": "Začínám {{label}}",
   "pet.work.thinking": "Popřemýšlím…|Začínám|Podívám se na to",
   "pet.work.waiting": "Moment, přemýšlím…|Ještě chvilku…|Formuluji odpověď…",

@@ -3754,6 +3754,7 @@
   "pet.work.error": "出错了…|这次没成功|哎呀，失败了",
   "pet.work.progress": "{{label}}，进度 {{percent}}%",
   "pet.work.progress_unknown": "正在处理{{label}}",
+  "pet.work.stage": "step {{step}} of {{total}}",
   "pet.work.start": "开始{{label}}啦",
   "pet.work.thinking": "我想想…|这就开始|让我看看",
   "pet.work.waiting": "让我想想…|稍等我组织一下语言…|想一下怎么回答你",

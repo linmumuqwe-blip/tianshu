@@ -3754,6 +3754,7 @@
   "pet.work.error": "Κάτι πήγε στραβά…",
   "pet.work.progress": "{{label}} — {{percent}}% έτοιμο",
   "pet.work.progress_unknown": "Δουλεύω το {{label}}",
+  "pet.work.stage": "step {{step}} of {{total}}",
   "pet.work.start": "Ξεκινάω {{label}}",
   "pet.work.thinking": "Να το σκεφτώ…|Ξεκινάω|Ας δω",
   "pet.work.waiting": "Μισό λεπτό, σκέφτομαι…|Σχεδόν…|Διατυπώνω την απάντηση…",

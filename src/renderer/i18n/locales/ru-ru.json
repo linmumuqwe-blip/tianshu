@@ -3798,6 +3798,7 @@
   "pet.work.error": "Что-то пошло не так…",
   "pet.work.progress": "{{label}} — готово {{percent}}%",
   "pet.work.progress_unknown": "Занимаюсь {{label}}",
+  "pet.work.stage": "step {{step}} of {{total}}",
   "pet.work.start": "Начинаю {{label}}",
   "pet.work.thinking": "Дай подумать…|Начинаю|Сейчас гляну",
   "pet.work.waiting": "Секунду, думаю…|Почти…|Формулирую ответ…",

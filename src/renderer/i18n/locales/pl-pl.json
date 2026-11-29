@@ -3798,6 +3798,7 @@
   "pet.work.error": "Coś poszło nie tak…",
   "pet.work.progress": "{{label}} — {{percent}}% gotowe",
   "pet.work.progress_unknown": "Pracuję nad {{label}}",
+  "pet.work.stage": "step {{step}} of {{total}}",
   "pet.work.start": "Zaczynam {{label}}",
   "pet.work.thinking": "Pomyślę…|Zaczynam|Zobaczę",
   "pet.work.waiting": "Chwilkę, myślę…|Już prawie…|Układam odpowiedź…",

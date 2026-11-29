@@ -3754,6 +3754,7 @@
   "pet.work.error": "出錯了…",
   "pet.work.progress": "{{label}}，進度 {{percent}}%",
   "pet.work.progress_unknown": "正在處理{{label}}",
+  "pet.work.stage": "step {{step}} of {{total}}",
   "pet.work.start": "開始{{label}}啦",
   "pet.work.thinking": "我想想…|這就開始|讓我看看",
   "pet.work.waiting": "讓我想想…|稍等我組織一下…|想一下怎麼回答你",

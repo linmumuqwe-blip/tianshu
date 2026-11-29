@@ -3758,6 +3758,7 @@
   "pet.work.error": "Ceva n-a mers bine…",
   "pet.work.progress": "{{label}} — {{percent}}% gata",
   "pet.work.progress_unknown": "Lucrez la {{label}}",
+  "pet.work.stage": "step {{step}} of {{total}}",
   "pet.work.start": "Încep {{label}}",
   "pet.work.thinking": "Stai să mă gândesc…|Încep|Mă uit puțin",
   "pet.work.waiting": "O clipă, mă gândesc…|Aproape…|Formulez răspunsul…",

@@ -497,7 +497,7 @@ const DesktopPet: React.FC = () => {
   /** Playback lease of the audible line, so service commands can be answered. */
   const speechRunRef = useRef<PetSpeechRun | null>(null)
   /** Last spoken progress per running operation: when, and at which step. */
-  const progressSpeechRef = useRef<Record<string, { at: number; step: number }>>({})
+  const progressSpeechRef = useRef<Record<string, { at: number; step: number; stage?: string | null }>>({})
   /** Pet chat memory, capped by feature.desktop_pet.chat_memory_rounds. */
   const historyRef = useRef<{ role: 'user' | 'assistant'; content: string }[]>([])
   const weatherRef = useRef<{ at: number; text: string } | null>(null)
@@ -794,7 +794,10 @@ const DesktopPet: React.FC = () => {
       // Status lines have their own switch: wanting replies read out does not imply
       // wanting every finished task announced, and the other way round.
       if (channel === 'status' && !speakStatusEnabled) return
-      const line = text.trim()
+      // Speech is a summary, not a reading of the work: replies are full of code, stack
+      // traces and file paths, and hearing those read out is worse than silence. Keep the
+      // first readable sentence and drop anything code-shaped.
+      const line = speechGist(text)
       if (!line) return
 
       // Edge speech is synthesized right here instead of through the voice session: the
@@ -1495,16 +1498,26 @@ const DesktopPet: React.FC = () => {
       // runs, not only when it ends. Speech is rate-limited so the pet does not read
       // every tick out loud.
       if (phase === 'start') {
-        progressSpeechRef.current[id] = { at: Date.now(), step: -1 }
+        progressSpeechRef.current[id] = { at: Date.now(), step: -1, stage: null }
         void speak(t('pet.work.start', { label }), 'status')
       } else {
         const spoken = progressSpeechRef.current[id] ?? { at: 0, step: -1 }
+        // Subprocess work reports its own step counter ("download (2/3)"). That is the
+        // only place the app knows where a task actually stands, so prefer it over a
+        // percentage when it is there.
+        const stage = detail ? /(\d+)\s*\/\s*(\d+)/.exec(detail) : null
+        const stageKey = stage ? `${stage[1]}/${stage[2]}` : null
         const percent = typeof fraction === 'number' ? Math.round(fraction * 100) : null
         const step = percent === null ? spoken.step : Math.floor(percent / PROGRESS_SPEAK_STEP)
-        if (step > spoken.step && Date.now() - spoken.at >= PROGRESS_SPEAK_GAP_MS) {
-          progressSpeechRef.current[id] = { at: Date.now(), step }
+        const stageMoved = stageKey !== null && stageKey !== spoken.stage
+        if ((stageMoved || step > spoken.step) && Date.now() - spoken.at >= PROGRESS_SPEAK_GAP_MS) {
+          progressSpeechRef.current[id] = { at: Date.now(), step, stage: stageKey ?? spoken.stage }
           void speak(
-            percent === null ? t('pet.work.progress_unknown', { label }) : t('pet.work.progress', { label, percent }),
+            stage
+              ? t('pet.work.stage', { label, step: stage[1], total: stage[2] })
+              : percent === null
+                ? t('pet.work.progress_unknown', { label })
+                : t('pet.work.progress', { label, percent }),
             'status'
           )
         }
@@ -2239,6 +2252,33 @@ const DesktopPet: React.FC = () => {
  * noise around the one line that matters. The bubble holds a sentence, so prefer the line
  * that names the error and fall back to the first non-empty one.
  */
+/**
+ * Turn a message into something worth hearing.
+ *
+ * Fenced code, inline code, links and markup are dropped before the first sentence is
+ * taken: a reply that answers with a patch of TypeScript should say "改好了" out loud, not
+ * dictate the patch. Returns an empty string when nothing readable survives, which callers
+ * treat as "stay silent".
+ */
+function speechGist(text: string, max = 120): string {
+  const withoutBlocks = text
+    .replace(/```[\s\S]*?```/g, ' ')
+    .replace(/`[^`]*`/g, ' ')
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/https?:\/\/\S+/g, ' ')
+    .replace(/^\s{0,3}#{1,6}\s*/gm, '')
+    .replace(/[*_~>|]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+  if (!withoutBlocks) return ''
+  const sentence = /[。！？!?\n]/.exec(withoutBlocks)
+  const first = sentence ? withoutBlocks.slice(0, sentence.index + 1) : withoutBlocks
+  const gist = first.trim()
+  if (!gist) return ''
+  return gist.length > max ? `${gist.slice(0, max - 1)}…` : gist
+}
+
 function summarizeDetail(detail: string, max = 80): string {
   const lines = detail
     .split(/\r?\n/)

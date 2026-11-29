@@ -3754,6 +3754,7 @@
   "pet.work.error": "うまくいかなかった…",
   "pet.work.progress": "{{label}}、{{percent}}% 進んだよ",
   "pet.work.progress_unknown": "{{label}}を進めてるよ",
+  "pet.work.stage": "step {{step}} of {{total}}",
   "pet.work.start": "{{label}}を始めるね",
   "pet.work.thinking": "ちょっと考えるね…|はじめるよ|見てみるね",
   "pet.work.waiting": "うーん、考え中…|ちょっと待ってね…|答えをまとめてるよ…",

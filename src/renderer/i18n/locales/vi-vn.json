@@ -3754,6 +3754,7 @@
   "pet.work.error": "Có gì đó không ổn…",
   "pet.work.progress": "{{label}} — xong {{percent}}%",
   "pet.work.progress_unknown": "Đang làm {{label}}",
+  "pet.work.stage": "step {{step}} of {{total}}",
   "pet.work.start": "Bắt đầu {{label}}",
   "pet.work.thinking": "Để tớ nghĩ đã…|Bắt đầu nhé|Tớ xem chút",
   "pet.work.waiting": "Chờ tớ chút, đang nghĩ…|Sắp xong rồi…|Đang gom câu trả lời…",
