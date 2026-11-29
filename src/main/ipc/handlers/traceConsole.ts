@@ -1,4 +1,5 @@
 import { application } from '@application'
+import { readTraceHistory } from '@main/services/traceConsoleHistory'
 import type { traceConsoleRequestSchemas } from '@shared/ipc/schemas/traceConsole'
 import type { IpcHandlersFor } from '@shared/ipc/types'
 
@@ -17,5 +18,6 @@ export const traceConsoleHandlers: IpcHandlersFor<typeof traceConsoleRequestSche
   },
   'trace_console.set_pin': async ({ isPinned }, { senderId }) => {
     application.get('TraceConsoleService').setPinned(senderId, isPinned)
-  }
+  },
+  'trace_console.history': async ({ topicId, limit }) => ({ entries: await readTraceHistory(topicId, limit) })
 }

@@ -14,6 +14,7 @@ import {
 import type { TraceConsoleInitData, TraceConsoleProgressEvent } from '@shared/types/traceConsole'
 
 import {
+  applyHistory,
   applyMessages,
   applyProgress,
   clearTraceLog,
@@ -63,10 +64,10 @@ function LogRow({ line, formatTime }: { line: TraceLogLine; formatTime: (at: num
 
   return (
     <div className="group flex gap-2 py-[3px] leading-[1.55]">
-      <span className="w-[52px] shrink-0 select-none text-right text-[10px] tabular-nums text-zinc-600">
+      <span className="w-[52px] shrink-0 text-right text-[10px] text-zinc-600 tabular-nums select-none">
         {formatTime(line.at)}
       </span>
-      <span className={cn('w-3 shrink-0 select-none font-bold', tone)}>{prefix}</span>
+      <span className={cn('w-3 shrink-0 font-bold select-none', tone)}>{prefix}</span>
       <div className="min-w-0 flex-1">
         <div className="flex items-start gap-2">
           <span className={cn('shrink-0 text-[11px] font-semibold', tone)}>{label}</span>
@@ -74,14 +75,14 @@ function LogRow({ line, formatTime }: { line: TraceLogLine; formatTime: (at: num
             <button
               type="button"
               onClick={() => setExpanded((value) => !value)}
-              className="mt-[1px] shrink-0 text-zinc-600 opacity-0 transition-opacity hover:text-zinc-300 group-hover:opacity-100"
+              className="mt-[1px] shrink-0 text-zinc-600 opacity-0 transition-opacity group-hover:opacity-100 hover:text-zinc-300"
               aria-label={expanded ? t('trace.console.action.collapse') : t('trace.console.action.expand')}>
               {expanded ? <ChevronDown className="size-3" /> : <ChevronRight className="size-3" />}
             </button>
           ) : null}
           <span
             className={cn(
-              'min-w-0 whitespace-pre-wrap break-words',
+              'min-w-0 break-words whitespace-pre-wrap',
               line.kind === 'thinking' ? 'text-zinc-300' : 'text-zinc-200',
               !expanded && collapsible && 'line-clamp-3'
             )}>
@@ -209,6 +210,23 @@ export default function TraceConsoleApp() {
       setFollow(true)
     }
 
+    /**
+     * Backfill saved turns *before* attaching.
+     *
+     * Both writers target the same log and `upsert` appends on first sight, so the order of
+     * these two steps is what keeps history above live rows. Requesting them in parallel
+     * would let a fast first patch land first and leave the log out of order.
+     */
+    const backfill = async () => {
+      try {
+        const history = await ipcApi.request('trace_console.history', { topicId })
+        if (cancelled || !history.entries.length) return
+        setLog((current) => applyHistory(current, history.entries))
+      } catch {
+        // A conversation with no stored parts yet is not an error worth a row here.
+      }
+    }
+
     const attach = () => {
       void ipcApi
         .request('ai.projection.attach', { target: { kind: 'topic', topicId }, subscriptionId })
@@ -226,7 +244,9 @@ export default function TraceConsoleApp() {
         })
     }
 
-    attach()
+    void backfill().then(() => {
+      if (!cancelled) attach()
+    })
 
     return () => {
       cancelled = true

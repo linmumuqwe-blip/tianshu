@@ -243,13 +243,13 @@ artifactBuildCompleted: scripts/packaging/artifact-build-completed.js
 releaseInfo:
   releaseNotes: |-
     <!--LANG:en-->
-    Tianshu 2.2.59 (build 65)
+    Tianshu 2.2.60 (build 66)
 
-    - Speech reads the conclusion, never the code: fenced blocks, inline code, links and markup are stripped first, then only the first sentence (120 chars at most) is spoken; a reply that is all code stays silent.
-    - Step-based installs now say "step N of M" rather than only a percentage.
+    - The trace console now shows finished turns too: on attach it reads the saved reasoning and tool calls first, then follows the live turn, so opening it no longer starts empty.
+    - The reasoning behind the chat's collapsed "deep thinking" block is exactly what these rows carry, interleaved with tool calls in the order they happened.
     <!--LANG:zh-CN-->
-    天枢 2.2.59（build 65）
+    天枢 2.2.60（build 66）
 
-    - 播报只念结论，不再把回复里的代码整段读出来：围栏代码块、行内代码、链接与 Markdown 标记先被剔除，只取第一句（最长 120 字）；整段都是代码时保持安静。
-    - 组件的分步安装会念「第 N 步，共 M 步」，而不仅是百分比。
+    - 轨迹控制台现在会把已经结束的回合也铺出来：连上对话时先读取已保存的推理与工具调用，再接着播报实时内容；打开控制台不再是空的。
+    - 「深度思考」就是这些推理行：在聊天窗口里它是折叠的，在控制台里按发生顺序与工具调用混排显示。
     <!--LANG:END-->

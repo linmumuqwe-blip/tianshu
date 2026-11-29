@@ -52,6 +52,14 @@ export interface TraceLogState {
   hidden?: ReadonlySet<string>
 }
 
+/** Shape of one backfilled message group from `trace_console.history`. */
+export interface TraceHistoryEntry {
+  messageId: string
+  role: string
+  at: number
+  parts: CherryMessagePart[]
+}
+
 export const EMPTY_TRACE_LOG: TraceLogState = { lines: [] }
 
 /** Rows kept before the oldest are dropped — a long agent run can emit thousands. */
@@ -310,6 +318,28 @@ export function applyMessages(
     for (const [index, part] of message.parts.entries()) {
       next = applyPart(next, message, part, index, at)
     }
+  }
+  return next
+}
+
+/**
+ * Fold the conversation's already-finished turns into the log.
+ *
+ * The projection is a *live overlay*: it holds the turn in flight, not saved history. So a
+ * console opened after a turn finished showed nothing at all — and the reasoning the user
+ * came to read lives precisely in those finished turns. Rows carry the message's real
+ * timestamp so a backfill does not pretend it happened just now, and `applyPart` keeps the
+ * reasoning/tool interleaving instead of grouping by kind.
+ */
+export function applyHistory(state: TraceLogState, entries: readonly TraceHistoryEntry[]): TraceLogState {
+  let next = state
+  for (const entry of entries) {
+    // Only identity is read from the message: `applyPart` derives row ids from
+    // `messageId` + part index and never looks at role or metadata.
+    const message = { id: entry.messageId } as CherryUIMessage
+    entry.parts.forEach((part, index) => {
+      next = applyPart(next, message, part, index, entry.at)
+    })
   }
   return next
 }

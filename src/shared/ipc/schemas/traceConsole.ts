@@ -1,5 +1,6 @@
 import * as z from 'zod'
 
+import type { CherryMessagePart } from '@shared/data/types/message'
 import { TraceIdSchema } from '@shared/data/types/trace'
 import type { TraceConsoleProgressEvent } from '@shared/types/traceConsole'
 
@@ -50,6 +51,33 @@ export const traceConsoleRequestSchemas = {
   'trace_console.set_pin': defineRoute({
     input: z.object({ isPinned: z.boolean() }),
     output: z.void()
+  }),
+
+  /**
+   * Backfill the log with the conversation's already-finished turns.
+   *
+   * The projection only ever holds the *live* overlay — saved history stays in its own
+   * store — so a console opened after a turn finished used to start empty, which is
+   * exactly the reasoning the user wanted to read. This route reads those stored parts
+   * (reasoning, tool inputs, tool outputs) once on attach.
+   */
+  'trace_console.history': defineRoute({
+    input: z.object({
+      topicId: z.string().min(1),
+      /** Cap on rows fed back; the console keeps at most 2000 regardless. */
+      limit: z.number().int().min(1).max(1000).optional()
+    }),
+    output: z.object({
+      entries: z.array(
+        z.object({
+          messageId: z.string(),
+          role: z.string(),
+          /** Epoch ms of the message, so backfilled rows keep their real order. */
+          at: z.number(),
+          parts: z.array(z.custom<CherryMessagePart>())
+        })
+      )
+    })
   })
 }
 
