@@ -231,7 +231,7 @@ export class HermesDashboardService extends BaseService {
     }
     this.stoppingChild = child
     try {
-      if (process.platform === 'win32') {
+      if (isWin) {
         // Headless Windows console trees ignore non-forced taskkill /T, avoiding a 3s stall on stop.
         await terminateProcessTree(child, true, 'Hermes Dashboard')
         if (!(await waitForProcessExit(child, GRACEFUL_STOP_TIMEOUT_MS))) {

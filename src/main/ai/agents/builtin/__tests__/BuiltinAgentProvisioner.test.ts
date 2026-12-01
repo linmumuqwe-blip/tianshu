@@ -33,6 +33,7 @@ const TEMPLATE_AGENT_JSON = JSON.stringify({
 })
 const SUPPORT_AGENT_JSON = JSON.stringify({
   name: { 'en-US': 'Cherry Support', 'zh-CN': '产品反馈' },
+  type: 'pi-durable',
   instructions: { 'en-US': 'Support instructions', 'zh-CN': '支持指令' },
   configuration: { permission_mode: 'acceptEdits', builtin_role: 'support' },
   skills: ['cherry-assistant-guide', 'faq-collector', 'cherry-studio-feedback', 'issue-reporter']

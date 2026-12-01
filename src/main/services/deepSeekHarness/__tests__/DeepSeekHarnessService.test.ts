@@ -755,7 +755,7 @@ describe('DeepSeekHarnessService', () => {
     expect(service.getStatus()).toEqual({ status: 'stopped' })
   })
 
-  it('terminates the complete Windows process tree before accepting wrapper exit', async () => {
+  it('force-terminates the complete Windows process tree before accepting wrapper exit', async () => {
     mocks.isWin = true
     const child = spawnChild((process) => process.stdout.write('dsh web: http://127.0.0.1:43123\n'))
     mocks.execFile.mockImplementationOnce(
@@ -774,9 +774,11 @@ describe('DeepSeekHarnessService', () => {
 
     await service.stop()
 
+    // A headless console tree ignores a graceful taskkill /T, so the Windows stop
+    // path forces the tree instead of waiting out the grace window.
     expect(mocks.execFile).toHaveBeenCalledWith(
       'taskkill',
-      ['/PID', String(child.pid), '/T'],
+      ['/PID', String(child.pid), '/T', '/F'],
       { windowsHide: true },
       expect.any(Function)
     )

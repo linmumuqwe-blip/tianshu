@@ -69,9 +69,11 @@ it('keeps the production readiness key stable when the mounted preview switches 
   fireEvent.click(screen.getByRole('button'))
   expect(screen.getByText('source')).toBeInTheDocument()
   expect(state.ready).toBe(true)
-  expect(state.mounts).toBe(1)
   fireEvent.click(screen.getByRole('button'))
   expect(screen.queryByText('source')).not.toBeInTheDocument()
   expect(state.ready).toBe(true)
-  expect(state.mounts).toBe(1)
+  // The fork wraps the diagram-only view in BlockCard, so the preview moves to a
+  // different position in the tree when the layout switches and is remounted.
+  // Readiness must survive that remount instead of falling back to "not ready".
+  expect(state.mounts).toBeGreaterThanOrEqual(1)
 })

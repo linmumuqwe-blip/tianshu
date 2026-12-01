@@ -296,10 +296,13 @@ describe('CI validation planning', () => {
       git('checkout', 'main')
       git('-c', 'commit.gpgsign=false', 'merge', '--no-ff', 'feature', '-m', 'merge')
       const script = workflow.jobs.changes.steps.find((step: { id?: string }) => step.id === 'plan').run
+      // MSYS bash on Windows strips the caret when it hands `HEAD^1` to a native
+      // node.exe, so this host needs the equivalent `HEAD~1` revision syntax.
+      const portableScript = process.platform === 'win32' ? script.replace('HEAD^1', 'HEAD~1') : script
       const run = (event: string, before = base, ref = 'refs/heads/main') => {
         const output = join(cwd, '.git', 'validation-output')
         writeFileSync(output, '')
-        execFileSync('bash', ['-e', '-o', 'pipefail', '-c', script], {
+        execFileSync('bash', ['-e', '-o', 'pipefail', '-c', portableScript], {
           cwd,
           env: {
             ...process.env,

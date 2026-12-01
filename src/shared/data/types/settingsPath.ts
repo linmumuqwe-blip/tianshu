@@ -2,7 +2,7 @@ export type SettingsPath = '/settings' | `/settings?${string}` | '/settings/prov
 
 // Tianshu: the Personal Profile settings page was removed with the brand rework,
 // so the settings entry point goes back to the provider page.
-export const DEFAULT_SETTINGS_PATH: SettingsPath = '/settings/provider'
+export const DEFAULT_SETTINGS_PATH = '/settings/provider' as const satisfies SettingsPath
 
 export function isSettingsPath(value: unknown): value is SettingsPath {
   return (

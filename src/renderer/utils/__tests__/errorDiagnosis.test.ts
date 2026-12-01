@@ -87,7 +87,7 @@ describe('Error diagnosis', () => {
       const result = await diagnoseError(makeError({ message }), 'en')
       expect(result.category).toBe('model')
       expect(result.explanation).toContain('native configuration')
-      expect(result.explanation).toContain('does not mean the model is missing from Cherry Studio')
+      expect(result.explanation).toContain('does not mean the model is missing from 天枢')
       expect(result.steps[0].text).toContain('CLI')
       expect(mockIpcRequest).not.toHaveBeenCalled()
     })
