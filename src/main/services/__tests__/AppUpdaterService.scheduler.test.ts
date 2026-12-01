@@ -34,6 +34,13 @@ vi.mock('@logger', () => ({
 
 vi.mock('@main/core/platform', () => ({ isWin: false }))
 
+// The private build never contacts the upstream feed; these tests cover the scheduler that runs
+// when that switch is off, so the gate is opened here rather than leaving the cadence untested.
+vi.mock('@shared/utils/privateBuild', () => ({
+  PRIVATE_BUILD: false,
+  isUpstreamNetworkDisabled: () => false
+}))
+
 vi.mock('@main/services/RegionService', () => ({
   regionService: { getCountry: vi.fn(async () => 'US') }
 }))
@@ -171,7 +178,10 @@ describe('AppUpdaterService — auto update-check scheduling', () => {
     BaseService.resetInstances()
   })
 
-  it('records each available release once across repeated update checks', async () => {
+  it('broadcasts an available release without filing an official notification', async () => {
+    const available = vi.mocked(autoUpdater.on).mock.calls.find(([event]) => event === 'update-available')?.[1] as
+      | ((release: UpdateInfo) => void)
+      | undefined
     const release = {
       version: '2.0.0',
       path: 'test-update.zip',
@@ -180,67 +190,14 @@ describe('AppUpdaterService — auto update-check scheduling', () => {
       files: [],
       releaseNotes: 'A useful update.'
     }
-    const available = vi.mocked(autoUpdater.on).mock.calls.find(([event]) => event === 'update-available')?.[1] as
-      | ((release: UpdateInfo) => void)
-      | undefined
     expect(available).toBeDefined()
+    // The private build ships no official notification center: an available release is only
+    // broadcast, so neither a stored marker nor a published notification may appear.
     available?.(release)
-    available?.(release)
-    await vi.waitFor(() => expect(releaseMarker(release.version)?.value).toBe(true))
-    available?.(release)
-    expect(mockNotificationService.publish).toHaveBeenCalledTimes(1)
-    expect(mockNotificationService.publish).toHaveBeenCalledWith(
-      expect.objectContaining({
-        eventKey: 'release:2.0.0',
-        category: 'official',
-        kind: 'release',
-        target: { kind: 'release', version: '2.0.0', releaseNotes: 'A useful update.' }
-      }),
-      { source: 'update' }
-    )
-  })
-
-  it('consumes release identity while official notifications are disabled', async () => {
-    prefValues['app.notification.center.official.enabled'] = false
-    const available = vi.mocked(autoUpdater.on).mock.calls.find(([event]) => event === 'update-available')?.[1] as
-      | ((release: UpdateInfo) => void)
-      | undefined
-    const release = {
-      version: '2.0.1',
-      path: 'test-update.zip',
-      sha512: 'test-checksum',
-      releaseDate: new Date().toISOString(),
-      files: [],
-      releaseNotes: 'Release notes.'
-    }
-    available?.(release)
-    await vi.waitFor(() => expect(releaseMarker(release.version)?.value).toBe(true))
-    mockNotificationService.publish.mockClear()
-    prefValues['app.notification.center.official.enabled'] = true
-    available?.(release)
-    expect(mockNotificationService.publish).not.toHaveBeenCalled()
-  })
-
-  it('retries an available release when notification storage failed', async () => {
-    mockNotificationService.publish.mockResolvedValueOnce(false)
-    const available = vi.mocked(autoUpdater.on).mock.calls.find(([event]) => event === 'update-available')?.[1] as
-      | ((release: UpdateInfo) => void)
-      | undefined
-    const release = {
-      version: '2.0.2',
-      path: 'test-update.zip',
-      sha512: 'test-checksum',
-      releaseDate: new Date().toISOString(),
-      files: [],
-      releaseNotes: 'Release notes.'
-    }
     available?.(release)
     await Promise.resolve()
     expect(releaseMarker(release.version)).toBeUndefined()
-    available?.(release)
-    await vi.waitFor(() => expect(releaseMarker(release.version)?.value).toBe(true))
-    available?.(release)
-    expect(mockNotificationService.publish).toHaveBeenCalledTimes(2)
+    expect(mockNotificationService.publish).not.toHaveBeenCalled()
   })
 
   it('skips the check while disabled but keeps the loop alive and resumes when re-enabled', async () => {
