@@ -1,15 +1,23 @@
 // i18n-ignore-file: brand copy below (product name, vendor signature, intro) is deliberately
 // single-language — the same string in all 15 locales would be a translation that never varies.
 import { useLocation, useNavigate, useSearch } from '@tanstack/react-router'
+import { Bug } from 'lucide-react'
 import type { FC } from 'react'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { Badge, Divider } from '@cherrystudio/ui'
+import { Badge, Button, Divider } from '@cherrystudio/ui'
 import AppLogo from '@renderer/assets/images/logo.png'
 import { DoctorPopup } from '@renderer/components/doctor'
 import LogoAvatar from '@renderer/components/icons/LogoAvatar'
-import { SettingGroup, SettingsContentColumn, SettingTitle } from '@renderer/components/SettingsPrimitives'
+import SandboxDialog from '@renderer/components/sandbox/SandboxDialog'
+import {
+  SettingGroup,
+  SettingRow,
+  SettingRowTitle,
+  SettingsContentColumn,
+  SettingTitle
+} from '@renderer/components/SettingsPrimitives'
 import { useTheme } from '@renderer/hooks/useTheme'
 import { ipcApi } from '@renderer/ipc'
 import { DOCTOR_OPEN_QUERY_PARAM, type DoctorPanel } from '@shared/utils/doctor'
@@ -19,6 +27,7 @@ const ABOUT_INTRO =
 
 const AboutSettings: FC = () => {
   const [version, setVersion] = useState('')
+  const [sandboxOpen, setSandboxOpen] = useState(false)
   const { t } = useTranslation()
   const { theme } = useTheme()
   const location = useLocation()
@@ -83,6 +92,22 @@ const AboutSettings: FC = () => {
         <p className="text-muted-foreground text-sm leading-relaxed indent-[2em]">{ABOUT_INTRO}</p>
         <div className="mt-6 text-right text-muted-foreground text-xs">夜华网络出品</div>
       </SettingGroup>
+
+      {/* Upstream 2.2.6 entry point for the MXC sandbox runtime diagnostics; the dialog is
+          otherwise unreachable in this build. */}
+      <SettingGroup theme={theme}>
+        <SettingRow id="setting-about-sandbox" className="scroll-mt-6 gap-3">
+          <SettingRowTitle className="gap-2.5">
+            <Bug className="size-4.5" />
+            {t('settings.about.sandbox.title')}
+          </SettingRowTitle>
+          <Button size="sm" variant="outline" onClick={() => setSandboxOpen(true)}>
+            {t('common.open')}
+          </Button>
+        </SettingRow>
+      </SettingGroup>
+
+      <SandboxDialog open={sandboxOpen} onOpenChange={setSandboxOpen} />
     </SettingsContentColumn>
   )
 }

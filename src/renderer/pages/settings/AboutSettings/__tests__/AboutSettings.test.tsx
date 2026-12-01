@@ -1,5 +1,6 @@
 import '@testing-library/jest-dom/vitest'
 import { render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
@@ -25,6 +26,10 @@ vi.mock('@tanstack/react-router', () => ({
 
 vi.mock('@renderer/hooks/useTheme', () => ({
   useTheme: () => ({ theme: 'light' })
+}))
+
+vi.mock('@renderer/components/sandbox/SandboxDialog', () => ({
+  default: ({ open }: { open: boolean }) => (open ? <div role="dialog">sandbox-diagnostics</div> : null)
 }))
 
 vi.mock('react-i18next', () => ({
@@ -76,10 +81,22 @@ describe('AboutSettings', () => {
     expect(screen.queryByText('Cherry Studio')).not.toBeInTheDocument()
   })
 
-  it('indexes no About row whose anchor this build does not render', async () => {
+  it('indexes only About rows whose anchor this build renders', async () => {
     const { entries } = await import('../about.search')
+    await renderAboutSettings()
 
-    expect(entries.map((entry) => entry.anchorId)).toEqual([])
+    expect(entries.map((entry) => entry.anchorId)).toEqual(['sandbox'])
+    expect(document.getElementById('setting-about-sandbox')).not.toBeNull()
+  })
+
+  it('opens the sandbox diagnostics dialog from its row', async () => {
+    const user = userEvent.setup()
+    await renderAboutSettings()
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'common.open' }))
+
+    expect(screen.getByRole('dialog')).toHaveTextContent('sandbox-diagnostics')
   })
 
   it('opens an externally requested Doctor panel and consumes only that query', async () => {

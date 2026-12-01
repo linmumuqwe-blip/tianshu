@@ -18,7 +18,8 @@ describe('context overflow classification', () => {
     { message: 'request (36052 tokens) exceeds the available context size (32768 tokens), try increasing it' },
     // Ollama surfaces the same server message behind its own prefix.
     { message: 'API Error: 400 request (24636 tokens) exceeds the available context size (16384 tokens)' },
-    { message: 'the prompt is too long for the available context size' }
+    { message: 'the prompt is too long for the available context size' },
+    { message: 'Input length 17063468 exceeds the maximum length 1048566' }
   ])('recognizes context overflow from a provider error', ({ message, data }) => {
     expect(
       isContextOverflowError(new APICallError({ message, data, statusCode: 400, url: 'test', requestBodyValues: {} }))
@@ -46,5 +47,11 @@ describe('context overflow classification', () => {
     expect(isContextOverflowError(new APICallError({ message, statusCode, url: 'test', requestBodyValues: {} }))).toBe(
       false
     )
+  })
+
+  it('requires upstream evidence for a plain stream error', () => {
+    const payload = { message: 'The request cannot be processed', providerErrorCategory: 'context_length' }
+    expect(isContextOverflowError(payload)).toBe(false)
+    expect(isContextOverflowError({ ...payload, error: { code: 'context_length_exceeded' } })).toBe(true)
   })
 })

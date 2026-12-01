@@ -108,6 +108,7 @@ asarUnpack:
   - resources/**
   - "!resources/devtools/**"
   - "**/*.{metal,exp,lib}"
+  - "node_modules/@cursor/sdk-*/**" # Cursor locates platform executables by package path.
   - "node_modules/@img/sharp-*/**"
   - "node_modules/sharp/**"
   - "node_modules/@img/colour/**"
@@ -115,6 +116,7 @@ asarUnpack:
   - "node_modules/semver/**"
   - "node_modules/node-pty/**"
   - "node_modules/koffi/**"
+  - "node_modules/@microsoft/mxc-sdk/**"
   - "node_modules/@koromix/koffi-*/**"
   - "node_modules/yaml/**"
   - "node_modules/@silvia-odwyer/photon-node/**" # pi SDK WASM dep: photon_rs.js does fs.readFileSync(__dirname/photon_rs_bg.wasm)
@@ -124,10 +126,10 @@ asarUnpack:
   - "node_modules/node-screenshots-*/**" # native N-API binary must be unpacked for runtime loading
   - "node_modules/node-mac-permissions/**" # native N-API binary must be unpacked for runtime loading
 extraResources:
-  - from: "resources/cherry-studio/release-history.json"
-    to: "release-history.json"
-  - from: "build/icon.ico"
-    to: "icon.ico"
+  - from: "out/pi-acp"
+    to: "pi-acp"
+  - from: "packages/ui/licenses"
+    to: "licenses/ui"
   - from: "src/main/ai/voice/localAdapters/NOTICE.txt"
     to: "voice-audio/NOTICE.txt"
   - from: "migrations/sqlite-drizzle"
@@ -138,6 +140,10 @@ extraResources:
     to: "pdfjs/cmaps"
   - from: "node_modules/pdfjs-dist/standard_fonts"
     to: "pdfjs/standard_fonts"
+  - from: "resources/cherry-studio/release-history.json"
+    to: "release-history.json"
+  - from: "build/icon.ico"
+    to: "icon.ico"
 win:
   executableName: Tianshu
   artifactName: ${productName}-${version}-${arch}-setup.${ext}
@@ -155,7 +161,7 @@ win:
     - .node
   verifyUpdateCodeSignature: false
 nsis:
-  # Preserve the existing global installer identity so either edition replaces the same Windows installation.
+  # Preserve the installer identity for in-place Windows upgrades.
   guid: 41a4ccd8-bcc0-5710-9eee-0e164da68057
   artifactName: ${productName}-${version}-${arch}-setup.${ext}
   shortcutName: ${productName}
@@ -175,6 +181,11 @@ portable:
   # electron-builder 26.15.6 uses true for a unique $PLUGINSDIR on every launch.
   unpackDirName: true
 mac:
+  # Keep unchanged renderer assets reusable across macOS ZIP updates.
+  asarUnpack:
+    - "out/renderer/assets/*.{wasm,ttf,woff,woff2}"
+    - "node_modules/@techstark/opencv-js/dist/opencv.js"
+    - "node_modules/tesseract.js-core/*.wasm"
   extraFiles:
     - from: native/system-speech/dist/native/darwin-${arch}/cherry-system-speech
       to: Helpers/cherry-system-speech
@@ -243,13 +254,33 @@ artifactBuildCompleted: scripts/packaging/artifact-build-completed.js
 releaseInfo:
   releaseNotes: |-
     <!--LANG:en-->
-    Tianshu 2.2.60 (build 66)
+    Tianshu 2.2.61 (build 67)
 
-    - The trace console now shows finished turns too: on attach it reads the saved reasoning and tool calls first, then follows the live turn, so opening it no longer starts empty.
-    - The reasoning behind the chat's collapsed "deep thinking" block is exactly what these rows carry, interleaved with tool calls in the order they happened.
+    Rebuilt on Cherry Studio 2.2.6 (205 upstream commits). Everything from 2.2.60 is still here - the desktop pet with online voices, provider balances, the trace console - and this build also folds in the upstream work below.
+
+    - [Fork] Rebased onto Cherry Studio 2.2.6; Tianshu branding, the private-build network shutdown, the built-in agents/skills/MCP servers and the local model monitor are all preserved.
+    - [Agent] Chats show live `/goal` status above the composer with native Pause, Resume and Clear, and the composer completes slash commands, subcommands and Skills.
+    - [Agent] Archiving a session returns immediately; its workspace is compressed in the background with crash-safe retry, and undo restores it at once.
+    - [Agent] Claude Code plan mode blocks write-capable Bash and PowerShell commands, and RTK exit-code-3 command rewrites apply automatically again.
+    - [Chat] Drag either edge of the centred conversation column to resize it; double-click resets the width.
+    - [Providers] Command Code joins the built-in providers and only needs an API key; custom OpenAI-compatible requests no longer fail on `stream_options.include_usage`.
+    - [Gateway] The API gateway streams tool arguments as they arrive, so long tool calls appear while the model is still generating.
+    - [Diagnostics] About & Feedback gains sandbox diagnostics that check the environment and run bounded JavaScript with networking disabled.
+    - [Privacy] The desktop app stops sending subscription and product usage analytics to PostHog.
+    - [Fixes] Unicode survives notes, knowledge-base indexing and file searches; browser history, Notion/Markdown/Obsidian exports, backups and the PlantUML preview each received a round of fixes.
     <!--LANG:zh-CN-->
-    天枢 2.2.60（build 66）
+    天枢 2.2.61（build 67）
 
-    - 轨迹控制台现在会把已经结束的回合也铺出来：连上对话时先读取已保存的推理与工具调用，再接着播报实时内容；打开控制台不再是空的。
-    - 「深度思考」就是这些推理行：在聊天窗口里它是折叠的，在控制台里按发生顺序与工具调用混排显示。
+    重建于 Cherry Studio 2.2.6（205 个上游提交）。2.2.60 的功能一个都没少——桌宠与在线语音、服务商余额、轨迹控制台都还在——同时并入下面这些上游改动。
+
+    - [天枢] 基于 Cherry Studio 2.2.6 重建：天枢品牌、私有构建的断网策略、内置智能体/技能/MCP 服务器与本地模型监控全部保留。
+    - [智能体] 对话会在输入框上方显示 `/goal` 目标的实时状态，并提供暂停、继续与清除；输入框可补全斜杠命令、子命令与 Skill。
+    - [智能体] 归档会话立即完成，工作区在后台压缩并可崩溃恢复重试，撤销后立刻恢复。
+    - [智能体] Claude Code 的计划模式会阻止写入型 Bash 与 PowerShell 命令；RTK 退出码 3 的命令重写恢复自动应用。
+    - [对话] 可拖动居中对话栏的左右边缘调整宽度，双击恢复默认宽度。
+    - [服务商] 新增内置服务商 Command Code，只需填写 API 密钥；自定义 OpenAI 兼容请求不再因 `stream_options.include_usage` 失败。
+    - [网关] API 网关在模型生成过程中流式发送工具参数，较长的工具调用可以边生成边显示。
+    - [诊断] 「关于与反馈」新增沙箱诊断，可检查运行环境，并在禁用网络的情况下运行受限 JavaScript。
+    - [隐私] 桌面端不再向 PostHog 发送订阅与产品使用统计。
+    - [修复] 笔记、知识库索引与文件搜索中的 Unicode 更稳；浏览历史、Notion/Markdown/Obsidian 导出、备份与 PlantUML 预览各修好一批问题。
     <!--LANG:END-->

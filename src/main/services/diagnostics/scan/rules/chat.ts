@@ -20,7 +20,7 @@ export const chatRules: readonly ScanRule[] = [
       // `available context size` is llama.cpp / Ollama's own phrasing for a startup-sized window;
       // no cloud provider says it, so it needs its own alternative. The reject reads
       // "request (N tokens) exceeds the available context size (M tokens)", so `exceed` comes first.
-      /maximum context length|context window.{0,30}(?:exceed|limit)|exceeds?.{0,40}context (?:window|length)|exceed.{0,40}available context size|available context size.{0,30}too (?:long|large)|prompt is too long|context_length_exceeded/i
+      /maximum context length|context window.{0,30}(?:exceed|limit)|exceeds?.{0,40}context (?:window|length)|exceed.{0,40}available context size|available context size.{0,30}too (?:long|large)|prompt is too long|context_length_exceeded|input length.{0,40}exceeds the maximum length/i
     ]
   },
   {

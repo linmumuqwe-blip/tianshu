@@ -15,6 +15,7 @@ import { cherryinHandlers } from './cherryin'
 import { citationHandlers } from './citation'
 import { codeCliHandlers } from './codeCli'
 import { computerUseHandlers } from './computerUse'
+import { conversationImportHandlers } from './conversationImport'
 import { deepSeekHarnessHandlers } from './deepSeekHarness'
 import { desktopPetHandlers } from './desktopPet'
 import { diagnosticsHandlers } from './diagnostics'
@@ -41,6 +42,7 @@ import { profileHandlers } from './profile'
 import { providerHandlers } from './provider'
 import { proxyHandlers } from './proxy'
 import { quickAssistantHandlers } from './quickAssistant'
+import { sandboxHandlers } from './sandbox'
 import { screenshotHandlers } from './screenshot'
 import { screenshotChatHandlers } from './screenshotChat'
 import { selectionHandlers } from './selection'
@@ -79,6 +81,7 @@ export const ipcHandlers: IpcHandlersFor<IpcRequestSchemas> = {
   ...cherryCloudHandlers,
   ...citationHandlers,
   ...codeCliHandlers,
+  ...conversationImportHandlers,
   ...computerUseHandlers,
   ...deepSeekHarnessHandlers,
   ...desktopPetHandlers,
@@ -107,6 +110,7 @@ export const ipcHandlers: IpcHandlersFor<IpcRequestSchemas> = {
   ...proxyHandlers,
   ...providerHandlers,
   ...quickAssistantHandlers,
+  ...sandboxHandlers,
   ...screenshotHandlers,
   ...screenshotChatHandlers,
   ...selectionHandlers,

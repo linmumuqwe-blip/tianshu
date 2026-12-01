@@ -40,6 +40,15 @@ export function getAppEdition(): AppEdition {
   return cachedAppEdition
 }
 
+/**
+ * The unified installer ships exactly one package identity, so the packaged
+ * edition is fixed here; `getAppEdition` stays the richer runtime view used by
+ * provider selection and the edition tests.
+ */
+export function getPackageEdition(): AppEdition {
+  return 'global'
+}
+
 export function getApplicationId(): string {
-  return APPLICATION_IDS[getAppEdition()]
+  return APPLICATION_IDS[getPackageEdition()]
 }

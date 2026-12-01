@@ -12,16 +12,18 @@ export function prepareClaudeBranch(
   configDir: string,
   nativeId?: string,
   messageId?: string,
-  opening = false
+  opening = false,
+  db?: DbOrTx
 ) {
   agentSessionService.assertIndependentSession(sessionId)
-  return application.get('DbService').withWriteTx((tx) => {
+  const reserve = (tx: DbOrTx) => {
     const root = ensureAgentSessionRootTx(tx, sessionId)
     const anchor = messageId ?? getAgentSessionHead(tx, sessionId) ?? root
     const existing = contexts.branchTx(tx, sessionId, anchor)
+    const backend = contexts.ensureBackendTx(tx, { version: 1, kind: 'claude-code', configDir }, 'bound')
     if (existing && (opening || !nativeId || existing.nativeThreadId === nativeId)) {
-      const backend = contexts.backendTx(tx, existing.backendId)
-      if (backend.locator.kind !== 'claude-code' || backend.locator.configDir !== configDir) {
+      const branchBackend = contexts.backendTx(tx, existing.backendId)
+      if (branchBackend.locator.kind !== 'claude-code' || branchBackend.locator.configDir !== configDir) {
         // A Session that never ran a turn holds no native state, so a branch reserved by another
         // runtime (or another Claude config dir) can be released and re-bound here.
         if (!contexts.discardPristineSessionBranchTx(tx, sessionId))
@@ -36,15 +38,16 @@ export function prepareClaudeBranch(
       }
       return existing
     }
-    const backend = contexts.ensureBackendTx(tx, { version: 1, kind: 'claude-code', configDir }, 'bound')
     return contexts.reserveBranchTx(tx, {
       sessionId,
       backendId: backend.id,
       nativeThreadId: nativeId ?? uuid(),
       anchorMessageId: anchor,
+      ...(db && nativeId && { bindingState: 'bound' as const }),
       checkpointMapping: opening && !nativeId ? { referenceHistory: true } : undefined
     })
-  })
+  }
+  return db ? reserve(db) : application.get('DbService').withWriteTx(reserve)
 }
 
 export function claudeBranchQueryIdentity(context: AgentSessionContextRow, requestedResume?: string) {

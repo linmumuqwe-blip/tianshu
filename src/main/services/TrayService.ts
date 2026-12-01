@@ -68,27 +68,18 @@ export class TrayService extends BaseService implements Activatable {
 
   onActivate(): void {
     const iconPath = this.trayIconPath()
-    const tray = isWin && shouldUseWindowsTrayGuid() ? new Tray(iconPath, getWindowsTrayGuid()) : new Tray(iconPath)
+    let trayIcon: string | Electron.NativeImage = iconPath
 
-    logger.info('Tray created', {
-      icon: iconPath,
-      darkUi: nativeTheme.shouldUseDarkColors,
-      // An asset that failed to load still produces a Tray; it just draws nothing.
-      emptyImage: nativeImage.createFromPath(iconPath).isEmpty()
-    })
-
-    if (isWin) {
-      tray.setImage(iconPath)
-    } else if (isMac) {
-      const image = nativeImage.createFromPath(iconPath)
-      const resizedImage = image.resize({ width: 16, height: 16 })
+    if (isMac) {
+      const resizedImage = nativeImage.createFromPath(iconPath).resize({ width: 16, height: 16 })
       resizedImage.setTemplateImage(true)
-      tray.setImage(resizedImage)
+      trayIcon = resizedImage
     } else if (isLinux) {
-      const image = nativeImage.createFromPath(iconPath)
-      const resizedImage = image.resize({ width: 16, height: 16 })
-      tray.setImage(resizedImage)
+      trayIcon = nativeImage.createFromPath(iconPath).resize({ width: 16, height: 16 })
     }
+
+    const tray = isWin && shouldUseWindowsTrayGuid() ? new Tray(trayIcon, getWindowsTrayGuid()) : new Tray(trayIcon)
+    logger.info('Tray created', { icon: iconPath, darkUi: nativeTheme.shouldUseDarkColors })
 
     this.tray = tray
 

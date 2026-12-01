@@ -5,7 +5,8 @@ import type { AnalyticsClient, TokenUsageData } from '@cherrystudio/analytics-cl
 import { loggerService } from '@logger'
 import { createLatestReconciler, type LatestReconciler } from '@main/core/concurrency/latestReconciler'
 import { type Activatable, BaseService, Injectable, Phase, ServicePhase } from '@main/core/lifecycle'
-import { getAppEdition } from '@main/utils/appEdition'
+import { getPackageEdition } from '@main/utils/appEdition'
+import { isDataCollectionConsented } from '@main/utils/privacyConsent'
 import { generateUserAgent, getClientId } from '@main/utils/systemInfo'
 import { APP_NAME } from '@shared/utils/constants'
 import { isUpstreamNetworkDisabled } from '@shared/utils/privateBuild'
@@ -63,8 +64,16 @@ export class AnalyticsService extends BaseService implements Activatable {
   })
 
   private refreshDesiredEnabled(): void {
-    // Private build: no analytics endpoint is configured, so the client never starts.
-    this.desiredEnabled = !isUpstreamNetworkDisabled()
+    // Private build: no analytics endpoint is configured, so the client never starts. In a build
+    // that may upload, upstream's gate still applies: both data collection and the current policy
+    // version must be consented before the client runs.
+    const preferenceService = application.get('PreferenceService')
+    this.desiredEnabled =
+      !isUpstreamNetworkDisabled() &&
+      isDataCollectionConsented(
+        preferenceService.get('app.privacy.data_collection.enabled'),
+        preferenceService.get('app.privacy.policy_version')
+      )
     this.reconciler.request()
   }
 
@@ -116,7 +125,7 @@ export class AnalyticsService extends BaseService implements Activatable {
         'Client-Id': clientId,
         'App-Name': APP_NAME,
         'App-Version': `v${app.getVersion()}`,
-        'X-App-Edition': getAppEdition(),
+        'X-App-Edition': getPackageEdition(),
         OS: process.platform
       }
     })
