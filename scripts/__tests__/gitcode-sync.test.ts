@@ -22,9 +22,20 @@ const releaseSha = 'bd3fdf9164d620cb50139b8191647e0024eaf785'
 
 describe('GitCode sync recovery', () => {
   let root: string
+  // Windows ignores a `#!<node.exe>` shebang when bash resolves the shim, so each shim is a POSIX wrapper that
+  // execs node on a script kept out of PATH. bash would otherwise run the JavaScript body as shell code.
+  const executable = (name: string, body: string) => {
+    writeFileSync(path.join(root, 'shims', `${name}.js`), body)
+    writeFileSync(
+      path.join(root, 'bin', name),
+      `#!/bin/sh\nexec "${nodeExecutable}" "${bashPath(path.join(root, 'shims', `${name}.js`))}" "$@"\n`,
+      { mode: 0o755 }
+    )
+  }
   beforeEach(() => {
     root = mkdtempSync(path.join(tmpdir(), 'gitcode-sync-'))
     mkdirSync(path.join(root, 'bin'))
+    mkdirSync(path.join(root, 'shims'))
     mkdirSync(path.join(root, 'release-assets'))
     writeFileSync(
       path.join(root, 'release-assets.txt'),
@@ -34,8 +45,6 @@ describe('GitCode sync recovery', () => {
       writeFileSync(path.join(root, 'release-assets', name), name)
     writeFileSync(path.join(root, 'release_body.txt'), 'English\n中文')
     writeFileSync(path.join(root, 'cos-release.json'), JSON.stringify({ sha: releaseSha }))
-    const executable = (name: string, body: string) =>
-      writeFileSync(path.join(root, 'bin', name), `#!${nodeExecutable}\n${body}`, { mode: 0o755 })
     executable(
       'gh',
       `process.stdout.write(process.argv.includes('view') ? JSON.stringify({name: 'v2.1.2', isDraft: process.env.DRAFT === 'true', isPrerelease: process.env.PRE === 'true'}) : 'v2.1.2' + (process.env.RUNNER_OS === 'Windows' ? '\\r\\n' : ''))`
@@ -125,6 +134,7 @@ describe('GitCode sync recovery', () => {
         GITCODE_REPO: 'repo',
         GITCODE_TOKEN: 'test-token',
         MIRROR_SHA: releaseSha,
+        MIRROR_RETRY_DELAY: '0',
         ...env
       })
     })
@@ -166,18 +176,16 @@ describe('GitCode sync recovery', () => {
     const jq = toWindowsPath(
       spawnSync(BASH, ['-c', 'command -v jq'], { encoding: 'utf8', env: bashEnv() }).stdout.trim()
     )
-    writeFileSync(
-      path.join(root, 'bin', 'jq'),
-      `#!${nodeExecutable}
-      const { execFileSync } = require('node:child_process')
+    executable(
+      'jq',
+      `const { execFileSync } = require('node:child_process')
       const fs = require('node:fs')
       const args = process.argv.slice(2)
       const output = execFileSync(${JSON.stringify(jq)}, args.filter(arg => arg !== '--binary'), {
         input: fs.readFileSync(0), encoding: 'utf8'
       })
       process.stdout.write(args.includes('--binary') ? output : output.replace(/\\n/g, '\\r\\n'))
-      `,
-      { mode: 0o755 }
+      `
     )
     const result = run({ RUNNER_OS: 'Windows' })
     expect(result.status, result.stderr).toBe(0)

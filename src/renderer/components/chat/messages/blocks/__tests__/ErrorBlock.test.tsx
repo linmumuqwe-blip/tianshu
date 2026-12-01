@@ -179,6 +179,8 @@ describe('ErrorBlock', () => {
         return
       }
 
+      // The click lazily imports the diagnosis module; warm it so the assertion does not race the transform.
+      await import('@renderer/utils/errorDiagnosis')
       await user.click(screen.getByRole('button', { name: AI_DIAGNOSIS_LABEL }))
       expect(await screen.findByText('Provider returned an incomplete response')).toBeInTheDocument()
       expect(mocks.request).toHaveBeenCalledExactlyOnceWith(

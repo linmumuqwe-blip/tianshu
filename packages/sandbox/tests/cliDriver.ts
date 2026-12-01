@@ -1,10 +1,20 @@
 import { spawn } from 'node:child_process'
+import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const cliPath = fileURLToPath(new URL('../dist/cli/lab.mjs', import.meta.url))
 const exitTimeoutMs = 10000
 const drainTimeoutMs = 500
 const maxOutputBytes = 2 * 1024 * 1024
+
+// The native backend shells out to system tools such as `whoami`; a Git/MSYS PATH can shadow them with
+// GNU coreutils, which rejects the Windows argument syntax. A packaged app inherits a system-first PATH, so
+// the test driver does the same instead of testing a broken shell environment.
+function systemFirstPath(value: string | undefined) {
+  const systemRoot = process.env.SystemRoot
+  if (process.platform !== 'win32' || !systemRoot) return value
+  return [path.join(systemRoot, 'System32'), value].filter(Boolean).join(';')
+}
 
 export interface CliResult {
   code: number | null
@@ -19,7 +29,7 @@ export function runCli(args: string[], input = ''): Promise<CliResult> {
       shell: false,
       windowsHide: true,
       stdio: ['pipe', 'pipe', 'pipe'],
-      env: { PATH: process.env.PATH, SystemRoot: process.env.SystemRoot }
+      env: { PATH: systemFirstPath(process.env.PATH), SystemRoot: process.env.SystemRoot }
     })
     const stdout: Buffer[] = [],
       stderr: Buffer[] = []

@@ -55,6 +55,8 @@ fi
 : "${GITCODE_TOKEN:?GITCODE_TOKEN is required}"
 : "${GITCODE_OWNER:?GITCODE_OWNER is required}"
 : "${GITCODE_REPO:?GITCODE_REPO is required}"
+# Seconds between GitCode mirror polls; tests lower it so a pending mirror does not take minutes.
+: "${MIRROR_RETRY_DELAY:=30}"
 REPO_URL="$API_URL/repos/$GITCODE_OWNER/$GITCODE_REPO"
 RELEASE_URL="$REPO_URL/releases"
 if [ "${RELEASE_FROM_COS:-false}" = "true" ]; then
@@ -75,7 +77,7 @@ if [ "${RELEASE_FROM_COS:-false}" = "true" ]; then
       404)
         if [ "$attempt" != 20 ]; then
           echo "Waiting for GitCode to mirror $TAG (check $attempt/20)"
-          sleep 30
+          sleep "$MIRROR_RETRY_DELAY"
         fi
         ;;
       *) echo "Cannot resolve GitCode tag $TAG (HTTP $STATUS)" >&2; exit 1 ;;

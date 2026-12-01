@@ -18,7 +18,7 @@ describe.skipIf(process.platform !== 'win32')('Windows native boundary', () => {
     writeFileSync(input, 'granted content')
     const acl = async () => {
       const { stdout } = await promisify(execFile)(
-        'pwsh.exe',
+        'powershell.exe',
         ['-NoProfile', '-NonInteractive', '-Command', '(Get-Acl -LiteralPath $env:SANDBOX_ACL_TEST_PATH).Sddl'],
         { env: { ...process.env, SANDBOX_ACL_TEST_PATH: root }, encoding: 'utf8', timeout: 10000, windowsHide: true }
       )

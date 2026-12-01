@@ -73,7 +73,12 @@ it('joins the owned process, retries a failed join, drains published callbacks a
   delivery.resolve()
   expect(await joined).toMatchObject({ status: 'confirmed' })
   await observer.drain()
-  expect(child.exitCode).toBe(0)
+  // Windows delivers the exit event after the streams drain, so wait for it before reading the code.
+  await exited
+  // Windows cannot deliver SIGTERM to the child: kill() terminates it and reports a signal instead of exit code 0.
+  expect({ code: child.exitCode, signal: child.signalCode }).toEqual(
+    process.platform === 'win32' ? { code: null, signal: 'SIGTERM' } : { code: 0, signal: null }
+  )
   expect(await readFile(archive, 'utf8')).toBe('native-history')
 })
 
