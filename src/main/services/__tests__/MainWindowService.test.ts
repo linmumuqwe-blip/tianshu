@@ -93,8 +93,14 @@ const {
   const trayServiceMock = { state: 'created', isActivated: false }
   const getEdition = vi.fn<() => 'cn' | 'global'>(() => 'global')
   const applicationMock = {
+    get startupPanel(): Electron.BrowserWindow | undefined {
+      return undefined
+    },
+    remainingStartupFeedbackMs: 250,
+    dismissStartupPanel: vi.fn(),
     isQuitting: false,
     quit: vi.fn(),
+    relaunch: vi.fn(),
     forceExit: vi.fn(),
     get: vi.fn((name: string) => {
       if (name === 'DesktopRegionService') {
@@ -1096,7 +1102,7 @@ describe('MainWindowService', () => {
       })
     })
 
-    it('preventDefaults and minimizes to tray on Win when tray + on_close are both enabled', () => {
+    it('preventDefaults and hides after minimizing on Win when tray + on_close are both enabled', () => {
       platformState.isWin = true
       prefValues['app.tray.enabled'] = true
       prefValues['app.tray.on_close'] = true
@@ -1112,11 +1118,10 @@ describe('MainWindowService', () => {
       expect(win.setOpacity).toHaveBeenCalledWith(0)
       expect(win.setSkipTaskbar).toHaveBeenCalledWith(true)
       expect(win.minimize).toHaveBeenCalledTimes(1)
-      // Fork minimizes with opacity 0 instead of hiding: hide() hands focus back to the
-      // previous window on Windows, minimize() does not.
-      expect(win.hide).not.toHaveBeenCalled()
+      expect(win.hide).toHaveBeenCalledTimes(1)
       expect(win.setOpacity.mock.invocationCallOrder[0]).toBeLessThan(win.setSkipTaskbar.mock.invocationCallOrder[0])
       expect(win.setSkipTaskbar.mock.invocationCallOrder[0]).toBeLessThan(win.minimize.mock.invocationCallOrder[0])
+      expect(win.minimize.mock.invocationCallOrder[0]).toBeLessThan(win.hide.mock.invocationCallOrder[0])
       expect(win.show).not.toHaveBeenCalled()
       expect(win.restore).not.toHaveBeenCalled()
       expect(win.focus).not.toHaveBeenCalled()
@@ -1195,11 +1200,10 @@ describe('MainWindowService', () => {
       expect(win.setOpacity).toHaveBeenCalledWith(0)
       expect(win.setSkipTaskbar).toHaveBeenCalledWith(true)
       expect(win.minimize).toHaveBeenCalledTimes(1)
-      // Fork minimizes with opacity 0 instead of hiding: hide() hands focus back to the
-      // previous window on Windows, minimize() does not.
-      expect(win.hide).not.toHaveBeenCalled()
+      expect(win.hide).toHaveBeenCalledTimes(1)
       expect(win.setOpacity.mock.invocationCallOrder[0]).toBeLessThan(win.setSkipTaskbar.mock.invocationCallOrder[0])
       expect(win.setSkipTaskbar.mock.invocationCallOrder[0]).toBeLessThan(win.minimize.mock.invocationCallOrder[0])
+      expect(win.minimize.mock.invocationCallOrder[0]).toBeLessThan(win.hide.mock.invocationCallOrder[0])
       expect(win.show).not.toHaveBeenCalled()
       expect(win.restore).not.toHaveBeenCalled()
       expect(win.focus).not.toHaveBeenCalled()
@@ -1226,7 +1230,7 @@ describe('MainWindowService', () => {
       expect(win.hide).not.toHaveBeenCalled()
     })
 
-    it('keeps the window off-screen without hiding it across repeated Windows close-to-tray cycles', () => {
+    it('exposes the window once per show across repeated Windows close-to-tray cycles', () => {
       platformState.isWin = true
       prefValues['app.tray.enabled'] = true
       prefValues['app.tray.on_close'] = true
@@ -1241,24 +1245,22 @@ describe('MainWindowService', () => {
 
         expect(event.preventDefault).toHaveBeenCalledTimes(1)
         expect(applicationMock.quit).not.toHaveBeenCalled()
+        expect(win.hide).toHaveBeenCalledTimes(cycle)
         expect(win.minimize).toHaveBeenCalledTimes(cycle)
-        expect(win.hide).not.toHaveBeenCalled()
+        expect(win.show).toHaveBeenCalledTimes(cycle - 1)
         expect(win.restore).toHaveBeenCalledTimes(cycle - 1)
         expect(win.focus).toHaveBeenCalledTimes(cycle - 1)
-        // Minimize-to-tray never hides, and showMainWindow restores a minimized window
-        // instead of re-showing it, so show() stays at zero across every cycle.
-        expect(win.show).not.toHaveBeenCalled()
         win.isVisible.mockReturnValue(false)
         win.isMinimized.mockReturnValue(true)
 
         svc.showMainWindow()
 
         expect(win.restore).toHaveBeenCalledTimes(cycle)
+        expect(win.show).toHaveBeenCalledTimes(cycle)
         expect(win.focus).toHaveBeenCalledTimes(cycle)
+        expect(win.hide).toHaveBeenCalledTimes(cycle)
         expect(win.minimize).toHaveBeenCalledTimes(cycle)
-        expect(win.hide).not.toHaveBeenCalled()
-        expect(win.show).not.toHaveBeenCalled()
-        expect(win.minimize.mock.invocationCallOrder[cycle - 1]).toBeLessThan(win.restore.mock.invocationCallOrder[cycle - 1])
+        expect(win.hide.mock.invocationCallOrder[cycle - 1]).toBeLessThan(win.show.mock.invocationCallOrder[cycle - 1])
         win.isVisible.mockReturnValue(true)
         win.isMinimized.mockReturnValue(false)
       }
@@ -1364,7 +1366,7 @@ describe('MainWindowService', () => {
       expect(windowManagerMock.behavior.setMacShowInDockByType).not.toHaveBeenCalled()
     })
 
-    it('minimizes a focused visible main window on Win even with tray-close disabled', () => {
+    it('hides after minimizing a focused visible main window on Win even with tray-close disabled', () => {
       platformState.isWin = true
       ;(svc as any).mainWindow = win
 
@@ -1374,11 +1376,10 @@ describe('MainWindowService', () => {
       expect(win.setOpacity).toHaveBeenCalledWith(0)
       expect(win.setSkipTaskbar).toHaveBeenCalledWith(true)
       expect(win.minimize).toHaveBeenCalledTimes(1)
-      // Fork minimizes with opacity 0 instead of hiding: hide() hands focus back to the
-      // previous window on Windows, minimize() does not.
-      expect(win.hide).not.toHaveBeenCalled()
+      expect(win.hide).toHaveBeenCalledTimes(1)
       expect(win.setOpacity.mock.invocationCallOrder[0]).toBeLessThan(win.setSkipTaskbar.mock.invocationCallOrder[0])
       expect(win.setSkipTaskbar.mock.invocationCallOrder[0]).toBeLessThan(win.minimize.mock.invocationCallOrder[0])
+      expect(win.minimize.mock.invocationCallOrder[0]).toBeLessThan(win.hide.mock.invocationCallOrder[0])
       expect(win.show).not.toHaveBeenCalled()
       expect(win.restore).not.toHaveBeenCalled()
       expect(win.focus).not.toHaveBeenCalled()
@@ -1451,7 +1452,7 @@ describe('MainWindowService', () => {
       ['hidden + minimized', false, true],
       ['hidden + non-minimized', false, false],
       ['visible + minimized', true, true]
-    ] as const)('brings a %s window back before focus', (_state, visible, minimized) => {
+    ] as const)('repairs appearance and exposes a %s window before focus', (_state, visible, minimized) => {
       platformState.isWin = true
       ;(svc as any).mainWindow = win
       win.isVisible.mockReturnValue(visible)
@@ -1460,48 +1461,37 @@ describe('MainWindowService', () => {
 
       svc[action]()
 
+      expect(win.setOpacity).toHaveBeenCalledExactlyOnceWith(1)
+      expect(win.setSkipTaskbar).toHaveBeenCalledExactlyOnceWith(false)
+      expect(win.show).toHaveBeenCalledTimes(1)
       expect(win.focus).toHaveBeenCalledTimes(1)
       expect(win.minimize).not.toHaveBeenCalled()
       expect(win.hide).not.toHaveBeenCalled()
       if (minimized) {
-        // Minimize-to-tray zeroes opacity and drops the taskbar button; coming back repairs
-        // both before restore() so the window never flashes at opacity 0, and restore()
-        // itself makes it visible again — show() is not part of this path.
-        expect(win.setOpacity).toHaveBeenCalledExactlyOnceWith(1)
-        expect(win.setSkipTaskbar).toHaveBeenCalledExactlyOnceWith(false)
-        expect(win.show).not.toHaveBeenCalled()
         expect(win.restore).toHaveBeenCalledTimes(1)
         expect(win.setOpacity.mock.invocationCallOrder[0]).toBeLessThan(win.restore.mock.invocationCallOrder[0])
         expect(win.setSkipTaskbar.mock.invocationCallOrder[0]).toBeLessThan(win.restore.mock.invocationCallOrder[0])
-        expect(win.restore.mock.invocationCallOrder[0]).toBeLessThan(win.focus.mock.invocationCallOrder[0])
+        expect(win.restore.mock.invocationCallOrder[0]).toBeLessThan(win.show.mock.invocationCallOrder[0])
       } else {
-        // A merely hidden window was never minimized, so there is no opacity/taskbar state to
-        // repair here: the show/restore listeners own that, and this path shows the window.
-        expect(win.setOpacity).not.toHaveBeenCalled()
-        expect(win.setSkipTaskbar).not.toHaveBeenCalled()
         expect(win.restore).not.toHaveBeenCalled()
-        expect(win.show).toHaveBeenCalledTimes(1)
-        expect(win.show.mock.invocationCallOrder[0]).toBeLessThan(win.focus.mock.invocationCallOrder[0])
+        expect(win.setOpacity.mock.invocationCallOrder[0]).toBeLessThan(win.show.mock.invocationCallOrder[0])
+        expect(win.setSkipTaskbar.mock.invocationCallOrder[0]).toBeLessThan(win.show.mock.invocationCallOrder[0])
       }
+      expect(win.show.mock.invocationCallOrder[0]).toBeLessThan(win.focus.mock.invocationCallOrder[0])
     })
   })
 
-  describe('macOS second-instance activation', () => {
-    it.each([false, true])('brings the existing window back through showMainWindow when minimized=%s', (minimized) => {
+  describe('macOS main window activation', () => {
+    it.each([false, true])('brings the existing app forward when minimized=%s', (minimized) => {
       platformState.isMac = true
       win.isMinimized.mockReturnValue(minimized)
       ;(svc as any).mainWindow = win
-      const showSpy = vi.spyOn(svc, 'showMainWindow')
-      const focusCallsBefore = vi.mocked(app.focus).mock.calls.length
-      ;(svc as any).registerSecondInstanceHandler()
-      const registrations = vi.mocked(app.on).mock.calls as Array<[string, () => void]>
-      const listener = registrations.find(([event]) => event === 'second-instance')?.[1]
-      expect(listener).toBeDefined()
-      listener!()
-      // Fork delegates activation to showMainWindow only: it dropped the upstream
-      // app.focus({ steal: true }) call, so a second instance never yanks the app frontmost.
-      expect(showSpy).toHaveBeenCalledTimes(1)
-      expect(vi.mocked(app.focus).mock.calls.length).toBe(focusCallsBefore)
+      let frontmost = false
+      vi.mocked(app.focus).mockImplementation((options) => {
+        if (options?.steal) frontmost = true
+      })
+      svc.showMainWindow()
+      expect(frontmost).toBe(true)
     })
   })
 
@@ -1575,7 +1565,7 @@ describe('MainWindowService', () => {
     })
   })
 
-  describe('launch-to-tray initial show suppression', () => {
+  describe('initial window presentation', () => {
     const dockShowMock = (app.dock as NonNullable<typeof app.dock>).show
     const tabAttachInitData = {
       kind: 'tab-attach' as const,
@@ -1615,6 +1605,9 @@ describe('MainWindowService', () => {
       const initial = createMockWindow()
       created({ window: initial })
       initial.emit('ready-to-show')
+      windowManagerMock.getWindow.mockReturnValue(initial)
+      svc.reportStartupState('main', 'painted')
+      await Promise.resolve()
       expect(initial.show).not.toHaveBeenCalled()
       expect(dockShowMock).not.toHaveBeenCalled()
 
@@ -1623,19 +1616,151 @@ describe('MainWindowService', () => {
       const rebuilt = rebuildAndShow(svc, created)
       rebuilt.emit('ready-to-show')
       expect(rebuilt.show).toHaveBeenCalledTimes(1)
-      // Fork re-shows the Dock icon before every non-suppressed show: quickAssistant sets
-      // visibleOnFullScreen, which can leave the Dock icon hidden until a window shows again.
-      expect(dockShowMock).toHaveBeenCalledTimes(1)
+      // WindowManager owns the Dock; showing it here would override a Dock hold.
+      expect(dockShowMock).not.toHaveBeenCalled()
     })
 
-    it('shows the initial window when tray-on-launch is disabled', async () => {
-      platformState.isMac = true
+    it('keeps the upgrade panel focused on activation until the main screen paints', async ({ onTestFinished }) => {
+      const startupPanel = createMockWindow()
+      const panel = vi
+        .spyOn(applicationMock, 'startupPanel', 'get')
+        .mockReturnValue(startupPanel as unknown as Electron.BrowserWindow)
+      onTestFinished(() => panel.mockRestore())
       const { created } = await bootWith(false)
+      const main = createMockWindow()
+      main.show.mockImplementation(() => {
+        main.emit('show')
+      })
+      created({ window: main })
+      main.emit('ready-to-show')
+      windowManagerMock.getWindow.mockImplementation((id) => (id === 'main' ? main : undefined))
+      vi.useFakeTimers()
+      onTestFinished(() => {
+        vi.useRealTimers()
+      })
+      await vi.advanceTimersByTimeAsync(2000)
+      svc.showMainWindow()
+      expect(startupPanel.focus).toHaveBeenCalled()
+      svc.reportStartupState('secondary', 'painted')
+      expect(main.show).not.toHaveBeenCalled()
+      expect(applicationMock.dismissStartupPanel).not.toHaveBeenCalled()
+      svc.reportStartupState('main', 'painted')
+      svc.reportStartupState('main', 'painted')
+      await Promise.resolve()
+      expect(main.show).toHaveBeenCalledOnce()
+      expect(applicationMock.dismissStartupPanel).toHaveBeenCalledOnce()
+    })
 
-      const initial = createMockWindow()
-      created({ window: initial })
-      initial.emit('ready-to-show')
-      expect(initial.show).toHaveBeenCalledTimes(1)
+    it('offers restart after a main-frame load failure and keeps duplicate activations on the error dialog', async ({
+      onTestFinished
+    }) => {
+      const panel = vi
+        .spyOn(applicationMock, 'startupPanel', 'get')
+        .mockReturnValue(createMockWindow() as unknown as Electron.BrowserWindow)
+      onTestFinished(() => panel.mockRestore())
+      const decision = Promise.withResolvers<Electron.MessageBoxReturnValue>()
+      vi.mocked(dialog.showMessageBox).mockReturnValue(decision.promise)
+      const { created } = await bootWith(false)
+      created({ window: win })
+      windowManagerMock.getWindow.mockReturnValue(win)
+      const loadError = win.webContents.on.mock.calls.find(([event]) => event === 'did-fail-load')![1]
+      loadError({}, -3, 'ERR_ABORTED', 'file:///index.html', true)
+      loadError({}, -6, 'ERR_FILE_NOT_FOUND', 'file:///frame.html', false)
+      expect(dialog.showMessageBox).not.toHaveBeenCalled()
+
+      loadError({}, -6, 'ERR_FILE_NOT_FOUND', 'file:///index.html', true)
+      expect(applicationMock.dismissStartupPanel).toHaveBeenCalledOnce()
+      svc.showMainWindow()
+      svc.reportStartupState('main', 'painted')
+      win.emit('ready-to-show')
+      expect(win.show).not.toHaveBeenCalled()
+      expect(dialog.showMessageBox).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          type: 'error',
+          defaultId: 0,
+          cancelId: 1
+        })
+      )
+      decision.resolve({ response: 0, checkboxChecked: false })
+      await decision.promise
+      expect(applicationMock.relaunch).toHaveBeenCalledOnce()
+    })
+
+    it('defers a failed tray launch until an explicit activation and honors Quit', async () => {
+      vi.mocked(dialog.showMessageBox).mockResolvedValue({ response: 1, checkboxChecked: false })
+      const { created } = await bootWith(true)
+      created({ window: win })
+      windowManagerMock.getWindow.mockReturnValue(win)
+      svc.reportStartupState('main', 'failed')
+      win.emit('ready-to-show')
+      expect(dialog.showMessageBox).not.toHaveBeenCalled()
+      svc.showMainWindow()
+      await Promise.resolve()
+      expect(dialog.showMessageBox).toHaveBeenCalledOnce()
+      expect(applicationMock.quit).toHaveBeenCalledOnce()
+      expect(win.show).not.toHaveBeenCalled()
+    })
+
+    it.each(['content-first', 'paint-first'] as const)(
+      'presents a fast first screen once drawable (%s)',
+      async (order) => {
+        const { created } = await bootWith(false)
+        const main = createMockWindow()
+        main.show.mockImplementation(() => {
+          main.emit('show')
+        })
+        windowManagerMock.getWindow.mockReturnValue(main)
+        created({ window: main })
+        if (order === 'content-first') svc.reportStartupState('main', 'painted')
+        else main.emit('ready-to-show')
+        await Promise.resolve()
+        expect(main.show).not.toHaveBeenCalled()
+        if (order === 'content-first') main.emit('ready-to-show')
+        else svc.reportStartupState('main', 'painted')
+        await Promise.resolve()
+        expect(main.show).toHaveBeenCalledOnce()
+      }
+    )
+
+    it('skips the Logo if content mounts just before the deadline and paints afterwards', async ({
+      onTestFinished
+    }) => {
+      vi.useFakeTimers()
+      onTestFinished(() => {
+        vi.useRealTimers()
+      })
+      const { created } = await bootWith(false)
+      const main = createMockWindow()
+      windowManagerMock.getWindow.mockReturnValue(main)
+      created({ window: main })
+      main.emit('ready-to-show')
+      await vi.advanceTimersByTimeAsync(249)
+      svc.reportStartupState('main', 'mounted')
+      await vi.advanceTimersByTimeAsync(100)
+      expect(main.show).not.toHaveBeenCalled()
+      svc.reportStartupState('main', 'painted')
+      await Promise.resolve()
+      expect(main.show).toHaveBeenCalledOnce()
+    })
+
+    it('reveals the Logo after the time remaining since bootstrap and never reopens a closed window', async ({
+      onTestFinished
+    }) => {
+      vi.useFakeTimers()
+      onTestFinished(() => {
+        vi.useRealTimers()
+      })
+      for (const closed of [false, true]) {
+        const { created } = await bootWith(false)
+        const main = createMockWindow()
+        created({ window: main })
+        main.emit('ready-to-show')
+        await vi.advanceTimersByTimeAsync(249)
+        expect(main.show).not.toHaveBeenCalled()
+        if (closed) main.emit('closed')
+        await vi.advanceTimersByTimeAsync(1)
+        expect(main.show).toHaveBeenCalledTimes(closed ? 0 : 1)
+      }
     })
 
     it('clears the flag when the initial window is destroyed before ready-to-show', async () => {
@@ -1727,21 +1852,11 @@ describe('MainWindowService', () => {
   describe('setupMaximize restore', () => {
     const setupMaximize = (isMaximized: boolean) => (svc as any).setupMaximize(win, isMaximized)
 
-    it('maximizes immediately when restoring a maximized window on a normal launch', () => {
-      prefValues['app.tray.on_launch'] = false
+    it('restores maximized bounds only when the hidden window is presented', () => {
       setupMaximize(true)
-      expect(win.maximize).toHaveBeenCalledTimes(1)
-    })
-
-    it('defers maximize to first show when launching to tray', () => {
-      prefValues['app.tray.on_launch'] = true
-      setupMaximize(true)
-
-      // Not yet — the window is still hidden in the tray.
       expect(win.maximize).not.toHaveBeenCalled()
-
       win.emit('show')
-      expect(win.maximize).toHaveBeenCalledTimes(1)
+      expect(win.maximize).toHaveBeenCalledOnce()
     })
 
     it('does nothing when the saved state was not maximized', () => {
@@ -1785,7 +1900,9 @@ describe('MainWindowService', () => {
       ;(svc as any).setupMainWindow(win)
 
       expect(windowManagerMock.peekWindowBounds).toHaveBeenCalledWith(WindowType.Main)
-      expect(win.maximize).toHaveBeenCalledTimes(1)
+      expect(win.maximize).not.toHaveBeenCalled()
+      win.emit('show')
+      expect(win.maximize).toHaveBeenCalledOnce()
     })
 
     it('does not maximize when WindowManager has no saved bounds', () => {
@@ -1975,7 +2092,7 @@ describe('MainWindowService', () => {
       vi.useRealTimers()
     })
 
-    it.each([WindowType.SubWindow])(
+    it.each([WindowType.SubWindow, WindowType.SelectionAgent])(
       'routes quotes from a %s window into its own composer',
       (type) => {
         const subWindow = createMockWindow()
@@ -1992,20 +2109,6 @@ describe('MainWindowService', () => {
         expect(win.webContents.send).not.toHaveBeenCalled()
       }
     )
-
-    it('routes quotes from a selection agent window to the main window', () => {
-      windowManagerMock.getWindowIdByWebContents.mockReturnValue('selection-agent-1')
-      windowManagerMock.getWindowType.mockReturnValue(WindowType.SelectionAgent)
-
-      svc.quoteToMainWindow('Selected text', { id: 7001 } as any)
-
-      // Fork narrowed the source-window rule to detached SubWindows: a selection agent window
-      // has no composer of its own, so the quote lands in the main window.
-      expect(win.show).toHaveBeenCalled()
-      expect(win.focus).toHaveBeenCalled()
-      vi.advanceTimersByTime(100)
-      expect(win.webContents.send).toHaveBeenCalledWith(IpcChannel.App_QuoteToMain, 'Selected text')
-    })
 
     it('routes quotes from the main window back to the main window', () => {
       windowManagerMock.getWindowIdByWebContents.mockReturnValue('main-window-1')

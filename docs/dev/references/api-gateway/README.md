@@ -538,6 +538,7 @@ cache and config lives in the Preference subsystem.
 | `api_gateway.lan_http.set_enabled` | open or close LAN model API sharing | `ApiGatewayService.setLanHttpEnabled(enabled)` |
 | `api_gateway.lan_http.addresses` | reachable-interface URLs for the currently bound port | `ApiGatewayService.getLanHttpAddresses()` |
 | `api_gateway.models` | configured display names, model IDs, and ownership for the gateway catalog | `getGatewayModelCatalog()` |
+| `api_gateway.remote.list_address_options` | available interface addresses for direct pairing setup | `ApiGatewayService.getRemoteEndpoint().addressOptions` |
 | `api_gateway.remote.create_invitation` | active LAN endpoint + one-time invitation and desktop identity; failures use the standard IpcApi error channel | `ApiGatewayService.createRemoteInvitation()` |
 | `api_gateway.remote.list_claims` / `api_gateway.remote.decide_pairing` | pending pairing claims and the local approve/reject decision with granted capabilities | `RemoteAccessService` |
 
@@ -722,9 +723,9 @@ Public gateway clients continue to receive the sanitized errors above.
   directly, even if the newly requested model is disabled.
 - **Caller-owned loop.** Gateway requests use single-step SDK `streamText` /
   `generateText`, without `ToolLoopAgent`, local tool execution, AI tool repair,
-  or model fallback. HTTP gateway requests disable SDK request retries. Internal Pi object
-  requests use [ai-retry before content](../../../../src/main/ai/runtime/pi/README.md#model-requests).
-  Pi Durable's trusted object calls forward typed failures from the AI execution layer to
+  or model fallback. HTTP gateway requests disable SDK request retries.
+  Pi Durable's trusted object calls use [ai-retry](../../../../src/main/ai/runtime/piDurable/README.md)
+  before content and forward typed failures from the AI execution layer to
   [native generation recovery](../../../../src/main/ai/runtime/piDurable/README.md).
   Application chat retains its loop.
 - **Assistant-agnostic.** No assistant/topic context. Sampling, client tools,

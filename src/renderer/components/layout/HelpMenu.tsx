@@ -10,6 +10,10 @@ import { useOpenReleaseNotes } from '@renderer/hooks/useOpenReleaseNotes'
 
 const logger = loggerService.withContext('HelpMenu')
 
+// The fork keeps the account menu inside a Popover (UserAccountPanel), so this nested help
+// submenu cannot use DropdownMenu without reworking the whole sidebar account panel.
+/* oxlint-disable cherry-ui/no-popover-menu -- hover-armed submenu inside the fork account Popover */
+
 export function HelpMenu({ onRequestClose }: { onRequestClose?: () => void }) {
   const { t } = useTranslation()
   const openReleaseNotes = useOpenReleaseNotes()
@@ -34,10 +38,10 @@ export function HelpMenu({ onRequestClose }: { onRequestClose?: () => void }) {
       aria-label={t('help.title')}
       size="sm"
       {...triggerProps}
-      className="h-8 min-h-8 w-full justify-start gap-2 rounded-md bg-transparent px-2 py-0 text-[13px] text-foreground leading-5">
-      <CircleQuestionMark className="!text-muted-foreground size-4" aria-hidden />
+      className="h-8 min-h-8 w-full justify-start gap-2 rounded-md bg-transparent px-2 py-0 text-[13px] leading-5 text-foreground">
+      <CircleQuestionMark className="size-4 !text-muted-foreground" aria-hidden />
       <span className="min-w-0 flex-1 truncate text-left">{t('help.title')}</span>
-      <ChevronRight className="!text-muted-foreground size-4" aria-hidden />
+      <ChevronRight className="size-4 !text-muted-foreground" aria-hidden />
     </Button>
   )
 
@@ -49,7 +53,7 @@ export function HelpMenu({ onRequestClose }: { onRequestClose?: () => void }) {
           align="end"
           side="right"
           sideOffset={8}
-          className="w-52 rounded-md p-1.5"
+          className="w-52 p-1.5"
           {...contentProps}
           onCloseAutoFocus={(event) => {
             contentProps.onCloseAutoFocus(event)

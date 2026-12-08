@@ -24,8 +24,8 @@ import type {
 } from '@shared/ipc/schemas/agent'
 
 import { previewAgentSystemPrompt, resolveAgentPromptInstructions } from '../agentPromptPreview'
-import { loadPiSdk } from '../pi/piSdk'
 import { buildDurablePrompt } from './durablePrompt'
+import { loadPiSdk } from './piSdk'
 
 /**
  * The system prompt text these parts produce, rendered the way pi-durable renders sections (`<key>` tags, the
@@ -135,7 +135,7 @@ describe('previewAgentSystemPrompt', () => {
     expect(block(preview, 'project_context')?.text).toContain('Instructions for first')
     expect(block(preview, 'project_context')?.text).not.toContain('Instructions for second')
 
-    const otherAgent = agentService.createAgentWithId(randomUUID(), { type: 'pi', name: 'Other', model })
+    const otherAgent = agentService.createAgentWithId(randomUUID(), { type: 'pi-durable', name: 'Other', model })
     await expect(previewAgentSystemPrompt(draft({ agentId: otherAgent.id, sessionId: first.id }))).rejects.toThrow(
       'Session does not belong to the Agent'
     )
@@ -172,7 +172,7 @@ describe('previewAgentSystemPrompt', () => {
     await expect(resolveAgentPromptInstructions(draft)).resolves.toBe(`Edit the draft for ${device} on Test.`)
   })
 
-  it.each(['pi', 'claude-code'] as const)('previews the editable guidance for %s', async (agentType) => {
+  it.each(['pi-durable', 'claude-code'] as const)('previews the editable guidance for %s', async (agentType) => {
     const preview = await previewAgentSystemPrompt(draft({ agentType }))
     expect(block(preview, 'report_artifacts')?.text).toContain('Reporting deliverables')
     expect(block(preview, 'mcp_instructions')).toBeUndefined()

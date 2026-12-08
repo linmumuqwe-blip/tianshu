@@ -4,7 +4,7 @@ import type { FC, ReactNode } from 'react'
 import { memo, useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { Checkbox, Tooltip } from '@cherrystudio/ui'
+import { Badge, Checkbox, Tooltip } from '@cherrystudio/ui'
 import { useIcon } from '@cherrystudio/ui/icons'
 import { APP_ICON_AVATAR_SRC } from '@renderer/components/Avatar/AppIconAvatar'
 import ModelAvatar from '@renderer/components/Avatar/ModelAvatar'
@@ -42,7 +42,7 @@ const GoalRoundBadge: FC<{ round: number }> = ({ round }) => {
   const label = t('agent.session_turn_origin.goal_round', { round })
   return (
     <Tooltip content={label}>
-      <span className="text-foreground-tertiary flex h-5 max-w-[min(18rem,45vw)] min-w-0 items-center gap-1 text-xs">
+      <span className="flex h-5 max-w-[min(18rem,45vw)] min-w-0 items-center gap-1 text-xs text-foreground-tertiary">
         <Target aria-hidden="true" className="size-3.5 shrink-0" />
         <span className="min-w-0 truncate">{label}</span>
       </span>
@@ -61,10 +61,21 @@ export const AgentSessionDeliveryBadge: FC<{
     agent: senderAgentLabel,
     session: senderSessionLabel
   })
+  const failed = delivery.status === 'failed' || delivery.outcome === 'failed'
+  const failureLabel = failed ? t('agent.session_delivery.status.failed') : undefined
+  const failureReason = failed ? delivery.error?.message : undefined
+  const label = failureLabel ? `${senderLabel} · ${failureLabel}` : senderLabel
   const content = (
     <>
       <MousePointerClick aria-hidden="true" className="size-3.5 shrink-0" />
       <span className="min-w-0 truncate">{senderLabel}</span>
+      {failureLabel && (
+        <Badge
+          variant="outline"
+          className="h-5 shrink-0 border-error-border bg-error-subtle px-1.5 text-error-subtle-foreground">
+          {failureLabel}
+        </Badge>
+      )}
       {actions?.navigateToRoute ? <ArrowUpRight aria-hidden="true" className="size-3.5 shrink-0" /> : null}
     </>
   )
@@ -75,17 +86,18 @@ export const AgentSessionDeliveryBadge: FC<{
   }
 
   return (
-    <Tooltip content={senderLabel}>
+    <Tooltip content={failureReason ? `${label} · ${failureReason}` : label}>
       {actions?.navigateToRoute ? (
         <button
           type="button"
-          aria-label={senderLabel}
-          className="text-foreground-tertiary hover:text-link focus-visible:text-link flex h-5 max-w-[min(18rem,45vw)] cursor-pointer items-center gap-1 text-xs hover:underline focus-visible:underline focus-visible:outline-none"
+          aria-label={label}
+          aria-description={failureReason}
+          className="flex h-5 max-w-[min(18rem,45vw)] cursor-pointer items-center gap-1 text-xs text-foreground-tertiary hover:text-link hover:underline focus-visible:text-link focus-visible:underline focus-visible:outline-none"
           onClick={openSenderSession}>
           {content}
         </button>
       ) : (
-        <span className="text-foreground-tertiary flex h-5 max-w-[min(18rem,45vw)] items-center gap-1 text-xs">
+        <span className="flex h-5 max-w-[min(18rem,45vw)] items-center gap-1 text-xs text-foreground-tertiary">
           {content}
         </span>
       )}
@@ -211,7 +223,7 @@ const MessageHeader: FC<Props> = memo(
             type="button"
             aria-label={t('chat.profile_pane.open', { name: authorName || username })}
             onClick={toggleAuthorProfile}
-            className="shrink-0 cursor-pointer rounded-full outline-none transition-opacity hover:opacity-80 focus-visible:ring-2 focus-visible:ring-ring">
+            className="shrink-0 cursor-pointer rounded-full transition-opacity outline-none hover:opacity-80 focus-visible:ring-2 focus-visible:ring-ring">
             {assistantAvatar}
           </button>
         ) : isAssistantMessage ? (
@@ -235,7 +247,7 @@ const MessageHeader: FC<Props> = memo(
                 <GoalRoundBadge round={message.turnOrigin.round} />
               )}
               {isAssistantMessage && showModelIdentity && displayModelName && (
-                <span className="text-foreground-tertiary flex min-w-0 shrink items-center gap-1 text-xs leading-5">
+                <span className="flex min-w-0 shrink items-center gap-1 text-xs leading-5 text-foreground-tertiary">
                   <span aria-hidden="true" className="shrink-0">
                     <ModelAvatar className="rounded-full" model={displayModel} size={16} />
                   </span>
@@ -248,7 +260,7 @@ const MessageHeader: FC<Props> = memo(
                 </Tooltip>
               )}
               <div
-                className={`message-header-info-wrap text-foreground-tertiary flex shrink-0 items-center gap-1 text-[10px] leading-none opacity-0 transition-opacity duration-150 focus-within:opacity-100 no-hover:opacity-100 ${hiddenContentHoverClass}`}>
+                className={`message-header-info-wrap flex shrink-0 items-center gap-1 text-[10px] leading-none text-foreground-tertiary opacity-0 transition-opacity duration-150 focus-within:opacity-100 no-hover:opacity-100 ${hiddenContentHoverClass}`}>
                 <span>{dayjs(message?.updatedAt ?? message.createdAt).format('MM/DD HH:mm')}</span>
                 {renderConfig.showEstimatedTokens &&
                   isBubbleStyle &&

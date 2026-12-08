@@ -66,9 +66,9 @@ async function openMenu() {
 
 function renderMenu(onRequestClose = vi.fn()) {
   render(
-    <ThemeContext.Provider value={{ theme: ThemeMode.light, setTheme: vi.fn() } as never}>
+    <ThemeContext value={{ theme: ThemeMode.light, setTheme: vi.fn() } as never}>
       <HelpMenu onRequestClose={onRequestClose} />
-    </ThemeContext.Provider>
+    </ThemeContext>
   )
   return onRequestClose
 }

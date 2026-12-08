@@ -128,7 +128,7 @@ export default function Sidebar({
       name: userName || t('chat.user', { defaultValue: t('export.user', { defaultValue: 'User' }) }),
       avatar: avatar || undefined,
       indicator: notificationCenter?.hasUnread ? (
-        <span className="pointer-events-none absolute right-0.5 top-0.5 size-1.5 rounded-full bg-destructive">
+        <span className="pointer-events-none absolute top-0.5 right-0.5 size-1.5 rounded-full bg-destructive">
           <span id={unreadDescriptionId} className="sr-only" aria-hidden="true">
             {t('notification.center.unread')}
           </span>
@@ -159,7 +159,7 @@ export default function Sidebar({
         align="start"
         side={showUserInFooter ? 'top' : 'bottom'}
         sideOffset={8}
-        className="w-56 rounded-md p-0"
+        className="w-56 p-0"
         onOpenAutoFocus={(event) => {
           if (userMenuOpenedByPointerRef.current) event.preventDefault()
         }}
@@ -246,7 +246,7 @@ export default function Sidebar({
           ]
         }
       }),
-    [activateShortcut, navigation, registry, remove, resolutions, shortcuts, t]
+    [activateShortcut, navigation, registry, remove, resolutions, t]
   )
   const [entries, setOptimisticEntryOrder] = useOptimistic(resolvedEntries, applyEntryOrder)
 

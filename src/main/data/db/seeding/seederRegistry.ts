@@ -1,10 +1,10 @@
 import type { ISeeder } from '../types'
-import { AgentSessionContextSeeder } from './seeders/AgentSessionContextSeeder'
 import { AgentSessionMessageTreeSeeder } from './seeders/AgentSessionMessageTreeSeeder'
 import { BrandDefaultsSeeder } from './seeders/BrandDefaultsSeeder'
 import { BrowserCapabilityUpgradeSeeder } from './seeders/browserCapabilityUpgradeSeeder'
 import { BuiltinMcpServerSeeder } from './seeders/builtinMcpServerSeeder'
 import { CherryAssistantInstructionsUpgradeSeeder } from './seeders/CherryAssistantInstructionsUpgradeSeeder'
+import { CherryDoctorRuntimeUpgradeSeeder } from './seeders/CherryDoctorRuntimeUpgradeSeeder'
 import { ConversationListSortSeeder } from './seeders/conversationListSortSeeder'
 import { DefaultAssistantSeeder } from './seeders/defaultAssistantSeeder'
 import { DefaultBuiltinMcpServerSeeder } from './seeders/defaultBuiltinMcpServerSeeder'
@@ -39,7 +39,6 @@ import { WebSearchPreferenceUpgradeSeeder } from './seeders/WebSearchPreferenceU
  */
 export const seeders: ISeeder[] = [
   new RetiredAgentRuntimeSeeder(),
-  new AgentSessionContextSeeder(),
   new AgentSessionMessageTreeSeeder(),
   new KnowledgeBaseOrderSeeder(),
   new BrowserCapabilityUpgradeSeeder(),
@@ -47,6 +46,7 @@ export const seeders: ISeeder[] = [
   new PresetProviderSeeder(),
   new PoeChatEndpointUpgradeSeeder(),
   new CherryAssistantInstructionsUpgradeSeeder(),
+  new CherryDoctorRuntimeUpgradeSeeder(),
   new DefaultAssistantSeeder(),
   new BrandDefaultsSeeder(),
   new LongTextPastePreferenceUpgradeSeeder(),

@@ -571,7 +571,7 @@ describe('main web search API providers', () => {
     })
   })
 
-  it('matches the Serply path-encoded search request and normalizes fixture results', async () => {
+  it('sends Serply search parameters and normalizes fixture results', async () => {
     fetchMock.mockResolvedValue(createJsonResponse(loadFixtureJson('serply-response.json')))
 
     const provider = createProviderDriver(
@@ -599,7 +599,7 @@ describe('main web search API providers', () => {
         'x-title': 'Tianshu'
       },
       method: 'GET',
-      url: 'https://api.serply.io/v1/search/q=latest%20web%20research&num=4'
+      url: 'https://api.serply.io/v1/search/?q=latest+web+research&num=4'
     })
     expect(result).toEqual({
       capability: 'searchKeywords',

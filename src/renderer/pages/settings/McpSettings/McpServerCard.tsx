@@ -1,10 +1,10 @@
-import { CircleXIcon, ExternalLink, Plug } from 'lucide-react'
+import { CircleXIcon, ExternalLink } from 'lucide-react'
 import type React from 'react'
 import type { FC } from 'react'
 import { useCallback, useEffect, useState } from 'react'
-import type { FallbackProps } from 'react-error-boundary'
 import { useTranslation } from 'react-i18next'
 
+import type { FallbackProps } from '@cherrystudio/ui'
 import { Alert, Badge, Button, Switch, Tooltip } from '@cherrystudio/ui'
 import { loggerService } from '@logger'
 import { ErrorBoundary } from '@renderer/components/ErrorBoundary'
@@ -22,30 +22,9 @@ import { cn } from '@renderer/utils/style'
 import type { UpdateMcpServerDto } from '@shared/data/api/schemas/mcpServers'
 import type { McpServer } from '@shared/data/types/mcpServer'
 
-import { resolveBuiltinMcpDisplay } from './builtinMcpDisplay'
-import { formatServerVersion } from './serverVersion'
 import { useMcpServerTrust } from './useMcpServerTrust'
 
 const logger = loggerService.withContext('McpServerCard')
-
-/** Upper bound for an interactive connect, which blocks on the user completing an OAuth consent. */
-const VERSION_CONNECT_TIMEOUT_MS = 60_000
-
-function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
-  return new Promise<T>((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error(`Timed out after ${ms}ms`)), ms)
-    promise.then(
-      (value) => {
-        clearTimeout(timer)
-        resolve(value)
-      },
-      (error) => {
-        clearTimeout(timer)
-        reject(error)
-      }
-    )
-  })
-}
 
 interface McpServerCardProps {
   server: McpServer
@@ -67,10 +46,7 @@ const McpServerCard: FC<McpServerCardProps> = ({ server, onEdit }) => {
   const fetchServerVersion = useCallback(async (s: McpServer, connect = false) => {
     if (!s.isActive) return
     try {
-      // An interactive connect waits for the user to finish the OAuth consent screen, which can take
-      // arbitrarily long. Bound the wait so the card's toggle cannot stay disabled forever.
-      const request = ipcApi.request('mcp.server.get_version', { serverId: s.id, connect })
-      const v = connect ? await withTimeout(request, VERSION_CONNECT_TIMEOUT_MS) : await request
+      const v = await ipcApi.request('mcp.server.get_version', { serverId: s.id, connect })
       setVersion(v)
     } catch {
       setVersion(null)
@@ -176,10 +152,6 @@ const McpServerCard: FC<McpServerCardProps> = ({ server, onEdit }) => {
     [handleDelete]
   )
 
-  const display = resolveBuiltinMcpDisplay(server.name)
-  const DisplayIcon = display?.icon
-  const versionLabel = formatServerVersion(version)
-  const detail = server.description || display?.description || server.command || server.baseUrl
   const isLoading = loading
 
   const Fallback = useCallback(
@@ -235,65 +207,48 @@ const McpServerCard: FC<McpServerCardProps> = ({ server, onEdit }) => {
 
   return (
     <ErrorBoundary fallbackComponent={Fallback}>
-      <CardContainer onClick={handleRowClick} data-slot="mcp-server-row" className="flex-col items-stretch">
-        <div className="flex items-start gap-3">
-          <div className="text-secondary-foreground flex size-10 shrink-0 items-center justify-center rounded-[10px] bg-secondary">
-            {server.logoUrl ? (
-              <ServerLogo src={server.logoUrl} alt={`${server.name} logo`} />
-            ) : DisplayIcon ? (
-              <DisplayIcon size={20} aria-hidden />
-            ) : (
-              <Plug size={20} aria-hidden />
-            )}
-          </div>
-          <div className="min-w-0 flex-1">
-            <div className="flex min-w-0 items-center gap-2">
-              {runtimeStatus.state === 'error' && server.isActive ? (
-                <Tooltip content={runtimeStatus.lastError || t('settings.mcp.runtimeStatus.error', 'Error')}>
-                  <ActiveDot $state="error" />
-                </Tooltip>
-              ) : (
-                <ActiveDot $state={server.isActive ? runtimeStatus.state : 'disabled'} />
-              )}
-              <ServerNameText
-                title={server.name}
-                className={server.isActive ? 'text-foreground' : 'text-muted-foreground'}>
-                {display?.label ?? server.name}
-              </ServerNameText>
-              {versionLabel ? (
-                <Badge
-                  variant="secondary"
-                  title={version ?? undefined}
-                  className="text-muted-foreground max-w-28 min-w-0 border-0 bg-secondary px-1.5 py-px text-xs font-normal text-ellipsis">
-                  {versionLabel}
-                </Badge>
-              ) : null}
-              <MetaBadge className={getTypeBadgeClass()}>{typeLabel}</MetaBadge>
-            </div>
-          </div>
-          <ToolbarWrapper onClick={handleToolbarClick}>
-            <Switch
-              checked={server.isActive}
-              key={server.id}
-              disabled={isLoading}
-              size="xs"
-              className="shadow-none data-[state=checked]:bg-success"
-              onCheckedChange={handleToggleActive}
-            />
-          </ToolbarWrapper>
+      <CardContainer onClick={handleRowClick} data-slot="mcp-server-row">
+        <ServerNameCell>
+          {runtimeStatus.state === 'error' && server.isActive ? (
+            <Tooltip content={runtimeStatus.lastError || t('settings.mcp.runtimeStatus.error', 'Error')}>
+              <ActiveDot $state="error" />
+            </Tooltip>
+          ) : (
+            <ActiveDot $state={server.isActive ? runtimeStatus.state : 'disabled'} />
+          )}
+          {server.logoUrl && <ServerLogo src={server.logoUrl} alt={`${server.name} logo`} />}
+          <ServerNameText title={server.name} className={server.isActive ? 'text-foreground' : 'text-muted-foreground'}>
+            {server.name}
+          </ServerNameText>
+        </ServerNameCell>
+
+        <MutedCell>{version || '—'}</MutedCell>
+
+        <div className="flex w-24 shrink-0 justify-end">
+          <MetaBadge className={getTypeBadgeClass()}>{typeLabel}</MetaBadge>
         </div>
-        {detail ? <p className="text-muted-foreground mt-2 line-clamp-2 text-xs leading-4">{detail}</p> : null}
-        {server.providerUrl ? (
-          <div className="mt-3 flex items-center justify-end" onClick={handleToolbarClick}>
+
+        <SourceCell>
+          {server.providerUrl && (
             <Button
               variant="ghost"
               size="icon-sm"
-              className="text-muted-foreground size-7 rounded-md shadow-none hover:text-foreground"
+              className="size-7 rounded-md text-muted-foreground shadow-none hover:text-foreground"
               onClick={handleOpenUrl}>
               <ExternalLink size={13} />
             </Button>
-          </div>
-        ) : null}
+          )}
+        </SourceCell>
+
+        <ToolbarWrapper onClick={handleToolbarClick}>
+          <Switch
+            checked={server.isActive}
+            key={server.id}
+            disabled={isLoading}
+            size="xs"
+            onCheckedChange={handleToggleActive}
+          />
+        </ToolbarWrapper>
       </CardContainer>
     </ErrorBoundary>
   )
@@ -302,11 +257,15 @@ const McpServerCard: FC<McpServerCardProps> = ({ server, onEdit }) => {
 const CardContainer = ({ className, ...props }: React.ComponentPropsWithoutRef<'div'>) => (
   <div
     className={cn(
-      'mb-2 flex min-h-14 w-full min-w-0 cursor-pointer items-center gap-3 overflow-hidden rounded-xl border border-border-subtle bg-card px-3.5 py-2.5 text-sm transition-[border-color,box-shadow] hover:border-border-strong hover:shadow-sm',
+      'flex min-h-12 w-full min-w-0 cursor-pointer items-center gap-3 border-b border-border-subtle px-0 py-1.5 text-sm transition-colors',
       className
     )}
     {...props}
   />
+)
+
+const ServerNameCell = ({ className, ...props }: React.ComponentPropsWithoutRef<'div'>) => (
+  <div className={cn('flex min-w-0 flex-1 items-center gap-2.5', className)} {...props} />
 )
 
 const ServerNameText = ({ className, ...props }: React.ComponentPropsWithoutRef<'span'>) => (
@@ -314,7 +273,21 @@ const ServerNameText = ({ className, ...props }: React.ComponentPropsWithoutRef<
 )
 
 const ServerLogo = ({ className, ...props }: React.ComponentPropsWithoutRef<'img'>) => (
-  <img className={cn('size-8 shrink-0 rounded-lg object-cover', className)} {...props} />
+  <img className={cn('size-5 shrink-0 rounded object-cover', className)} {...props} />
+)
+
+const MutedCell = ({ className, ...props }: React.ComponentPropsWithoutRef<'div'>) => (
+  <div
+    className={cn(
+      'hidden w-16 shrink-0 truncate text-right text-sm text-muted-foreground tabular-nums min-[1180px]:block',
+      className
+    )}
+    {...props}
+  />
+)
+
+const SourceCell = ({ className, ...props }: React.ComponentPropsWithoutRef<'div'>) => (
+  <div className={cn('hidden w-7 shrink-0 items-center justify-end min-[1320px]:flex', className)} {...props} />
 )
 
 const ToolbarWrapper = ({ className, ...props }: React.ComponentPropsWithoutRef<'div'>) => (

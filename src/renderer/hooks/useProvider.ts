@@ -1,5 +1,5 @@
 import { isUndefined, omitBy } from 'es-toolkit/compat'
-import { useCallback, useMemo } from 'react'
+import { useCallback } from 'react'
 import type { SWRConfiguration } from 'swr'
 
 import { useMutation, useQuery } from '@data/hooks/useDataApi'
@@ -74,15 +74,7 @@ export function useProviders(
     [createTrigger]
   )
 
-  // Memoized so consumers can rely on referential equality: `filter` alone returns a new
-  // array on every render, which defeats `useMemo`/`React.memo` downstream (and an empty
-  // list should stay one shared constant). When nothing is filtered out, the upstream
-  // array is returned as-is so SWR's own data identity survives too.
-  const providers = useMemo(() => {
-    const list = data ?? EMPTY_PROVIDERS
-    const filtered = list.filter((provider) => provider.id !== 'cherryin' && provider.id !== 'cherryai')
-    return filtered.length === list.length ? list : filtered
-  }, [data])
+  const providers = data ?? EMPTY_PROVIDERS
 
   return {
     providers,

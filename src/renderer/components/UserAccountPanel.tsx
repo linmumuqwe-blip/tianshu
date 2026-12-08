@@ -32,7 +32,7 @@ export function UserAccountPanel({
 
   return (
     <ColFlex className="w-56 p-1.5">
-      <ColFlex className="border-border-subtle gap-0.5 border-b py-1">
+      <ColFlex className="gap-0.5 border-b border-border-subtle py-1">
         <NotificationCenterButton
           onRequestClose={() => {
             onNotificationsOpen?.()
@@ -44,11 +44,11 @@ export function UserAccountPanel({
       </ColFlex>
       <ColFlex className="pt-1">
         <Button
-          className="h-8 min-h-8 w-full justify-start gap-2 rounded-md bg-transparent px-2 py-0 text-[13px] text-foreground leading-5"
+          className="h-8 min-h-8 w-full justify-start gap-2 rounded-md bg-transparent px-2 py-0 text-[13px] leading-5 text-foreground"
           onClick={handleOpenSettings}
           size="sm"
           variant="ghost">
-          <Settings className="!text-muted-foreground size-4" aria-hidden />
+          <Settings className="size-4 !text-muted-foreground" aria-hidden />
           <span className="min-w-0 flex-1 text-left">{t('common.settings')}</span>
           <CommandShortcut
             command="app.settings.open"
