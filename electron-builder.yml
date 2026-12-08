@@ -254,33 +254,19 @@ artifactBuildCompleted: scripts/packaging/artifact-build-completed.js
 releaseInfo:
   releaseNotes: |-
     <!--LANG:en-->
-    Tianshu 2.2.61 (build 67)
+    Tianshu 2.2.62 (build 68)
 
-    Rebuilt on Cherry Studio 2.2.6 (205 upstream commits). Everything from 2.2.60 is still here - the desktop pet with online voices, provider balances, the trace console - and this build also folds in the upstream work below.
+    Verification and fixes after the Cherry Studio 2.2.6 merge - no new features, only alignment: the tree now matches what it actually does, and the release pipeline runs here without local workarounds.
 
-    - [Fork] Rebased onto Cherry Studio 2.2.6; Tianshu branding, the private-build network shutdown, the built-in agents/skills/MCP servers and the local model monitor are all preserved.
-    - [Agent] Chats show live `/goal` status above the composer with native Pause, Resume and Clear, and the composer completes slash commands, subcommands and Skills.
-    - [Agent] Archiving a session returns immediately; its workspace is compressed in the background with crash-safe retry, and undo restores it at once.
-    - [Agent] Claude Code plan mode blocks write-capable Bash and PowerShell commands, and RTK exit-code-3 command rewrites apply automatically again.
-    - [Chat] Drag either edge of the centred conversation column to resize it; double-click resets the width.
-    - [Providers] Command Code joins the built-in providers and only needs an API key; custom OpenAI-compatible requests no longer fail on `stream_options.include_usage`.
-    - [Gateway] The API gateway streams tool arguments as they arrive, so long tool calls appear while the model is still generating.
-    - [Diagnostics] About & Feedback gains sandbox diagnostics that check the environment and run bounded JavaScript with networking disabled.
-    - [Privacy] The desktop app stops sending subscription and product usage analytics to PostHog.
-    - [Fixes] Unicode survives notes, knowledge-base indexing and file searches; browser history, Notion/Markdown/Obsidian exports, backups and the PlantUML preview each received a round of fixes.
+    - [Fork] Twelve test files realigned with Tianshu behaviour: tray and desktop-pet window handling, the private-build updater path, the desktop-pet settings entry, built-in MCP server names, and the work-directory label.
+    - [Tests] Environment-bound failures fixed: the sandbox CLI driver no longer picks up GNU `whoami`, the Windows sandbox test uses `powershell.exe` instead of `pwsh.exe`, the ACP lifecycle waits for the exit event and accepts the Windows SIGTERM result, and the GitCode mirror test no longer assumes bash honours a Node shebang.
+    - [Release] The release scripts are portable: the GitCode mirror shim is a POSIX wrapper instead of a Node-shebang script, and the mirror retry delay is configurable instead of hard-coded.
     <!--LANG:zh-CN-->
-    天枢 2.2.61（build 67）
+    天枢 2.2.62（build 68）
 
-    重建于 Cherry Studio 2.2.6（205 个上游提交）。2.2.60 的功能一个都没少——桌宠与在线语音、服务商余额、轨迹控制台都还在——同时并入下面这些上游改动。
+    Cherry Studio 2.2.6 合并完成后的验证与修复。没有新功能，只做对齐：让代码与它实际的行为一致，让发布流程在这台机器上少绕弯路。
 
-    - [天枢] 基于 Cherry Studio 2.2.6 重建：天枢品牌、私有构建的断网策略、内置智能体/技能/MCP 服务器与本地模型监控全部保留。
-    - [智能体] 对话会在输入框上方显示 `/goal` 目标的实时状态，并提供暂停、继续与清除；输入框可补全斜杠命令、子命令与 Skill。
-    - [智能体] 归档会话立即完成，工作区在后台压缩并可崩溃恢复重试，撤销后立刻恢复。
-    - [智能体] Claude Code 的计划模式会阻止写入型 Bash 与 PowerShell 命令；RTK 退出码 3 的命令重写恢复自动应用。
-    - [对话] 可拖动居中对话栏的左右边缘调整宽度，双击恢复默认宽度。
-    - [服务商] 新增内置服务商 Command Code，只需填写 API 密钥；自定义 OpenAI 兼容请求不再因 `stream_options.include_usage` 失败。
-    - [网关] API 网关在模型生成过程中流式发送工具参数，较长的工具调用可以边生成边显示。
-    - [诊断] 「关于与反馈」新增沙箱诊断，可检查运行环境，并在禁用网络的情况下运行受限 JavaScript。
-    - [隐私] 桌面端不再向 PostHog 发送订阅与产品使用统计。
-    - [修复] 笔记、知识库索引与文件搜索中的 Unicode 更稳；浏览历史、Notion/Markdown/Obsidian 导出、备份与 PlantUML 预览各修好一批问题。
+    - [天枢] 12 个测试文件按天枢的实际行为重新对齐：托盘与桌宠的窗口处理、私有构建的更新路径、桌宠设置项、内置 MCP 服务器命名、工作目录按钮文案。
+    - [测试] 修好一批环境相关的失败：沙箱 CLI 驱动不再被 GNU `whoami` 抢占，Windows 沙箱测试改用 `powershell.exe`（本机没有 `pwsh.exe`），ACP 生命周期等待退出事件并接受 Windows 的 SIGTERM 结果，GitCode 镜像测试不再假设 bash 认 Node shebang。
+    - [发布] 发布脚本可移植化：GitCode 镜像的 shim 改为 POSIX 包装（bash 不认 Node shebang），镜像重试间隔改为可配置。
     <!--LANG:END-->
