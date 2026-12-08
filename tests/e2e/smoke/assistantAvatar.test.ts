@@ -76,7 +76,6 @@ async function openChat(page: Page) {
   await page.evaluate(async (policy) => {
     const p = window.api.preference
     await p.set('app.privacy.policy_version', policy)
-    await p.set('app.onboarding.provider_setup.status', 'skipped')
     await p.set('app.language', 'en-US')
   }, LATEST_PRIVACY_POLICY_VERSION)
   await page.reload()

@@ -6,8 +6,7 @@ test('numbered display math leaves a readable gap from the equation', async ({ m
   await page.evaluate(async (policyVersion) => {
     await window.api.preference.setMultiple({
       'app.language': 'en-US',
-      'app.privacy.policy_version': policyVersion,
-      'app.onboarding.provider_setup.status': 'skipped'
+      'app.privacy.policy_version': policyVersion
     })
   }, LATEST_PRIVACY_POLICY_VERSION)
   await page.reload({ waitUntil: 'domcontentloaded' })

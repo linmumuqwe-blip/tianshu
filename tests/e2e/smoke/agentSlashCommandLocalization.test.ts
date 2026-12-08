@@ -20,7 +20,6 @@ test('localizes builtins in an open slash-command panel and preserves custom des
   test.setTimeout(120_000)
   const language = await page.evaluate(async (policyVersion) => {
     await window.api.preference.set('app.privacy.policy_version', policyVersion)
-    await window.api.preference.set('app.onboarding.provider_setup.status', 'skipped')
     await window.api.preference.set('app.language', 'en-US')
     return window.api.preference.get('app.language')
   }, LATEST_PRIVACY_POLICY_VERSION)

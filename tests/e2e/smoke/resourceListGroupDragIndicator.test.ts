@@ -13,7 +13,6 @@ test('whole-assistant drags show one insertion line within the hovered group and
   await expect(shell.or(onboarding).filter({ visible: true }).first()).toBeVisible({ timeout: 60000 })
   const previous = await mainWindow.evaluate(async () => ({
     language: await window.api.preference.get('app.language'),
-    onboarding: await window.api.preference.get('app.onboarding.provider_setup.status'),
     displayMode: await window.api.preference.get('topic.tab.display_mode'),
     sortType: await window.api.preference.get('assistant.tab.sort_type'),
     privacyVersion: await window.api.preference.get('app.privacy.policy_version')
@@ -22,7 +21,6 @@ test('whole-assistant drags show one insertion line within the hovered group and
   try {
     await mainWindow.evaluate(async (privacyVersion) => {
       await window.api.preference.set('app.language', 'en-US')
-      await window.api.preference.set('app.onboarding.provider_setup.status', 'skipped')
       await window.api.preference.set('topic.tab.display_mode', 'assistant')
       await window.api.preference.set('assistant.tab.sort_type', 'tags')
       await window.api.preference.set('app.privacy.policy_version', privacyVersion)
@@ -142,7 +140,6 @@ test('whole-assistant drags show one insertion line within the hovered group and
   } finally {
     await mainWindow.evaluate(async (values) => {
       await window.api.preference.set('app.language', values.language)
-      await window.api.preference.set('app.onboarding.provider_setup.status', values.onboarding)
       await window.api.preference.set('topic.tab.display_mode', values.displayMode)
       await window.api.preference.set('assistant.tab.sort_type', values.sortType)
       await window.api.preference.set('app.privacy.policy_version', values.privacyVersion)

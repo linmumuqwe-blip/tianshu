@@ -162,7 +162,6 @@ test('branch flow locates the current node and supports scroll panning with pinc
   await page.evaluate(async (privacyVersion) => {
     const api = window.api
     await api.preference.set('app.language', 'en-US')
-    await api.preference.set('app.onboarding.provider_setup.status', 'skipped')
     await api.preference.set('app.privacy.policy_version', privacyVersion)
   }, LATEST_PRIVACY_POLICY_VERSION)
   await page.reload()
@@ -243,7 +242,6 @@ test('branch flow centers the shorter branch selected while the pane is hidden',
 }, testInfo) => {
   await page.evaluate(async (privacyVersion) => {
     await window.api.preference.set('app.language', 'en-US')
-    await window.api.preference.set('app.onboarding.provider_setup.status', 'skipped')
     await window.api.preference.set('app.privacy.policy_version', privacyVersion)
     await window.api.preference.set('app.developer_mode.enabled', true)
   }, LATEST_PRIVACY_POLICY_VERSION)

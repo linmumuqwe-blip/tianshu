@@ -93,7 +93,6 @@ test('restores an archived conversation and its messages without reloading', asy
   const page = await mainWindow(electronApp)
   await page.evaluate(async (policyVersion) => {
     await window.api.preference.set('app.privacy.policy_version', policyVersion)
-    await window.api.preference.set('app.onboarding.provider_setup.status', 'skipped')
     await window.api.preference.set('app.language', 'en-US')
   }, LATEST_PRIVACY_POLICY_VERSION)
   await page.reload()

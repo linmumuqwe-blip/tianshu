@@ -22,7 +22,6 @@ test('Work sends custom Pi chat without store to a strict endpoint', async ({ ma
   try {
     await page.evaluate(async (version) => {
       await window.api.preference.set('app.privacy.policy_version', version)
-      await window.api.preference.set('app.onboarding.provider_setup.status', 'skipped')
       await window.api.preference.set('app.language', 'en-US')
     }, LATEST_PRIVACY_POLICY_VERSION)
     await page.reload()

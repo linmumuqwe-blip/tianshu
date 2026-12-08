@@ -71,7 +71,6 @@ test('shows a collapsed version timeline for the upgrade range in About and the 
   await serveHistory(electronApp, releases)
   await mainWindow.evaluate(async (policy) => {
     await window.api.preference.set('app.privacy.policy_version', policy)
-    await window.api.preference.set('app.onboarding.provider_setup.status', 'skipped')
     await window.api.preference.set('app.language', 'en-US')
   }, LATEST_PRIVACY_POLICY_VERSION)
   await mainWindow.reload()

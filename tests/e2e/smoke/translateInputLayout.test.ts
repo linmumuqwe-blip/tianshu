@@ -6,13 +6,11 @@ test('translation input keeps idle dictation and copy beside the first text line
   const preferences = await mainWindow.evaluate(async (policyVersion) => {
     const previous = {
       'app.privacy.policy_version': await window.api.preference.get('app.privacy.policy_version'),
-      'app.language': await window.api.preference.get('app.language'),
-      'app.onboarding.provider_setup.status': await window.api.preference.get('app.onboarding.provider_setup.status')
+      'app.language': await window.api.preference.get('app.language')
     }
     await window.api.preference.setMultiple({
       'app.privacy.policy_version': policyVersion,
-      'app.language': 'en-US',
-      'app.onboarding.provider_setup.status': 'skipped'
+      'app.language': 'en-US'
     })
     return previous
   }, LATEST_PRIVACY_POLICY_VERSION)

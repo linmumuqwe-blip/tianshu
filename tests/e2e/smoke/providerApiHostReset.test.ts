@@ -27,7 +27,6 @@ async function attachScreenshot(page: Page, testInfo: TestInfo, name: string) {
 test('confirms provider API host reset and keeps edits on cancel', async ({ mainWindow }, testInfo) => {
   await mainWindow.evaluate(async (policyVersion) => {
     await window.api.preference.set('app.privacy.policy_version', policyVersion)
-    await window.api.preference.set('app.onboarding.provider_setup.status', 'skipped')
     await window.api.preference.set('app.language', 'en-US')
   }, LATEST_PRIVACY_POLICY_VERSION)
   await mainWindow.reload()

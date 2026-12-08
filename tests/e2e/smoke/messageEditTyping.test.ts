@@ -8,7 +8,6 @@ test('typing immediately after editing an assistant message preserves every char
   await page.evaluate(async (policyVersion) => {
     await window.api.preference.setMultiple({
       'app.language': 'en-US',
-      'app.onboarding.provider_setup.status': 'skipped',
       'app.privacy.policy_version': policyVersion
     })
   }, LATEST_PRIVACY_POLICY_VERSION)

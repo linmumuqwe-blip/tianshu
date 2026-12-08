@@ -73,7 +73,6 @@ const test = base.extend<{ session: Session; chat: Chat }>({
       await page.evaluate(async (policyVersion) => {
         await window.api.preference.setMultiple({
           'app.language': 'en-US',
-          'app.onboarding.provider_setup.status': 'skipped',
           'app.privacy.policy_version': policyVersion,
           'chat.message.show_outline': true,
           'chat.narrow_mode': false,

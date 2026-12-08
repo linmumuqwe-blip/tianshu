@@ -114,7 +114,6 @@ test('manual composer height survives paste and typing while auto sizing still g
   await page.evaluate(async (policyVersion) => {
     await window.api.preference.setMultiple({
       'app.language': 'en-US',
-      'app.onboarding.provider_setup.status': 'skipped',
       'app.privacy.policy_version': policyVersion,
       'chat.narrow_mode': false,
       'chat.input.paste_long_text_as_file': false,
@@ -270,7 +269,6 @@ test('Work composer caps a long draft and keeps the assistant reply visible', as
       async ({ providerId, baseUrl, modelId, model, policyVersion }) => {
         await window.api.preference.setMultiple({
           'app.language': 'en-US',
-          'app.onboarding.provider_setup.status': 'skipped',
           'app.privacy.policy_version': policyVersion,
           'chat.input.paste_long_text_as_file': false,
           'topic.naming.enabled': false

@@ -98,7 +98,6 @@ test('provider content rejection diagnoses content while generic HTTP 400 retain
   let previous:
     | {
         language: UnifiedPreferenceType['app.language']
-        onboarding: UnifiedPreferenceType['app.onboarding.provider_setup.status']
         naming: boolean
         privacy: UnifiedPreferenceType['app.privacy.policy_version']
       }
@@ -134,14 +133,12 @@ test('provider content rejection diagnoses content while generic HTTP 400 retain
     if (!address || typeof address === 'string') throw new Error('Mock server did not bind a TCP port')
     previous = await page.evaluate(async () => ({
       language: await window.api.preference.get('app.language'),
-      onboarding: await window.api.preference.get('app.onboarding.provider_setup.status'),
       naming: await window.api.preference.get('topic.naming.enabled'),
       privacy: await window.api.preference.get('app.privacy.policy_version')
     }))
     await page.evaluate(async (privacyVersion) => {
       await window.api.preference.setMultiple({
         'app.language': 'en-US',
-        'app.onboarding.provider_setup.status': 'skipped',
         'topic.naming.enabled': false,
         'app.privacy.policy_version': privacyVersion
       })
@@ -330,7 +327,6 @@ test('provider content rejection diagnoses content while generic HTTP 400 retain
           if (previous)
             await page.evaluate(async (values) => {
               await window.api.preference.set('app.language', values.language)
-              await window.api.preference.set('app.onboarding.provider_setup.status', values.onboarding)
               await window.api.preference.set('topic.naming.enabled', values.naming)
               await window.api.preference.set('app.privacy.policy_version', values.privacy)
             }, previous)

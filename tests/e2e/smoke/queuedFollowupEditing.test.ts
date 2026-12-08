@@ -40,7 +40,6 @@ for (const variant of ['Chat', 'Work Agent'] as const) {
     let previous:
       | {
           language: UnifiedPreferenceType['app.language']
-          onboarding: UnifiedPreferenceType['app.onboarding.provider_setup.status']
           naming: boolean
           suggestions: boolean
         }
@@ -79,7 +78,6 @@ for (const variant of ['Chat', 'Work Agent'] as const) {
       tracing = true
       previous = await page.evaluate(async () => ({
         language: await window.api.preference.get('app.language'),
-        onboarding: await window.api.preference.get('app.onboarding.provider_setup.status'),
         naming: await window.api.preference.get('topic.naming.enabled'),
         suggestions: await window.api.preference.get('agent.input.suggestions.enabled')
       }))
@@ -92,7 +90,6 @@ for (const variant of ['Chat', 'Work Agent'] as const) {
       }
       await page.evaluate(async () => {
         await window.api.preference.set('app.language', 'en-US')
-        await window.api.preference.set('app.onboarding.provider_setup.status', 'skipped')
         await window.api.preference.set('topic.naming.enabled', false)
         await window.api.preference.set('agent.input.suggestions.enabled', false)
       })
@@ -362,7 +359,6 @@ for (const variant of ['Chat', 'Work Agent'] as const) {
             if (previous)
               await page.evaluate(async (values) => {
                 await window.api.preference.set('app.language', values.language)
-                await window.api.preference.set('app.onboarding.provider_setup.status', values.onboarding)
                 await window.api.preference.set('topic.naming.enabled', values.naming)
                 await window.api.preference.set('agent.input.suggestions.enabled', values.suggestions)
               }, previous)

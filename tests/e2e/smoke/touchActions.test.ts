@@ -27,13 +27,11 @@ test('message and conversation actions remain usable without hover', async ({ ma
     const previous = {
       'app.privacy.policy_version': await window.api.preference.get('app.privacy.policy_version'),
       'app.language': await window.api.preference.get('app.language'),
-      'app.onboarding.provider_setup.status': await window.api.preference.get('app.onboarding.provider_setup.status'),
       'chat.message.style': await window.api.preference.get('chat.message.style')
     }
     await window.api.preference.setMultiple({
       'app.privacy.policy_version': policyVersion,
       'app.language': 'en-US',
-      'app.onboarding.provider_setup.status': 'skipped',
       'chat.message.style': 'plain'
     })
     return previous

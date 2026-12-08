@@ -68,7 +68,6 @@ async function mainWindow(app: ElectronApplication) {
 async function ready(page: Page) {
   await page.evaluate(async (policyVersion) => {
     await window.api.preference.set('app.privacy.policy_version', policyVersion)
-    await window.api.preference.set('app.onboarding.provider_setup.status', 'skipped')
     await window.api.preference.set('app.language', 'en-US')
   }, LATEST_PRIVACY_POLICY_VERSION)
   await page.reload()

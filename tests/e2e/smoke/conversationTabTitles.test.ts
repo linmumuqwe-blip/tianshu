@@ -14,7 +14,6 @@ test('Chat tabs display their own topic names and update a background tab after 
   await page.evaluate(() =>
     window.api.preference.setMultiple({
       'app.language': 'en-US',
-      'app.onboarding.provider_setup.status': 'skipped',
       'app.privacy.data_collection.enabled': false,
       'feature.quick_assistant.enabled': false,
       'feature.selection.enabled': false,

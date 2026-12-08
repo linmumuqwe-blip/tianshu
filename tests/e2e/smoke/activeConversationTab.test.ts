@@ -231,7 +231,6 @@ for (const style of ['opaque', 'transparent'] as const) {
         async ({ policyVersion, windowStyle, themeMode }) => {
           await window.api.preference.setMultiple({
             'app.privacy.policy_version': policyVersion,
-            'app.onboarding.provider_setup.status': 'skipped',
             'app.language': 'en-US',
             'menu.presentation_mode': 'cherry',
             'ui.window_style': windowStyle,

@@ -18,7 +18,6 @@ const RELEASE =
 test('Archive names the image-generation job blocking permanent deletion', async ({ mainWindow: page }, testInfo) => {
   const previous = await page.evaluate(async () => ({
     language: await window.api.preference.get('app.language'),
-    onboarding: await window.api.preference.get('app.onboarding.provider_setup.status'),
     privacyVersion: await window.api.preference.get('app.privacy.policy_version')
   }))
   const ids = { entryId: uuidv7(), jobId: uuidv7(), refId: randomUUID() }
@@ -28,7 +27,6 @@ test('Archive names the image-generation job blocking permanent deletion', async
   try {
     await page.evaluate(async (privacyVersion) => {
       await window.api.preference.set('app.language', 'en-US')
-      await window.api.preference.set('app.onboarding.provider_setup.status', 'skipped')
       await window.api.preference.set('app.privacy.policy_version', privacyVersion)
     }, LATEST_PRIVACY_POLICY_VERSION)
     await page.reload()
@@ -159,7 +157,6 @@ test('Archive names the image-generation job blocking permanent deletion', async
     } finally {
       await page.evaluate(async (values) => {
         await window.api.preference.set('app.language', values.language)
-        await window.api.preference.set('app.onboarding.provider_setup.status', values.onboarding)
         await window.api.preference.set('app.privacy.policy_version', values.privacyVersion)
       }, previous)
     }

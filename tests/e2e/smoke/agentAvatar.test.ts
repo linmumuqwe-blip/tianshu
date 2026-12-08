@@ -77,7 +77,6 @@ test.setTimeout(240_000)
 async function initialize(page: Page) {
   await page.evaluate(async (policy) => {
     await window.api.preference.set('app.privacy.policy_version', policy)
-    await window.api.preference.set('app.onboarding.provider_setup.status', 'skipped')
     await window.api.preference.set('app.language', 'en-US')
     await window.api.preference.set('topic.naming.enabled', false)
   }, LATEST_PRIVACY_POLICY_VERSION)

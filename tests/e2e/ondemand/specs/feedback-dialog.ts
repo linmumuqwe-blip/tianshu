@@ -6,12 +6,10 @@ export default async function feedbackDialog(context: ScenarioContext): Promise<
   const { page } = context
   const originalViewport = page.viewportSize()
   const originalPreferences = await page.evaluate(async () => ({
-    'app.language': await window.api.preference.get('app.language'),
-    'app.onboarding.provider_setup.status': await window.api.preference.get('app.onboarding.provider_setup.status')
+    'app.language': await window.api.preference.get('app.language')
   }))
 
   try {
-    await page.evaluate(() => window.api.preference.set('app.onboarding.provider_setup.status', 'skipped'))
     for (const language of ['zh-CN', 'en-US'] as const) {
       await page.evaluate((language) => window.api.preference.set('app.language', language), language)
       await page.reload({ waitUntil: 'domcontentloaded' })

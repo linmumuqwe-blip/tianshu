@@ -15,7 +15,6 @@ test('inline HTML iframe preview settles and stays stable across scrolling', asy
   await page.evaluate(async (policyVersion) => {
     await window.api.preference.setMultiple({
       'app.language': 'en-US',
-      'app.onboarding.provider_setup.status': 'skipped',
       'app.privacy.policy_version': policyVersion
     })
   }, LATEST_PRIVACY_POLICY_VERSION)

@@ -9,7 +9,6 @@ test('anchor rail stays visible and navigates to the first turn in a narrow mess
   await page.evaluate(async (policyVersion) => {
     await window.api.preference.set('app.language', 'en-US')
     await window.api.preference.set('app.privacy.policy_version', policyVersion)
-    await window.api.preference.set('app.onboarding.provider_setup.status', 'skipped')
     await window.api.preference.set('chat.message.navigation_mode', 'anchor')
   }, LATEST_PRIVACY_POLICY_VERSION)
   await page.reload({ waitUntil: 'domcontentloaded', timeout: 60_000 })

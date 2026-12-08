@@ -22,7 +22,6 @@ test('assistant markdown knowledge links retain hrefs and require confirmation b
     return page.evaluate(async () => ({
       'app.browser.open_links_in_browser': await window.api.preference.get('app.browser.open_links_in_browser'),
       'app.language': await window.api.preference.get('app.language'),
-      'app.onboarding.provider_setup.status': await window.api.preference.get('app.onboarding.provider_setup.status'),
       'app.privacy.policy_version': await window.api.preference.get('app.privacy.policy_version'),
       'chat.message.style': await window.api.preference.get('chat.message.style')
     }))
@@ -85,7 +84,6 @@ test('assistant markdown knowledge links retain hrefs and require confirmation b
         window.api.preference.setMultiple({
           'app.browser.open_links_in_browser': false,
           'app.language': 'en-US',
-          'app.onboarding.provider_setup.status': 'skipped',
           'app.privacy.policy_version': policyVersion,
           'chat.message.style': 'plain'
         }),

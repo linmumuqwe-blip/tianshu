@@ -548,7 +548,6 @@ async function runCases(context: ScenarioContext, selected: readonly Scenario[])
   await page.evaluate(() =>
     window.api.preference.setMultiple({
       'app.language': 'en-US',
-      'app.onboarding.provider_setup.status': 'skipped',
       'topic.naming.enabled': false,
       'agent.input.suggestions.enabled': false,
       'chat.context_settings.compress.enabled': false

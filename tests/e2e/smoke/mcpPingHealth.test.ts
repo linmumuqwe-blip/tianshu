@@ -92,12 +92,10 @@ test('MCP server remains usable when legacy ping returns extra fields', async ({
     return mainWindow.evaluate(async () => {
       const previous = {
         'app.language': await window.api.preference.get('app.language'),
-        'app.onboarding.provider_setup.status': await window.api.preference.get('app.onboarding.provider_setup.status'),
         'app.privacy.data_collection.enabled': await window.api.preference.get('app.privacy.data_collection.enabled')
       }
       await window.api.preference.setMultiple({
         'app.language': 'en-US',
-        'app.onboarding.provider_setup.status': 'skipped',
         'app.privacy.data_collection.enabled': false
       })
       return previous

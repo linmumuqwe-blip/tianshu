@@ -25,7 +25,6 @@ async function prepare(page: Page) {
   ).toBeVisible({ timeout: 60000 })
   await page.evaluate(async (privacyVersion) => {
     await window.api.preference.set('app.language', 'en-US')
-    await window.api.preference.set('app.onboarding.provider_setup.status', 'skipped')
     await window.api.preference.set('app.privacy.policy_version', privacyVersion)
   }, LATEST_PRIVACY_POLICY_VERSION)
   const seeded = await page.evaluate(async () => {

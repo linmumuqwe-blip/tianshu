@@ -89,7 +89,6 @@ async function createSession(page: Page, server: MockChatServer): Promise<Sessio
   const sessionName = `Durable session ${suffix}`
   await page.evaluate(async (version) => {
     await window.api.preference.set('app.privacy.policy_version', version)
-    await window.api.preference.set('app.onboarding.provider_setup.status', 'skipped')
     await window.api.preference.set('app.language', 'en-US')
     // Only the scenario's turns may reach the scripted provider.
     await window.api.preference.set('topic.naming.enabled', false)

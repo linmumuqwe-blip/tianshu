@@ -29,7 +29,6 @@ test('message outline rail clears the composer band and keeps working above it',
   await page.evaluate(async (policyVersion) => {
     await window.api.preference.setMultiple({
       'app.language': 'en-US',
-      'app.onboarding.provider_setup.status': 'skipped',
       'app.privacy.policy_version': policyVersion,
       'chat.message.show_outline': true,
       // A full-width composer puts the input card's left edge under the rail's
