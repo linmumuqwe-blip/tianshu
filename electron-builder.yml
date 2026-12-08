@@ -256,19 +256,23 @@ artifactBuildCompleted: scripts/packaging/artifact-build-completed.js
 releaseInfo:
   releaseNotes: |-
     <!--LANG:en-->
-    Tianshu 2.2.62 (build 68)
+    Tianshu 2.2.63 (build 69)
 
-    Verification and fixes after the Cherry Studio 2.2.6 merge - no new features, only alignment: the tree now matches what it actually does, and the release pipeline runs here without local workarounds.
+    Rebuilt on Cherry Studio 2.2.7 (303 upstream commits). Everything from 2.2.62 is still here - the desktop pet, provider balances, the trace console - and this build also folds in the upstream work below.
 
-    - [Fork] Twelve test files realigned with Tianshu behaviour: tray and desktop-pet window handling, the private-build updater path, the desktop-pet settings entry, built-in MCP server names, and the work-directory label.
-    - [Tests] Environment-bound failures fixed: the sandbox CLI driver no longer picks up GNU `whoami`, the Windows sandbox test uses `powershell.exe` instead of `pwsh.exe`, the ACP lifecycle waits for the exit event and accepts the Windows SIGTERM result, and the GitCode mirror test no longer assumes bash honours a Node shebang.
-    - [Release] The release scripts are portable: the GitCode mirror shim is a POSIX wrapper instead of a Node-shebang script, and the mirror retry delay is configurable instead of hard-coded.
+    - [Fork] Latest upstream release merged with the Tianshu customizations intact: the commercial surfaces stay removed, the fork keeps its own sidebar help menu and account panel, and the release pipeline is unchanged.
+    - [Upstream] The local ACP agent protocol reaches v1: multi-step plans, subagents, interactive question cards, terminal login, and context-compaction summaries.
+    - [Upstream] Device pairing arrives (Relay, LAN and self-hosted), alongside StepFun step-5 and MiniMax M4 / H3-Image models.
+    - [Upstream] Sessions restore the last model, the composer shows the context token count, MCP server display names are de-duplicated, and PowerShell 7 installs run silently.
+    - [Fixes] ACP runtime fixes across Claude Code, pi-durable and Codex connections; Windows window recovery now minimizes to tray without flashing.
     <!--LANG:zh-CN-->
-    天枢 2.2.62（build 68）
+    天枢 2.2.63（build 69）
 
-    Cherry Studio 2.2.6 合并完成后的验证与修复。没有新功能，只做对齐：让代码与它实际的行为一致，让发布流程在这台机器上少绕弯路。
+    基于 Cherry Studio 2.2.7（303 个上游提交）重建。2.2.62 的东西都还在——桌宠、服务商余额、轨迹控制台——这个版本另外带进了下面这些上游改动。
 
-    - [天枢] 12 个测试文件按天枢的实际行为重新对齐：托盘与桌宠的窗口处理、私有构建的更新路径、桌宠设置项、内置 MCP 服务器命名、工作目录按钮文案。
-    - [测试] 修好一批环境相关的失败：沙箱 CLI 驱动不再被 GNU `whoami` 抢占，Windows 沙箱测试改用 `powershell.exe`（本机没有 `pwsh.exe`），ACP 生命周期等待退出事件并接受 Windows 的 SIGTERM 结果，GitCode 镜像测试不再假设 bash 认 Node shebang。
-    - [发布] 发布脚本可移植化：GitCode 镜像的 shim 改为 POSIX 包装（bash 不认 Node shebang），镜像重试间隔改为可配置。
+    - [天枢] 合入最新上游版本，天枢定制面保持不变：商业化界面继续剔除，侧栏帮助菜单与账户面板仍用天枢自己的实现，发布流程不变。
+    - [上游] 本地 ACP agent 协议升级到 v1：多步计划、子代理、交互问答卡、终端登录、上下文压缩摘要。
+    - [上游] 新增设备配对（中继 / 局域网 / 自托管），以及 StepFun step-5、MiniMax M4 / H3-Image 模型。
+    - [上游] 会话恢复上次使用的模型，输入区显示上下文 token 数，MCP 服务器显示名去重，PowerShell 7 静默安装。
+    - [修复] Claude Code、pi-durable、Codex 连接的 ACP 运行时修复；Windows 窗口恢复改为最小化到托盘，不再闪烁。
     <!--LANG:END-->
