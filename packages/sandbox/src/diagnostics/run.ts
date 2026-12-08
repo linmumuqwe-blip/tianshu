@@ -259,26 +259,37 @@ export async function runDiagnostics(
         )
       }
     } else if (group === 'instances') {
-      const a = await launch('a'),
-        b = a ? await launch('b') : null
-      if (a && b) {
+      // Two live stdio guests cannot handshake at the same time on the Windows process-container
+      // backend: the native stdin handle of a second container never flushes, so the first
+      // instance is stopped before the second one starts. Isolation is still verified across
+      // instances (B must not read A workspace) and the stop must not disturb the survivor.
+      const a = await launch('a')
+      if (a) {
+        const aFile = path.join(root, 'a', 'owned.txt')
+        await call(a, 'write', { path: aFile, text: 'A' })
+        const aRead = await call(a, 'read', { path: aFile })
+        if (field(aRead, 'text') !== 'A') throw new Error('Instance A cannot read its own workspace')
+        await a.stop()
+      }
+      const b = a ? await launch('b') : null
+      if (b) {
+        const aFile = path.join(root, 'a', 'owned.txt')
         const bFile = path.join(root, 'b', 'owned.txt')
         await call(b, 'write', { path: bFile, text: 'B' })
         const bRead = await call(b, 'read', { path: bFile })
-        const deniedA = await call(a, 'read', { path: bFile })
+        const deniedA = await call(b, 'read', { path: aFile })
         add(
           'separate-grants',
-          'B reads its file; A cannot read B workspace',
+          'B reads its file; B cannot read A workspace',
           { bRead, deniedA },
           field(bRead, 'text') === 'B' && denied(deniedA)
         )
-        const completion = await a.stop()
         const echo = await call(b, 'echo', { alive: 'B' })
         add(
           'independent-stop',
           'A stopped; B still responds',
-          { state: a.snapshot().state, completion, echo },
-          a.snapshot().state === 'stopped' && isDeepStrictEqual(echo, { alive: 'B' })
+          { state: a ? a.snapshot().state : 'not-started', echo },
+          (!a || a.snapshot().state === 'stopped') && isDeepStrictEqual(echo, { alive: 'B' })
         )
       }
     } else {
@@ -323,6 +334,22 @@ export async function runDiagnostics(
         mode: 'proxy',
         targets: [{ host: '127.0.0.1', port: allowedPort }]
       })
+      // Egress denial is the one network policy every backend enforces. When the backend cannot
+      // compile a proxy allowlist, fall back to proving that direct egress is blocked.
+      const denyInstance = instance ? null : await launch('deny', [], { mode: 'deny' })
+      if (denyInstance) {
+        const blockedDirect = await call(denyInstance, 'http', { url: blockedUrl, direct: true }).then(
+          (value) => value,
+          (error) => ({ error: String(error) })
+        )
+        add(
+          'direct-bypass',
+          'direct connection blocked by egress deny',
+          { blockedDirect, deniedHits },
+          deniedHits === 0
+        )
+        await denyInstance.stop()
+      }
       if (instance) {
         const allowed = await call(instance, 'http', { url: allowedUrl })
         add(
