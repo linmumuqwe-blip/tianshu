@@ -1,8 +1,7 @@
-import { lazy, Suspense, useEffect, useLayoutEffect, useMemo } from 'react'
+import { useEffect, useLayoutEffect, useMemo } from 'react'
 
 import { usePreference } from '@data/hooks/usePreference'
 import { loggerService } from '@logger'
-import AppLogo from '@renderer/assets/images/logo.png'
 import {
   CORE_SIDEBAR_SHORTCUT_PROVIDERS,
   SidebarShortcutRegistry,
@@ -40,7 +39,6 @@ import { useTopicNamingErrorNotification } from './hooks/useTopicNamingErrorNoti
 import { PrivacyPolicyUpdateGate } from './privacy/PrivacyPolicyUpdateGate'
 
 const logger = loggerService.withContext('MainApp')
-const OnboardingPage = lazy(() => import('./onboarding/OnboardingPage'))
 
 function MainContentReady(): null {
   useLayoutEffect(() => {
@@ -69,13 +67,6 @@ function MainWindowFatalFallback(props: React.ComponentProps<typeof WindowFatalF
   )
 }
 
-function BootFallback(): React.ReactElement {
-  return (
-    <div className="fixed inset-0 flex items-center justify-center">
-      <img src={AppLogo} alt="" className="w-25 rounded-full" />
-    </div>
-  )
-}
 // Behavior leaf inside the providers: the shared window runtime plus the main-only
 // concerns, then the popup/toast hosts. It sits inside the providers but outside every
 // TabRouter/<Activity>, so these window-scoped subscriptions and DOM sync are never
@@ -113,13 +104,12 @@ function MainWindowRuntime(): null {
 }
 
 export function MainWindowContent(): React.ReactElement {
-  const [providerSetupStatus] = usePreference('app.onboarding.provider_setup.status')
   const [sidebarShortcuts] = usePreference('ui.sidebar_shortcut')
   const [defaultPaintingProvider] = usePreference('feature.paintings.default_provider')
   const sidebarShortcutRegistry = useMemo(() => new SidebarShortcutRegistry(CORE_SIDEBAR_SHORTCUT_PROVIDERS), [])
   const privacyUpdateRequired = useIsPrivacyUpdateRequired()
-  // Onboarding collects privacy consent itself, so the gate only owns the window afterwards.
-  const privacyGateOpen = providerSetupStatus !== 'pending' && privacyUpdateRequired
+  // The fork does not ship the upstream first-run onboarding wizard; the privacy gate owns the window.
+  const privacyGateOpen = privacyUpdateRequired
 
   const initialDefaultTab = useMemo<Tab>(
     () => ({
@@ -137,17 +127,8 @@ export function MainWindowContent(): React.ReactElement {
     <TabsProvider initialDefaultTab={initialDefaultTab}>
       <SidebarShortcutRegistryProvider registry={sidebarShortcutRegistry}>
         <MandatoryGateProvider open={privacyGateOpen}>
-          {providerSetupStatus === 'pending' ? (
-            <Suspense fallback={<BootFallback />}>
-              <OnboardingPage />
-              <MainContentReady />
-            </Suspense>
-          ) : (
-            <>
-              <AppShell />
-              <MainContentReady />
-            </>
-          )}
+          <AppShell />
+          <MainContentReady />
           <MainWindowRuntime />
           <ConversationNotificationRuntime />
           <McpInteractionHost />
@@ -156,7 +137,7 @@ export function MainWindowContent(): React.ReactElement {
           <WindowFileEditRecovery />
           <DictationShortcutHost />
           <VoicePlaybackHost />
-          {providerSetupStatus === 'pending' ? null : <PrivacyPolicyUpdateGate />}
+          <PrivacyPolicyUpdateGate />
         </MandatoryGateProvider>
       </SidebarShortcutRegistryProvider>
     </TabsProvider>

@@ -113,8 +113,6 @@ export interface PreferenceSchemas {
     // target-key-definitions/complex/complex
     'app.notification.usage.os.enabled': boolean
     // target-key-definitions/complex/complex
-    'app.onboarding.provider_setup.status': PreferenceTypes.OnboardingProviderSetupStatus
-    // target-key-definitions/complex/complex
     'app.power.prevent_sleep_when_busy': boolean
     // redux/settings/enableDataCollection
     'app.privacy.data_collection.enabled': boolean
@@ -892,7 +890,6 @@ export const DefaultPreferences: PreferenceSchemas = {
     'app.notification.mini_app.enabled': true,
     'app.notification.update.enabled': false,
     'app.notification.usage.os.enabled': false,
-    'app.onboarding.provider_setup.status': 'pending',
     'app.power.prevent_sleep_when_busy': false,
     'app.privacy.data_collection.enabled': true,
     'app.privacy.policy_version': '',

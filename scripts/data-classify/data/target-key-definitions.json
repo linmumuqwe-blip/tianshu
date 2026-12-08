@@ -139,13 +139,6 @@
       "description": "Show system notifications from installed mini apps that hold the notification grant (v2 new feature, no v1 source)"
     },
     {
-      "targetKey": "app.onboarding.provider_setup.status",
-      "type": "PreferenceTypes.OnboardingProviderSetupStatus",
-      "defaultValue": "pending",
-      "status": "classified",
-      "description": "Status of the main-window first-run provider setup onboarding flow"
-    },
-    {
       "targetKey": "app.logs.retention_days",
       "type": "number",
       "defaultValue": 30,

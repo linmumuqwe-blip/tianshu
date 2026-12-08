@@ -78,7 +78,6 @@ export async function prepareAuthenticatedProfile(
       await window.api.preference.setMultiple({
         'chat.default_model_id': chatModelId,
         'feature.translate.model_id': chatModelId,
-        'app.onboarding.provider_setup.status': 'completed',
         'app.privacy.data_collection.enabled': false
       })
     },

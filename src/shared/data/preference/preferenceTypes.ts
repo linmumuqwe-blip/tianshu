@@ -45,8 +45,6 @@ export type AgentFilePaneTreePosition = 'left' | 'right'
 
 export type AgentDetailsSectionConfig = { id: string; visible: boolean }
 
-export type OnboardingProviderSetupStatus = 'pending' | 'completed' | 'skipped'
-
 export type RetryFallbackModelId = UniqueModelId
 
 /**
