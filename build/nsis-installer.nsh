@@ -323,31 +323,6 @@
   !insertmacro parkInstallDataDir
 !macroend
 
-; Windows caches an executable's icon per file path, so replacing Tianshu.exe with
-; a build that ships a new icon keeps showing the old bitmap until the icon cache is
-; rebuilt (sign out / rebuild iconcache). Pointing the shortcuts at the standalone
-; icon.ico that ships next to the app gives the shell a different icon source, which
-; it resolves immediately - no cache invalidation needed on the user's machine.
-!macro customInstall
-  ; The new files are in place, so the profile the previous version left aside goes back
-  ; where the app expects to find it.
-  !insertmacro restoreInstallDataDir
-
-  ; Data lives beside the installation, on the same drive (<drive>:\TianshuData). Creating
-  ; it here means the first launch already has a writable home. Failure is not fatal: a
-  ; per-user install on a protected drive root keeps the default %APPDATA% location.
-  StrCpy $R9 "$INSTDIR" 2
-  ${If} $R9 != ""
-    CreateDirectory "$R9\TianshuData"
-    ClearErrors
-  ${EndIf}
-
-  ${If} ${FileExists} "$INSTDIR\resources\icon.ico"
-    CreateShortCut "$DESKTOP\${PRODUCT_NAME}.lnk" "$INSTDIR\${APP_EXECUTABLE_FILENAME}" "" "$INSTDIR\resources\icon.ico" 0 SW_SHOWNORMAL "" "${PRODUCT_NAME}"
-    CreateShortCut "$SMPROGRAMS\${PRODUCT_NAME}.lnk" "$INSTDIR\${APP_EXECUTABLE_FILENAME}" "" "$INSTDIR\resources\icon.ico" 0 SW_SHOWNORMAL "" "${PRODUCT_NAME}"
-  ${EndIf}
-!macroend
-
 !ifndef BUILD_UNINSTALLER
   ; Canonicalize path syntax (., .., repeated/trailing backslashes) without requiring the directory to exist.
   Function normalizeInstallPath
@@ -380,7 +355,19 @@
   FunctionEnd
 
   !macro customInstall
-    ; NSIS records $OUTDIR as the shortcut working directory.
+    ; fork: put back the profile the previous version parked during uninstall/update.
+    !insertmacro restoreInstallDataDir
+
+    ; fork: data lives beside the installation on the same drive (<drive>:\TianshuData).
+    ; Creating it here means the first launch already has a writable home. Failure is not
+    ; fatal: a per-user install on a protected drive root keeps the default %APPDATA% location.
+    StrCpy $R9 "$INSTDIR" 2
+    ${If} $R9 != ""
+      CreateDirectory "$R9\TianshuData"
+      ClearErrors
+    ${EndIf}
+
+    ; upstream 2.2.7: NSIS records $OUTDIR as the shortcut working directory.
     SetOutPath "$INSTDIR"
 
     Push $R0
@@ -408,12 +395,20 @@
     ${EndIf}
     Pop $R1
 
+    ; fork: point shortcuts at the standalone icon.ico so Windows' per-path icon cache
+    ; picks up new artwork immediately; fall back to the executable when it is absent.
+    Push $R2
+    StrCpy $R2 "$appExe"
+    ${If} ${FileExists} "$INSTDIR\resources\icon.ico"
+      StrCpy $R2 "$INSTDIR\resources\icon.ico"
+    ${EndIf}
+
     !ifndef DO_NOT_CREATE_START_MENU_SHORTCUT
       ${IfNot} ${FileExists} "$newStartMenuLink"
       ${OrIf} $R0 == "true"
         !insertmacro createMenuDirectory
         ClearErrors
-        CreateShortCut "$newStartMenuLink" "$appExe" "" "$appExe" 0 "" "" "${APP_DESCRIPTION}"
+        CreateShortCut "$newStartMenuLink" "$appExe" "" "$R2" 0 "" "" "${APP_DESCRIPTION}"
         ; Fall back to $appExe on creation or relocation-refresh failure so doStartApp never targets a missing or stale link.
         ${IfNot} ${Errors}
         ${AndIf} ${FileExists} "$newStartMenuLink"
@@ -430,7 +425,7 @@
       ${IfNot} ${isNoDesktopShortcut}
         ${IfNot} ${FileExists} "$newDesktopLink"
         ${OrIf} $R0 == "true"
-          CreateShortCut "$newDesktopLink" "$appExe" "" "$appExe" 0 "" "" "${APP_DESCRIPTION}"
+          CreateShortCut "$newDesktopLink" "$appExe" "" "$R2" 0 "" "" "${APP_DESCRIPTION}"
           ClearErrors
           WinShell::SetLnkAUMI "$newDesktopLink" "${APP_ID}"
           System::Call 'Shell32::SHChangeNotify(i 0x8000000, i 0, i 0, i 0)'
@@ -438,6 +433,7 @@
       ${EndIf}
     !endif
 
+    Pop $R2
     Pop $R0
   !macroend
 !endif
