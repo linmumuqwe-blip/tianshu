@@ -256,17 +256,19 @@ artifactBuildCompleted: scripts/packaging/artifact-build-completed.js
 releaseInfo:
   releaseNotes: |-
     <!--LANG:en-->
-    Tianshu 2.2.70 (build 70)
+    Tianshu 2.2.71 (build 71)
 
-    Cleanup release after the Cherry Studio 2.2.7 merge. No upstream feature changes - this build removes the first-run onboarding wizard that 2.2.7 introduced, so the main window always opens on the app itself.
+    Sandbox diagnostics fixes. The capability self-check now reports what the Windows process-container backend can actually do, instead of failing checks the backend never supported.
 
-    - [Fork] First-run onboarding removed: OnboardingPage and its preference key are gone; a fresh install goes straight to the main window, and the privacy policy gate still handles consent on first launch or when the policy changes.
-    - [Fixes] Upgraded installs no longer get stuck behind leftover onboarding state; the main window renders the app shell immediately.
+    - [Fork] The instance check no longer starts two stdio guests at once: the Windows process-container backend cannot complete two handshakes in parallel (the second container stdin never flushes), so the first instance is stopped before the second starts. Cross-instance isolation and independent stop are still verified.
+    - [Fork] The network check now proves that egress denial blocks direct connections when the backend has no proxy allowlist, so only the allowlist entry stays reported as unsupported.
+    - [Fixes] Sandbox diagnostics finish in seconds instead of waiting out the 15 s handshake deadline on the instance group.
     <!--LANG:zh-CN-->
-    天枢 2.2.70（build 70）
+    天枢 2.2.71（build 71）
 
-    Cherry Studio 2.2.7 合并后的清理版本。没有上游功能改动——这个版本移除了 2.2.7 带入的首启引导页，主窗口始终直接打开应用主界面。
+    沙箱诊断修复。能力自检现在如实反映 Windows 进程容器后端的实际能力，不再在它本来就不支持的检查上判失败。
 
-    - [天枢] 移除首启引导页：OnboardingPage 及其偏好键已删除；全新安装直接进入主窗口，隐私协议弹层仍在首次启动或协议版本更新时负责授权。
-    - [修复] 升级用户不再被遗留的引导状态拦住，主窗口启动即渲染应用主界面。
+    - [天枢] 实例检查不再同时启动两个 stdio guest：Windows 进程容器后端无法并发完成两次握手（第二个容器的 stdin 不刷新），因此先停掉第一个实例再启动第二个；跨实例权限隔离与独立停止仍照常验证。
+    - [天枢] 网络检查在后端不支持代理白名单时，改为验证出网确实被阻断（直连被拒绝、目标零命中），只有白名单这一项仍标注为不支持。
+    - [修复] 沙箱诊断几秒内完成，不再在实例组上等满 15 秒握手超时。
     <!--LANG:END-->
