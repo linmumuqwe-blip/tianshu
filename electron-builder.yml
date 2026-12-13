@@ -258,19 +258,29 @@ artifactBuildCompleted: scripts/packaging/artifact-build-completed.js
 releaseInfo:
   releaseNotes: |-
     <!--LANG:en-->
-    Tianshu 2.2.71 (build 71)
+    Tianshu 2.2.72 (build 72)
 
-    Sandbox diagnostics fixes. The capability self-check now reports what the Windows process-container backend can actually do, instead of failing checks the backend never supported.
+    Merged Cherry Studio 2.2.8 upstream. That release adds inline UI in agent replies, a sandboxed support shell, the Nano Banana 3 painting model, split device-connection controls and a batch of agent and chat fixes. The Tianshu settings layout, account menu and desktop pet stay as they were.
 
-    - [Fork] The instance check no longer starts two stdio guests at once: the Windows process-container backend cannot complete two handshakes in parallel (the second container stdin never flushes), so the first instance is stopped before the second starts. Cross-instance isolation and independent stop are still verified.
-    - [Fork] The network check now proves that egress denial blocks direct connections when the backend has no proxy allowlist, so only the allowlist entry stays reported as unsupported.
-    - [Fixes] Sandbox diagnostics finish in seconds instead of waiting out the 15 s handshake deadline on the instance group.
+    - [Merge] Cherry Studio v2.2.8 (113 commits) merged into the fork; the Tianshu settings pages, sidebar account menu, desktop pet and private build flags are unchanged.
+    - [Upstream] Assistant and agent replies can carry inline UI such as charts, key figures, progress, status overviews and short forms; turn it off under Settings › Built-in Tools › Inline UI.
+    - [Upstream] Cherry Support runs shell commands in a sandbox instead of asking every time (macOS, Linux and WSL2 through Bubblewrap, Pi Durable), and the command approval card lists the matched policy rules by name.
+    - [Upstream] Added Google Nano Banana 3 with 8K output, adaptive aspect ratios, transparent backgrounds, layered SVG and a full-screen mask editor.
+    - [Upstream] Device Connections splits Remote Relay from LAN or VPN direct access into independent controls, and the Usage page can be pinned as an app entry.
+    - [Upstream] Fixes: follow-up messages no longer dispatch out of order, link previews load Open Graph images and hide broken cards, cherry.storage accepts keys named like Object.prototype members, tool approvals are re-evaluated when the permission mode changes mid-turn, Claude Code no longer loads personal rules from ancestor directories, and the Perplexity preset uses the Agent API.
+    - [Fork] The sandbox diagnostics page is gone, following upstream's removal of the sandbox diagnostics service; the doctor panel keeps the runtime checks, the diagnostics report and export.
+    - [Fork] Settings groups follow the upstream wording (Extensions for capabilities, Tools for built-in tools) so the sidebar and the pages agree.
     <!--LANG:zh-CN-->
-    天枢 2.2.71（build 71）
+    天枢 2.2.72（build 72）
 
-    沙箱诊断修复。能力自检现在如实反映 Windows 进程容器后端的实际能力，不再在它本来就不支持的检查上判失败。
+    合并 Cherry Studio 2.2.8 上游版本。该版本带来 Agent 回复内联 UI、沙箱内执行 shell、Nano Banana 3 绘画模型、设备连接拆成独立开关，以及一批 Agent 与聊天修复。天枢自有的设置页布局、账号菜单与桌宠保持不变。
 
-    - [天枢] 实例检查不再同时启动两个 stdio guest：Windows 进程容器后端无法并发完成两次握手（第二个容器的 stdin 不刷新），因此先停掉第一个实例再启动第二个；跨实例权限隔离与独立停止仍照常验证。
-    - [天枢] 网络检查在后端不支持代理白名单时，改为验证出网确实被阻断（直连被拒绝、目标零命中），只有白名单这一项仍标注为不支持。
-    - [修复] 沙箱诊断几秒内完成，不再在实例组上等满 15 秒握手超时。
+    - [合并] 合入 Cherry Studio v2.2.8（113 个提交）；天枢设置页、侧栏账号菜单、桌宠与私有构建开关保持原样。
+    - [上游] Assistant 与 Agent 回复可内联图表、关键数字、进度、状态概览和短表单，开关在「设置 › 内置工具 › Inline UI」。
+    - [上游] Cherry Support 在沙箱内执行 shell 命令，不再每次都要确认（macOS、Linux/WSL2 走 Bubblewrap、Pi Durable），命令审批卡会列出命中的策略规则名。
+    - [上游] 新增 Google Nano Banana 3，支持 8K 输出、自适应比例、透明底、分层 SVG 与全屏遮罩编辑器。
+    - [上游] 设备连接把 Remote Relay 与局域网/VPN 直连拆成独立开关，用量页可固定为应用入口。
+    - [上游] 修复：跟进消息不再乱序、链接预览可加载 Open Graph 图并隐藏失效卡片、cherry.storage 支持类 Object.prototype 的键名、切换权限模式后工具审批即时重评、Claude Code 不再加载祖先目录的个人规则、Perplexity 预设改用 Agent API。
+    - [天枢] 随上游移除沙箱诊断服务，设置里的沙箱诊断入口一并删除；医生面板仍保留运行时检查、诊断报告与导出。
+    - [天枢] 设置分组名跟随上游（能力项为「扩展」、内置工具为「工具」），与上游文案一致。
     <!--LANG:END-->
