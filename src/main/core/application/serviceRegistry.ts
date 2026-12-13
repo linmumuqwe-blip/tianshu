@@ -20,7 +20,6 @@ import { OcrInferenceService } from '@main/ai/localModel'
 import { LocalAgentMcpBridgeService } from '@main/ai/mcp/LocalAgentMcpBridgeService'
 import { McpAppViewService } from '@main/ai/mcp/McpAppViewService'
 import { McpCatalogService } from '@main/ai/mcp/McpCatalogService'
-import { McpPackageService } from '@main/ai/mcp/McpPackageService'
 import { McpRuntimeService } from '@main/ai/mcp/McpRuntimeService'
 import { ClaudeCodeTraceBridgeService, NodeTraceService, TraceStorageService } from '@main/ai/observability'
 import {
@@ -66,7 +65,6 @@ import { ConversationNavigationService } from '@main/services/ConversationNaviga
 import { ConversationNotificationService } from '@main/services/ConversationNotificationService'
 import { DeepSeekHarnessService } from '@main/services/deepSeekHarness'
 import { DesktopPetService } from '@main/services/DesktopPetService'
-import { DesktopRegionService } from '@main/services/DesktopRegionService'
 import { DoctorAgentService, DoctorService } from '@main/services/diagnostics'
 import { ErrorReportingService } from '@main/services/errorReporting'
 import {
@@ -97,7 +95,6 @@ import { PythonService } from '@main/services/PythonService'
 import { QuickAssistantService } from '@main/services/QuickAssistantService'
 import { AttachmentPresenceService, OfficialRelayAccessService, RemoteAccessService } from '@main/services/remoteAccess'
 import { RuntimeQuitConfirmationService } from '@main/services/RuntimeQuitConfirmationService'
-import { SandboxDiagnosticsService } from '@main/services/SandboxDiagnosticsService'
 import { SandboxService } from '@main/services/SandboxService'
 import { ScreenshotOverlayService } from '@main/services/screenshot'
 import { ScreenshotChatService } from '@main/services/ScreenshotChatService'
@@ -111,7 +108,6 @@ import { TraceConsoleService } from '@main/services/TraceConsoleService'
 import { TrashService } from '@main/services/trash'
 import { TrayService } from '@main/services/TrayService'
 import { UsageBudgetNotificationService } from '@main/services/UsageBudgetNotificationService'
-import { WebSearchService } from '@main/services/webSearch'
 import { WebviewService } from '@main/services/webview'
 import { WorkspaceRootService } from '@main/services/WorkspaceRootService'
 
@@ -163,7 +159,6 @@ export const services = {
   CommandService,
   ConversationNavigationService,
   CitationPreviewService,
-  DesktopRegionService,
   CherryCloudService,
   OfficialRelayAccessService,
   CherryCloudNotificationService,
@@ -206,9 +201,7 @@ export const services = {
   LogRetentionService,
   PythonService,
   SandboxService,
-  SandboxDiagnosticsService,
   TrayService,
-  WebSearchService,
   WebviewService,
   BrowserSessionService,
   OAuthRuntimeService,
@@ -219,7 +212,6 @@ export const services = {
   OfficialAnnouncementService,
   QuickAssistantService,
   DesktopPetService,
-  McpPackageService,
   McpRuntimeService,
   McpCatalogService,
   McpAppViewService,

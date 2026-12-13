@@ -14,7 +14,7 @@ import { hasReportingOwner, isCancellation } from '@shared/utils/errorReporting'
 import { isUpstreamNetworkDisabled } from '@shared/utils/privateBuild'
 import { getSentryBuildContext, getSentryLogContext, sanitizeSentryEvent } from '@shared/utils/sentry'
 
-import { name, version } from '../../../package.json'
+import { name } from '../../../package.json'
 import { loggerService, resolveWindowSourceFromMeta } from './LoggerService'
 
 /**
@@ -26,6 +26,8 @@ export function initSentry(): void {
   // Private build: crash reporting is disabled (see shared/utils/privateBuild).
   if (isUpstreamNetworkDisabled()) return
   if (import.meta.env.DEV) return
+  const version =
+    typeof __APP_RELEASE_VERSION__ === 'string' && __APP_RELEASE_VERSION__ ? __APP_RELEASE_VERSION__ : '0.0.0'
   const buildContext = getSentryBuildContext(name, version, __APP_EDITION__)
   const windowSource = resolveWindowSourceFromMeta(document) || 'UNKNOWN'
 

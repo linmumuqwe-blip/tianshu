@@ -224,6 +224,7 @@ Runtime adapters own only native mechanics:
 | Current workspace guarantee | Each driver supplies cwd/workspace context through its native base or the common custom-base compensation block. |
 | Coding/runtime handbook and native tool snippets | Owned by each runtime's native base, never copied into the common materializer. |
 | Per-call `intent` (why a tool is called, shown above the tool row) | For a DeepSeek model (`offersToolIntent`), Pi and Pi Durable apply `@cherrystudio/agent-behavior`'s `createToolIntent()` to every tool and carry `TOOL_INTENT_GUIDE` with it (Pi appends it to the system prompt; Durable renders a `tool_intent` section). Other models narrate between calls themselves and are not offered the argument; their calls still have a stray `intent` removed. The guide never enters the common materializer, because only runtimes that offer the argument may ask for it. |
+| Bash sandbox limits and the `dangerouslyDisableSandbox` escape | A sandboxed Claude Code session appends `SANDBOX_PROMPT_GUIDANCE` after the common append, because the CLI reports a blocked file access only as the command's error. Pi Durable states the same limits in its sandboxed tool description. Neither enters the common materializer, because only a sandboxed session may run with them. See [Tool Approval](./tool-approval.md). |
 
 Claude Code uses its bundled `agents-md@builtin` plugin to load workspace instructions. Nested `AGENTS.md` files follow the native text `Read` behavior; Cherry does not inject them before `Edit`, `Write`, or other tools. Sealed sessions retain `settingSources: []` and do not automatically load workspace instruction files.
 
@@ -1271,7 +1272,7 @@ sections: `agent_identity`, `project_context`, `skills`, `mcp_instructions`, and
 When `configureChild` configures a non-forked (`fork: false`) subagent, it uses `childAgentConfig` by
 default — selecting `cherry.desktop-child`, clearing `instructions` (`null`), and keeping coding,
 `codemode`, `tool-search`, MCP, disabled-tool filters, and model-scoped `tool_intent` from
-`cherry.behavior`. This excludes parent Agent System Prompt instructions, persona/memory files
+`cherry.behavior`. It also removes `render_ui`, because the parent reads only the child's final text. This excludes parent Agent System Prompt instructions, persona/memory files
 (`SOUL.md`, `USER.md`, `FACT.md`), the parent skill catalog, and MCP server instructions from isolated
 subagents. A forked subagent (`fork: true`) or an Agent with explicit opt-in
 `configuration.subagent_context: 'inherit'` (default `'clean'`) retains the parent's `agentConfig` so

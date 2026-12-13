@@ -8,10 +8,11 @@ import {
   Command,
   Crop,
   FileBox,
-  FileCode,
+  FileText,
   Globe,
   HardDrive,
   Info,
+  LayoutDashboard,
   MousePointer2,
   Package,
   Palette,
@@ -113,6 +114,12 @@ export const settingsMenu: readonly SettingsMenuEntry[] = [
     groupKey: BUILTIN_TOOLS_GROUP_KEY
   },
   {
+    route: '/settings/gen-ui',
+    titleKey: 'settings.genUi.title',
+    icon: createElement(LayoutDashboard),
+    groupKey: BUILTIN_TOOLS_GROUP_KEY
+  },
+  {
     route: '/settings/websearch',
     titleKey: 'settings.tool.websearch.title',
     icon: createElement(Search),
@@ -121,7 +128,7 @@ export const settingsMenu: readonly SettingsMenuEntry[] = [
   {
     route: '/settings/file-processing',
     titleKey: 'settings.tool.file_processing.features.document_to_markdown.title',
-    icon: createElement(FileCode),
+    icon: createElement(FileText),
     groupKey: BUILTIN_TOOLS_GROUP_KEY
   },
   {

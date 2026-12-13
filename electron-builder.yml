@@ -28,6 +28,8 @@ files:
   - "!electron-builder.*.config.cjs"
   - "!release-bundle.json"
   - "!electron.vite.entries.config.ts"
+  - "!electron.vite.pi.config.ts"
+  - "!vite.ui-icons.config.ts"
   - "!.*"
   - "!components.json"
   - "!oxlint.config.mts"

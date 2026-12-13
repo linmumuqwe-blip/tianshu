@@ -140,6 +140,7 @@ export function ResourceCatalogView({
             onOpenAgentChat={onOpenAgentChat}
             onRefetch={refetch}
             resourceType={resourceType}
+            settingsLayout={variant === 'settings'}
           />
         </Suspense>
       ) : null}

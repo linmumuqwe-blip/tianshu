@@ -88,6 +88,7 @@ interface HomeMessageListParams {
   selectAllPagination?: MessageListSelectAllPagination
   openCitationsPanel?: MessageListActions['openCitationsPanel']
   addGeneratedImageToComposer?: MessageListActions['addGeneratedImageToComposer']
+  sendMessage?: MessageListActions['sendMessage']
   imageActionConsumer?: 'capture'
   onBindRuntime?: MessageListActions['bindRuntime']
   onStartBranchDraft?: MessageListActions['startMessageBranch']
@@ -110,6 +111,7 @@ export function useHomeMessageListProviderValue({
   selectAllPagination,
   openCitationsPanel,
   addGeneratedImageToComposer,
+  sendMessage,
   imageActionConsumer,
   onBindRuntime,
   onStartBranchDraft,
@@ -877,6 +879,7 @@ export function useHomeMessageListProviderValue({
       bindMessageGroupRuntime,
       locateMessage,
       addGeneratedImageToComposer: normalInteractionsEnabled ? addGeneratedImageToComposer : undefined,
+      sendMessage: normalInteractionsEnabled ? sendMessage : undefined,
       ...(canStartNewContext && { startNewContext }),
       saveCodeBlock,
       ...exportActions,
@@ -919,6 +922,7 @@ export function useHomeMessageListProviderValue({
       bindRuntime,
       canStartNewContext,
       addGeneratedImageToComposer,
+      sendMessage,
       copyBranchToNewTopic,
       getMessageDeleteAvailability,
       deleteMessage,

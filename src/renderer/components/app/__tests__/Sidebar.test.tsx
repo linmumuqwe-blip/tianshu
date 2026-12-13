@@ -5,7 +5,6 @@ import userEvent from '@testing-library/user-event'
 import type { ReactElement, ReactNode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type * as UIModule from '@cherrystudio/ui'
 import { createSidebarShortcutId, type SidebarShortcutItem } from '@shared/data/preference/preferenceTypes'
 
 import { createSidebarShortcutTarget } from '../../../utils/sidebar'
@@ -62,19 +61,17 @@ vi.mock('../sidebarShortcuts', () => ({
   useSidebarShortcutActivation: () => mocks.activate,
   useSidebarShortcutRegistry: () => ({ resolve: mocks.registryResolve })
 }))
-vi.mock('../../UserAccountPanel', async () => {
-  const { DropdownMenuItem } = await vi.importActual<typeof UIModule>('@cherrystudio/ui')
-  return {
-    UserAccountPanel: ({ onRequestClose, children }: { onRequestClose?: () => void; children?: ReactNode }) => (
-      <>
-        <DropdownMenuItem data-testid="account-menu" onSelect={() => onRequestClose?.()}>
-          account-menu
-        </DropdownMenuItem>
-        {children}
-      </>
-    )
-  }
-})
+// The fork keeps the account panel inside a Popover, so the stub must not use DropdownMenuItem.
+vi.mock('../../UserAccountPanel', () => ({
+  UserAccountPanel: ({ onRequestClose, children }: { onRequestClose?: () => void; children?: ReactNode }) => (
+    <>
+      <button type="button" role="menuitem" data-testid="account-menu" onClick={() => onRequestClose?.()}>
+        account-menu
+      </button>
+      {children}
+    </>
+  )
+}))
 vi.mock('../../layout/ShellTabBarActions', () => ({
   AppUpdateButton: () => (
     <button type="button" aria-label="Install update" onClick={mocks.showUpdatePopup}>
@@ -369,7 +366,8 @@ describe('app Sidebar', () => {
 
     await user.click(within(sidebar).getByRole('button', { name: 'User' }))
     const accountMenu = screen.getByLabelText('sidebar.account_menu')
-    await user.click(within(accountMenu).getByRole('menuitem', { name: 'help.title' }))
+    // The fork's help submenu is a nested Popover triggered by a button, not a DropdownMenu item.
+    await user.click(within(accountMenu).getByRole('button', { name: 'help.title' }))
 
     expect(screen.getByRole('button', { name: 'help.whats_new' })).toBeVisible()
     expect(screen.getByRole('button', { name: 'settings.about.feedback.diagnostics.title' })).toBeVisible()

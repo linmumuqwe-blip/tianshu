@@ -9,6 +9,7 @@ export const EDITABLE_PROMPT_SECTIONS = [
   'report_artifacts',
   'response_format',
   'config_tools',
+  'gen_ui',
   'bootstrap',
   'memories',
   'citations',
