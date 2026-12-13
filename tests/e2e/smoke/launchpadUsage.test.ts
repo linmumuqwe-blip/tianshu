@@ -26,7 +26,6 @@ async function prepare(page: Page) {
   await page.evaluate(async (version) => {
     await window.api.preference.setMultiple({
       'app.language': 'en-US',
-      'app.onboarding.provider_setup.status': 'skipped',
       'app.privacy.policy_version': version
     })
   }, LATEST_PRIVACY_POLICY_VERSION)

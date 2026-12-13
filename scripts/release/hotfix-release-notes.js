@@ -90,7 +90,10 @@ function appendBugFix(releaseNotes, startMarker, endMarker, heading, followingHe
 
 function readBuilderReleaseNotes(content) {
   const lines = content.split('\n')
-  const headerIndexes = lines.flatMap((line, index) => (line === '  releaseNotes: |' ? [index] : []))
+  // 天枢的 sync-release-notes.js 写 `|-`（去掉尾换行），上游脚本只认 `|`，两者都要接受。
+  const headerIndexes = lines.flatMap((line, index) =>
+    line === '  releaseNotes: |' || line === '  releaseNotes: |-' ? [index] : []
+  )
   if (headerIndexes.length !== 1)
     throw new Error('electron-builder.yml must contain one releaseInfo.releaseNotes block')
 

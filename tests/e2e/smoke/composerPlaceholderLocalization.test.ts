@@ -12,7 +12,6 @@ test('localizes the empty Cherry Support composer after returning from Settings 
   test.setTimeout(120_000)
   await page.evaluate(async (policyVersion) => {
     await window.api.preference.set('app.privacy.policy_version', policyVersion)
-    await window.api.preference.set('app.onboarding.provider_setup.status', 'skipped')
     await window.api.preference.set('app.language', 'en-US')
     await window.api.preference.set('agent.session.position', 'right')
   }, LATEST_PRIVACY_POLICY_VERSION)
