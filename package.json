@@ -1,6 +1,6 @@
 {
   "name": "tianshu",
-  "version": "2.2.72",
+  "version": "2.2.75",
   "private": true,
   "description": "天枢 - 私人 AI 工作台",
   "homepage": "",
@@ -18,6 +18,7 @@
     "bench:main": "vitest bench --run --project \"main (bench)\"",
     "bench:renderer": "vitest bench --run --project \"renderer (bench)\"",
     "bench:shared": "vitest bench --run --project \"shared (bench)\"",
+    "brand:check": "node scripts/lint/brand-check.mjs",
     "build": "pnpm run build:agent-runtimes && pnpm run typecheck && dotenv -- electron-vite build && pnpm run build:utility-process",
     "build:agent-runtimes": "pnpm --filter \"@cherrystudio/agent-runtime*\" --filter @cherrystudio/agent-behavior run build",
     "build:builtin-knowledge": "tsx scripts/generate-cherry-assistant-knowledge",

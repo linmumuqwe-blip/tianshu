@@ -29,7 +29,7 @@ const BYPASSABLE_APPROVAL_REQUIRED_RUNTIME_NAMES = listBuiltinToolPolicies({
   bypassApproval: 'lift'
 }).map(toMcpRuntimeName)
 const DELEGATION_RUNTIME_NAMES = listBuiltinToolPolicies({ approval: 'delegation' }).map(toMcpRuntimeName)
-const NON_HOST_MCP_SERVERS: ReadonlySet<string> = new Set(['cherry-tools', 'agent-memory', 'skills', 'mcp-manager'])
+const NON_HOST_MCP_SERVERS: ReadonlySet<string> = new Set(['tianshu-tools', 'agent-memory', 'skills', 'mcp-manager'])
 const NON_ASSISTANT_APPROVAL_REQUIRED_RUNTIME_NAMES = listBuiltinToolPolicies({
   mountedServers: NON_HOST_MCP_SERVERS
 })
@@ -262,7 +262,7 @@ const { ClaudeCodeSessionStateService } = await import('../ClaudeCodeSessionStat
 const sessionStateService = new ClaudeCodeSessionStateService()
 
 async function listCherryTools(settings: { mcpServers?: Record<string, unknown> }) {
-  const { instance } = settings.mcpServers!['cherry-tools'] as McpSdkServerConfigWithInstance
+  const { instance } = settings.mcpServers!['tianshu-tools'] as McpSdkServerConfigWithInstance
   const client = await connectMcpTestClient(instance)
   try {
     return await client.listTools()
@@ -2395,11 +2395,11 @@ describe('buildClaudeCodeSessionSettings', () => {
     const settings = await buildClaudeCodeSessionSettings(session as never, {} as never)
 
     expect(settings.disallowedTools).toEqual(expect.arrayContaining(['Bash', 'Read']))
-    // The injected cherry-tools/agent-memory servers are always pre-approved via the allowlist.
+    // The injected tianshu-tools/agent-memory servers are always pre-approved via the allowlist.
   })
 
   it('does not auto-approve disabled MCP tools', async () => {
-    const disabledTools = ['mcp__cherry-tools__web_fetch', 'mcp__agent-memory__memory']
+    const disabledTools = ['mcp__tianshu-tools__web_fetch', 'mcp__agent-memory__memory']
     mocks.getAgent.mockReturnValue({
       id: 'agent-1',
       type: 'claude-code',
@@ -2419,7 +2419,7 @@ describe('buildClaudeCodeSessionSettings', () => {
 
     expect(settings.disallowedTools).toEqual(expect.arrayContaining(disabledTools))
     for (const toolName of disabledTools) expect(settings.allowedTools).not.toContain(toolName)
-    expect(settings.allowedTools).toContain('mcp__cherry-tools__web_search')
+    expect(settings.allowedTools).toContain('mcp__tianshu-tools__web_search')
   })
 
   // The kb_* tools are exposed from the resolved scope, so an unbound Agent still gets them from the
@@ -2433,7 +2433,11 @@ describe('buildClaudeCodeSessionSettings', () => {
       mcps: [],
       allowedTools: [],
       knowledgeBaseIds: ['kb-1'],
-      disabledTools: ['mcp__cherry-tools__web_search', 'mcp__cherry-tools__web_fetch', 'mcp__cherry-tools__kb_search'],
+      disabledTools: [
+        'mcp__tianshu-tools__web_search',
+        'mcp__tianshu-tools__web_fetch',
+        'mcp__tianshu-tools__kb_search'
+      ],
       configuration: {}
     })
     const session = {
@@ -2444,7 +2448,7 @@ describe('buildClaudeCodeSessionSettings', () => {
 
     const settings = await buildClaudeCodeSessionSettings(session as never, {} as never)
 
-    expect(settings.disallowedTools).toEqual(expect.arrayContaining(['mcp__cherry-tools__kb_read']))
+    expect(settings.disallowedTools).toEqual(expect.arrayContaining(['mcp__tianshu-tools__kb_read']))
   })
 
   it('denies interactive no-responder tools at tool fire time for the current headless turn', async () => {
@@ -2989,7 +2993,7 @@ describe('buildClaudeCodeSessionSettings', () => {
     mocks.listSkills.mockResolvedValue([{ id: 'skill-1', folderName: 'issue-reporter', isEnabled: true }])
     mocks.listLocalSkillFolderNames.mockResolvedValue(['faq-collector'])
     mocks.loadBuiltinAgentDefinition.mockReturnValue({
-      skills: ['cherry-assistant-guide', 'faq-collector', 'cherry-studio-feedback', 'issue-reporter']
+      skills: ['tianshu-guide', 'faq-collector', 'tianshu-feedback', 'issue-reporter']
     })
     mocks.getBuiltinAgentPluginDirectory.mockReturnValue('/app/feature.agents.builtin/cherry-assistant/.claude')
     const session = {

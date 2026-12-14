@@ -22,6 +22,7 @@ import { SettingDivider, SettingRow, SettingTitleExternalLink } from '@renderer/
 import { useCherryAccountSession } from '@renderer/hooks/useCherryAccountSession'
 import { startCherryCloudSubscription } from '@renderer/services/cherryCloudSubscription'
 import { cn } from '@renderer/utils/style'
+import { TIANSHU_REPO_URL } from '@shared/utils/productLinks'
 
 import type { PairingPath, useRelayPreferences } from './useRelayPreferences'
 
@@ -237,9 +238,7 @@ export function RemoteRelaySettings({
             <Field data-invalid={isInvalid} className="gap-1.5">
               <div className="flex items-center justify-between gap-2">
                 <FieldLabel htmlFor="remote-relay-origin">{t('deviceConnections.relay.address')}</FieldLabel>
-                <SettingTitleExternalLink
-                  href="https://github.com/CherryHQ/cherry-studio-relay-server#readme"
-                  className="gap-1 text-xs">
+                <SettingTitleExternalLink href={TIANSHU_REPO_URL} className="gap-1 text-xs">
                   {t('deviceConnections.relay.setup_guide')}
                   <ArrowUpRight aria-hidden="true" className="size-3.5" />
                 </SettingTitleExternalLink>

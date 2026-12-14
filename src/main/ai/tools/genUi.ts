@@ -8,7 +8,7 @@ import { findGenUiIssues, GEN_UI_TOOL_NAME, type GenUiInput } from '@cherrystudi
 export { GEN_UI_TOOL_NAME }
 
 export const GEN_UI_TOOL_DESCRIPTION =
-  "Render UI inline in your reply, built from Cherry Studio's design-system components. Use it when the content " +
+  "Render UI inline in your reply, built from 天枢's design-system components. Use it when the content " +
   'needs something Markdown cannot show: figures to take in at a glance (metrics, charts, progress), status ' +
   'overviews made of several parts, and fields with Buttons. A table, list or text on its own belongs in ' +
   'Markdown, which already renders it, even inside a Card; use Table and List only beside charts, metrics, ' +

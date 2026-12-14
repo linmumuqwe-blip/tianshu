@@ -39,7 +39,7 @@ const OUTPUT_LIMIT_BYTES = 8 * 1024 * 1024
 
 const GUIDANCE =
   'Commands run in a sandbox: they have no network access, can write only to the workspace, the Agent data directory and the temp directory, and can read little of the home directory. ' +
-  'If a command needs any of these, run it again with `dangerouslyDisableSandbox: true`; Cherry Studio asks the user to approve that call, so do not ask in chat first.'
+  'If a command needs any of these, run it again with `dangerouslyDisableSandbox: true`; 天枢 asks the user to approve that call, so do not ask in chat first.'
 
 export interface DurableSandbox {
   /** Contained calls run in the sandbox; a call that sets `dangerouslyDisableSandbox` runs the tool on the host. */
@@ -310,7 +310,7 @@ export async function prepareDurableSandbox(options: {
             ...properties,
             dangerouslyDisableSandbox: {
               type: 'boolean',
-              description: 'Run this command outside the sandbox. Cherry Studio asks the user to approve it.'
+              description: 'Run this command outside the sandbox. 天枢 asks the user to approve it.'
             }
           }
         },

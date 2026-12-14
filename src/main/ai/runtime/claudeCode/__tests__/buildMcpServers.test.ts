@@ -156,7 +156,7 @@ function makeSession(path: string, type: 'user' | 'system' = 'user'): AgentSessi
   } as unknown as AgentSessionEntity
 }
 
-const WITHOUT_HOST_TOOLS: ReadonlySet<string> = new Set(['cherry-tools', 'agent-memory', 'skills', 'mcp-manager'])
+const WITHOUT_HOST_TOOLS: ReadonlySet<string> = new Set(['tianshu-tools', 'agent-memory', 'skills', 'mcp-manager'])
 const WITH_HOST_TOOLS: ReadonlySet<string> = new Set([...WITHOUT_HOST_TOOLS, 'assistant', 'assistant-files'])
 
 describe('resolveMountedMcpServers', () => {
@@ -173,8 +173,8 @@ describe('adjustAllowedToolsForMcp', () => {
 
     // The mutating kb_manage tool must NOT be pre-approved by the SDK allowlist — it requires
     // per-call approval via canUseTool. A bare wildcard would silently re-include it.
-    expect(allowed).not.toContain('mcp__cherry-tools__kb_manage')
-    expect(allowed).not.toContain('mcp__cherry-tools__*')
+    expect(allowed).not.toContain('mcp__tianshu-tools__kb_manage')
+    expect(allowed).not.toContain('mcp__tianshu-tools__*')
     // read-only skill search is auto-approved; the mutating install_skill stays on per-call approval.
 
     expect(allowed).not.toContain('mcp__skills__install_skill')
@@ -185,8 +185,8 @@ describe('adjustAllowedToolsForMcp', () => {
   it('auto-approves only read-only Assistant tools', () => {
     const allowed = adjustAllowedToolsForMcp(WITH_HOST_TOOLS, [])
 
-    expect(allowed).not.toContain('mcp__cherry-tools__kb_manage')
-    expect(allowed).not.toContain('mcp__cherry-tools__*')
+    expect(allowed).not.toContain('mcp__tianshu-tools__kb_manage')
+    expect(allowed).not.toContain('mcp__tianshu-tools__*')
     expect(allowed).not.toContain('mcp__assistant__apply_setting')
     expect(allowed).not.toContain('mcp__assistant__create_agent')
     // diagnose reads local logs/source/config — it must go through per-call approval, so neither
@@ -199,16 +199,16 @@ describe('adjustAllowedToolsForMcp', () => {
   })
 
   it('removes an exact disabled tool without affecting sibling auto-approvals', () => {
-    const allowed = adjustAllowedToolsForMcp(WITHOUT_HOST_TOOLS, ['mcp__cherry-tools__web_fetch'])
+    const allowed = adjustAllowedToolsForMcp(WITHOUT_HOST_TOOLS, ['mcp__tianshu-tools__web_fetch'])
 
-    expect(allowed).not.toContain('mcp__cherry-tools__web_fetch')
-    expect(allowed).toContain('mcp__cherry-tools__web_search')
+    expect(allowed).not.toContain('mcp__tianshu-tools__web_fetch')
+    expect(allowed).toContain('mcp__tianshu-tools__web_search')
   })
 
-  it.each(['mcp__cherry-tools', 'mcp__cherry-tools__*'])('removes server-wide disabled tools for %s', (rule) => {
+  it.each(['mcp__cherry-tools', 'mcp__tianshu-tools__*'])('removes server-wide disabled tools for %s', (rule) => {
     const allowed = adjustAllowedToolsForMcp(WITHOUT_HOST_TOOLS, [rule])
 
-    expect(allowed.some((toolName) => toolName.startsWith('mcp__cherry-tools__'))).toBe(false)
+    expect(allowed.some((toolName) => toolName.startsWith('mcp__tianshu-tools__'))).toBe(false)
     expect(allowed).toContain('mcp__agent-memory__memory')
   })
 
@@ -231,7 +231,7 @@ describe('buildMcpServers', () => {
   it('serves memory tools and instructions when mounted', async () => {
     const agentDataDirectory = resolvePath('/data/Agents/agent-1')
     const result = buildMcpServers(session, agent, WITHOUT_HOST_TOOLS, undefined, undefined, agentDataDirectory)
-    expect(Object.keys(result ?? {})).toEqual(expect.arrayContaining(['cherry-tools', 'agent-memory', 'skills']))
+    expect(Object.keys(result ?? {})).toEqual(expect.arrayContaining(['tianshu-tools', 'agent-memory', 'skills']))
     const { instance } = result!['agent-memory'] as McpSdkServerConfigWithInstance
     const client = await connectMcpTestClient(instance)
     expect((await client.listTools()).tools.map((tool) => tool.name)).toEqual(['memory'])
@@ -300,16 +300,16 @@ describe('buildMcpServers', () => {
   afterEach(async () => {
     await Promise.all(clients.splice(0).map((client) => client.close()))
   })
-  async function cherryToolsClient(result: ReturnType<typeof buildMcpServers>): Promise<Client> {
+  async function tianshuToolsClient(result: ReturnType<typeof buildMcpServers>): Promise<Client> {
     if (!result) throw new Error('buildMcpServers returned no servers')
-    const { instance } = result['cherry-tools'] as McpSdkServerConfigWithInstance
+    const { instance } = result['tianshu-tools'] as McpSdkServerConfigWithInstance
     const client = await connectMcpTestClient(instance)
     clients.push(client)
     return client
   }
 
   async function cherryToolNames(result: ReturnType<typeof buildMcpServers>): Promise<string[]> {
-    const { tools } = await (await cherryToolsClient(result)).listTools()
+    const { tools } = await (await tianshuToolsClient(result)).listTools()
     return tools.map((tool) => tool.name)
   }
 
@@ -356,7 +356,7 @@ describe('buildMcpServers', () => {
   /** Run kb_list through the server and report the id set the scope closure handed to the core. */
   async function scopePassedToKnowledgeCore(result: ReturnType<typeof buildMcpServers>): Promise<readonly string[]> {
     mockListOrOutlineKnowledge.mockReset().mockResolvedValue({ bases: [] })
-    await (await cherryToolsClient(result)).callTool({ name: 'kb_list', arguments: {} })
+    await (await tianshuToolsClient(result)).callTool({ name: 'kb_list', arguments: {} })
     expect(mockListOrOutlineKnowledge).toHaveBeenCalledTimes(1)
     return mockListOrOutlineKnowledge.mock.calls[0][1]
   }

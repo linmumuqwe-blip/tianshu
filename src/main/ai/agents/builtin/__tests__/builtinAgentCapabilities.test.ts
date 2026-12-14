@@ -37,7 +37,7 @@ describe('resolveAgentCapabilities', () => {
 
 describe('render_ui exposure', () => {
   const offers = (agent: never, options: { channelLinked: boolean; genUiEnabled?: boolean }) =>
-    resolveAgentMcpToolExposure(agent, options).allowsTool('cherry-tools', 'render_ui')
+    resolveAgentMcpToolExposure(agent, options).allowsTool('tianshu-tools', 'render_ui')
 
   // Catches render_ui reaching people who read only text, a headless Doctor, or a user who switched it off.
   it.each(AGENT_TYPES)('offers render_ui only to unlinked sessions with the switch on, on %s', (type) => {
@@ -124,7 +124,7 @@ describe('Agent memory mounting', () => {
   it.each(AGENT_TYPES)('keeps memory mounted when an unrelated tool is disabled on %s', (type) => {
     expect(
       resolveMountedMcpServers(
-        { type, configuration: {}, disabledTools: ['mcp__cherry-tools__notify'] },
+        { type, configuration: {}, disabledTools: ['mcp__tianshu-tools__notify'] },
         { channelLinked: false }
       ).has('agent-memory')
     ).toBe(true)

@@ -9,7 +9,7 @@ import {
   toMcpRuntimeName
 } from '../builtinToolPolicy'
 
-const WITHOUT_HOST_TOOLS: ReadonlySet<string> = new Set(['cherry-tools', 'agent-memory', 'skills', 'mcp-manager'])
+const WITHOUT_HOST_TOOLS: ReadonlySet<string> = new Set(['tianshu-tools', 'agent-memory', 'skills', 'mcp-manager'])
 const WITH_HOST_TOOLS: ReadonlySet<string> = new Set([...WITHOUT_HOST_TOOLS, 'assistant', 'assistant-files'])
 
 describe('builtinToolPolicy', () => {
@@ -49,23 +49,23 @@ describe('builtinToolPolicy', () => {
   })
 
   it('does not auto-approve an undeclared future tool', () => {
-    expect(findBuiltinToolPolicy('mcp__cherry-tools__future_mutator', WITHOUT_HOST_TOOLS)).toBeUndefined()
+    expect(findBuiltinToolPolicy('mcp__tianshu-tools__future_mutator', WITHOUT_HOST_TOOLS)).toBeUndefined()
     expect(
       listBuiltinToolPolicies({ approval: 'auto', mountedServers: WITHOUT_HOST_TOOLS })
         .map(toMcpRuntimeName)
-        .includes('mcp__cherry-tools__future_mutator')
+        .includes('mcp__tianshu-tools__future_mutator')
     ).toBe(false)
   })
 
   // Catches every inline UI waiting on an approval prompt, though drawing it changes nothing.
   it('auto-approves render_ui on cherry-tools only', () => {
-    expect(findBuiltinToolPolicy('mcp__cherry-tools__render_ui', WITHOUT_HOST_TOOLS)?.approval).toBe('auto')
+    expect(findBuiltinToolPolicy('mcp__tianshu-tools__render_ui', WITHOUT_HOST_TOOLS)?.approval).toBe('auto')
     expect(findBuiltinToolPolicy('mcp__weather__render_ui', new Set(['weather']))).toBeUndefined()
   })
 
   it('auto-approves Session renames only when cherry-tools is mounted', () => {
-    expect(findBuiltinToolPolicy('mcp__cherry-tools__session_rename', WITHOUT_HOST_TOOLS)?.approval).toBe('auto')
-    expect(findBuiltinToolPolicy('mcp__cherry-tools__session_rename', new Set())).toBeUndefined()
+    expect(findBuiltinToolPolicy('mcp__tianshu-tools__session_rename', WITHOUT_HOST_TOOLS)?.approval).toBe('auto')
+    expect(findBuiltinToolPolicy('mcp__tianshu-tools__session_rename', new Set())).toBeUndefined()
   })
 
   it('asks before every Agent or Assistant create and every settings change, even under Full Access, while config stays approval-free', () => {
@@ -73,16 +73,16 @@ describe('builtinToolPolicy', () => {
       'mcp__assistant__create_agent',
       'mcp__assistant__create_assistant',
       'mcp__assistant__update_agent',
-      'mcp__cherry-tools__agent_create',
-      'mcp__cherry-tools__assistant_create',
-      'mcp__cherry-tools__config_update'
+      'mcp__tianshu-tools__agent_create',
+      'mcp__tianshu-tools__assistant_create',
+      'mcp__tianshu-tools__config_update'
     ]) {
       expect(findBuiltinToolPolicy(runtimeName, WITH_HOST_TOOLS)).toMatchObject({
         approval: 'required',
         bypassApproval: 'enforce'
       })
     }
-    expect(findBuiltinToolPolicy('mcp__cherry-tools__config', WITHOUT_HOST_TOOLS)?.approval).toBe('auto')
+    expect(findBuiltinToolPolicy('mcp__tianshu-tools__config', WITHOUT_HOST_TOOLS)?.approval).toBe('auto')
   })
 
   it('auto-approves downloads and app launching once the user picks Full Access', () => {

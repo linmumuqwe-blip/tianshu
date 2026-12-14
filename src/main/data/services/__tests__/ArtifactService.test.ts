@@ -246,9 +246,9 @@ describe('ArtifactService', () => {
         seed()
         message('s-1', NOW - 10 * DAY, [
           { type: 'text', text: 'Here is the report' },
-          report('mcp__cherry-tools__report_artifacts', [{ path: '/ws/report.md', description: 'Weekly report' }])
+          report('mcp__tianshu-tools__report_artifacts', [{ path: '/ws/report.md', description: 'Weekly report' }])
         ])
-        message('s-2', NOW - 3 * DAY, [report('mcp__cherry_tools__report_artifacts', [{ path: 'out/chart.png' }])])
+        message('s-2', NOW - 3 * DAY, [report('mcp__tianshu_tools__report_artifacts', [{ path: 'out/chart.png' }])])
         message('s-2', NOW, [
           {
             type: 'tool-report_artifacts',
@@ -257,7 +257,7 @@ describe('ArtifactService', () => {
             input: { artifacts: [{ path: '/ws/data.csv' }] }
           }
         ])
-        message('s-other', NOW, [report('mcp__cherry-tools__report_artifacts', [{ path: '/ws/foreign.pdf' }])])
+        message('s-other', NOW, [report('mcp__tianshu-tools__report_artifacts', [{ path: '/ws/foreign.pdf' }])])
 
         await backfillPastOutputs()
 

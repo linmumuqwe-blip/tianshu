@@ -375,11 +375,11 @@ describe('Pi Durable desktop tools of a user Agent', () => {
 
       mcpServerService.update(server.id, { disabledAutoApproveTools: [safeRead] })
       expect(await facts(safePiName)).toMatchObject(restrictedFacts)
-      expect(await facts('mcp__cherry_tools__web_search')).toMatchObject({
+      expect(await facts('mcp__tianshu_tools__web_search')).toMatchObject({
         autoApproved: true,
         approvalRequired: false
       })
-      const knowledgeManage = await facts('mcp__cherry_tools__kb_manage')
+      const knowledgeManage = await facts('mcp__tianshu_tools__kb_manage')
       expect(knowledgeManage).toMatchObject({ approvalRequired: true })
       expect(knowledgeManage).not.toHaveProperty('unattendedReason')
     } finally {
@@ -398,7 +398,7 @@ describe('Pi Durable desktop tools of a user Agent', () => {
       name: 'Knowledge agent',
       model: MODEL,
       knowledgeBaseIds: [base.id],
-      disabledTools: ['mcp__cherry-tools__kb_search']
+      disabledTools: ['mcp__tianshu-tools__kb_search']
     })
     const workspace = agentWorkspaceService.findOrCreateByPath(root)
     const session = agentSessionService.create({
@@ -407,8 +407,8 @@ describe('Pi Durable desktop tools of a user Agent', () => {
       workspace: { type: 'user', workspaceId: workspace.id }
     })
     const input: AgentRuntimeConnectInput = { sessionId: session.id, agentId: agent.id, modelId: MODEL }
-    const reads = ['mcp__cherry_tools__kb_search', 'mcp__cherry_tools__kb_list', 'mcp__cherry_tools__kb_read']
-    const manage = 'mcp__cherry_tools__kb_manage'
+    const reads = ['mcp__tianshu_tools__kb_search', 'mcp__tianshu_tools__kb_list', 'mcp__tianshu_tools__kb_read']
+    const manage = 'mcp__tianshu_tools__kb_manage'
     const desktop = await prepareDurableDesktop(input, () => {})
     try {
       expect(desktop.agentConfig.tools).toMatchObject({
@@ -452,7 +452,7 @@ describe('Pi Durable desktop tools of a user Agent', () => {
     const desktop = await prepareDurableDesktop({ sessionId: session.id, agentId: agent.id, modelId: MODEL }, () => {})
     try {
       const removesRenderUi = {
-        remove: expect.arrayContaining([expect.objectContaining({ name: 'mcp__cherry_tools__render_ui' })])
+        remove: expect.arrayContaining([expect.objectContaining({ name: 'mcp__tianshu_tools__render_ui' })])
       }
       expect(desktop.agentConfig.tools).not.toMatchObject(removesRenderUi)
       expect(desktop.childAgentConfig.tools).toMatchObject(removesRenderUi)
@@ -484,7 +484,7 @@ describe('Pi Durable desktop tools of a user Agent', () => {
     const desktop = await prepareDurableDesktop(input, () => {})
     try {
       expect(desktop.agentConfig.tools).toMatchObject({
-        remove: expect.arrayContaining([expect.objectContaining({ name: 'mcp__cherry_tools__agent_create' })])
+        remove: expect.arrayContaining([expect.objectContaining({ name: 'mcp__tianshu_tools__agent_create' })])
       })
     } finally {
       await desktop.close()
@@ -511,7 +511,7 @@ describe('Pi Durable desktop tools of a user Agent', () => {
       await expect(desktop.reconcile(input, active)).rejects.toThrow(
         t('agent.session.pi.legacy_tool_policy_unresolved')
       )
-      expect(await readPiApprovalFacts(desktop.approval, 'mcp__cherry_tools__agent_create', {})).toMatchObject({
+      expect(await readPiApprovalFacts(desktop.approval, 'mcp__tianshu_tools__agent_create', {})).toMatchObject({
         disabled: true
       })
     } finally {

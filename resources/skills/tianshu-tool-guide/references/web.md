@@ -1,7 +1,7 @@
 # Web research
 
-Covers `mcp__cherry-tools__web_search` and `mcp__cherry-tools__web_fetch`, plus the hard
-limits of Cherry's web built-ins.
+Covers `mcp__tianshu-tools__web_search` and `mcp__tianshu-tools__web_fetch`, plus the hard
+limits of 天枢's web built-ins.
 
 Get exact argument shapes from the live tool schema — this reference gives routing,
 sequencing, and limits only.
@@ -14,10 +14,10 @@ with shell commands.
 
 ## Workflow
 
-1. **`mcp__cherry-tools__web_search`** — fire one call per distinct question. When
+1. **`mcp__tianshu-tools__web_search`** — fire one call per distinct question. When
    researching several topics, issue the searches **in parallel** rather than
    serializing them. Search returns snippets and URLs, not full pages.
-2. **`mcp__cherry-tools__web_fetch`** — call only on the few URLs whose full text you
+2. **`mcp__tianshu-tools__web_fetch`** — call only on the few URLs whose full text you
    actually need. Fetching every result wastes context — be selective.
 
 If a search returns nothing useful, **refine the query before fetching** anything. Don't
@@ -25,7 +25,7 @@ fetch low-relevance URLs just because they came back.
 
 ## Browser interaction
 
-Load the bundled `cherry-browser` skill for the live Automation REPL. Bind with
+Load the bundled `tianshu-browser` skill for the live Automation REPL. Bind with
 `var tab = await browser.getTab()` and read the emitted documentation before acting.
 It controls the current conversation’s visible browser pane when Browser control is
 enabled, independently of Code Mode. See [automation.md](automation.md) for entry

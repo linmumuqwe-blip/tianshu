@@ -1,5 +1,5 @@
 ---
-name: cherry-skill-marketplace
+name: tianshu-skill-marketplace
 description: '用户要求搜索、安装、查看或卸载 Skill，或内置能力不足时使用：先 search_skills，再 install_skill；无结果用 skill-creator 创建。'
 ---
 

@@ -78,6 +78,7 @@ import { CODE_CLI_TOOL_PRESETS } from '@shared/data/presets/codeCliTools'
 import type { CodeCli } from '@shared/types/codeCli'
 import { AbsoluteFilePathSchema } from '@shared/types/file'
 import { LOCAL_AGENT_WEB_UI_IDS } from '@shared/types/managedTool'
+import { TIANSHU_NEW_ISSUE_URL } from '@shared/utils/productLinks'
 
 import { LocalAgentAdvancedSettings } from './LocalAgentAdvancedSettings'
 import { LocalAgentLogin } from './LocalAgentLogin'
@@ -141,7 +142,7 @@ const DEFAULT_AGENT_ORDER = new Map(
   ].map((id, index) => [id, index])
 )
 
-const LOCAL_AGENTS_FEEDBACK_ISSUE_URL = 'https://github.com/CherryHQ/cherry-studio/issues/24976'
+const LOCAL_AGENTS_FEEDBACK_ISSUE_URL = TIANSHU_NEW_ISSUE_URL
 
 const logger = loggerService.withContext('LocalAgentDirectory')
 
@@ -1235,7 +1236,7 @@ export function LocalAgentDetails({
                           <span className="min-w-0 overflow-hidden text-ellipsis whitespace-pre">
                             {executablePath.slice(0, splitIndex)}
                           </span>
-                          <span className="shrink-0 max-w-full overflow-hidden text-ellipsis whitespace-pre">
+                          <span className="max-w-full shrink-0 overflow-hidden text-ellipsis whitespace-pre">
                             {executablePath.slice(splitIndex)}
                           </span>
                         </span>

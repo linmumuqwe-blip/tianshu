@@ -19,6 +19,7 @@ import {
   resolveMenu
 } from '@shared/utils/command'
 import { doctorSettingsPath } from '@shared/utils/doctor'
+import { TIANSHU_NEW_ISSUE_URL, TIANSHU_RELEASES_URL } from '@shared/utils/productLinks'
 
 const logger = loggerService.withContext('AppMenuService')
 
@@ -213,7 +214,7 @@ export class AppMenuService extends BaseService {
             click: () => {
               void application
                 .get('MainWindowService')
-                .openWebsite('https://github.com/CherryHQ/cherry-studio/issues/new/choose')
+                .openWebsite(TIANSHU_NEW_ISSUE_URL)
                 .catch((error) => logger.warn('Failed to open website', { error }))
             }
           },
@@ -223,7 +224,7 @@ export class AppMenuService extends BaseService {
             click: () => {
               void application
                 .get('MainWindowService')
-                .openWebsite('https://github.com/CherryHQ/cherry-studio/releases')
+                .openWebsite(TIANSHU_RELEASES_URL)
                 .catch((error) => logger.warn('Failed to open website', { error }))
             }
           }

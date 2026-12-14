@@ -52,8 +52,8 @@ function mcpToolResponse(response: unknown): McpToolResponse {
       id: 'cherry-tools__generate_image',
       name: 'generate_image',
       type: 'mcp',
-      serverId: 'cherry-tools',
-      serverName: 'cherry-tools',
+      serverId: 'tianshu-tools',
+      serverName: 'tianshu-tools',
       inputSchema: { type: 'object', properties: {}, required: [] }
     },
     toolCallId: 'tc-agent',
@@ -137,7 +137,7 @@ describe('MessageGenerateImageToolTitle', () => {
             { type: 'text', text: 'Generated image' },
             { type: 'image', data: 'iVBORw0KGgo=', mimeType: 'image/png' }
           ],
-          metadata: { type: 'mcp', serverId: 'cherry-tools', serverName: 'cherry-tools' }
+          metadata: { type: 'mcp', serverId: 'tianshu-tools', serverName: 'tianshu-tools' }
         })}
       />
     )

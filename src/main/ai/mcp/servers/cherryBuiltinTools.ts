@@ -1,10 +1,10 @@
 /**
- * In-process `cherry-tools` MCP server exposing Cherry Studio's builtin tools to agent runtimes.
+ * In-process `tianshu-tools` MCP server exposing the builtin tools to agent runtimes.
  *
  * Wraps the same `webLookup` / painting cores the AI-SDK builtin tools use, so the
  * agent's web search/fetch and image generation run identical logic against the user's
  * configured `WebSearchService` provider and painting model. Claude calls these tools as
- * `mcp__cherry-tools__web_search`, `…__web_fetch`, `…__report_artifacts`, and
+ * `mcp__tianshu-tools__web_search`, `…__web_fetch`, `…__report_artifacts`, and
  * `…__generate_image`.
  *
  * Domain tools that act on behalf of the session's agent live in sibling providers this
@@ -16,7 +16,7 @@
  * - {@link registerCliTools} (`…__cli_list`, `…__cli_search`, `…__cli_install`) —
  *   delegates live discovery and approved installation to BinaryManager.
  * - {@link registerDocumentTools} (`…__to_markdown`) — converts workspace, agent-data, and
- *   session-attachment documents with Cherry's bundled converter and writes agent-private
+ *   session-attachment documents with the bundled converter and writes agent-private
  *   temporary Markdown.
  *
  * The factory runs once per connection, so runtime-dependent tool surfaces (the painting
@@ -154,7 +154,7 @@ function registerGenUiTool(server: McpServer): void {
 }
 
 export function createCherryToolsServer(options: CherryToolsOptions): McpServer {
-  const server = new McpServer({ name: 'cherry-tools', version: '1.0.0' })
+  const server = new McpServer({ name: 'tianshu-tools', version: '1.0.0' })
   registerBuiltinTools(server, options)
   if (options.genUiEnabled) registerGenUiTool(server)
   registerKnowledgeTools(server, options)

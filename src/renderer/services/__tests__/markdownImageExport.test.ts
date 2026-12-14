@@ -99,7 +99,7 @@ function generateImageInlinePart(images: Array<{ data: string; mimeType?: string
 /** Agent-session transport shape: an output over the limit arrives as a deferred ref. */
 function generateImageDeferredPart(toolCallId = 'call-1') {
   return {
-    type: 'tool-mcp__cherry-tools__generate_image',
+    type: 'tool-mcp__tianshu-tools__generate_image',
     toolCallId,
     state: 'output-available',
     input: {},
@@ -244,7 +244,7 @@ describe('collectExportableImages', () => {
     mockPhysicalPaths({ 'gen-9': '/data/Files/gen-9.png' })
     const part = {
       ...generateImagePart([{ id: 'gen-9', name: 'a.png' }]),
-      type: 'tool-mcp__cherry-tools__generate_image'
+      type: 'tool-mcp__tianshu-tools__generate_image'
     }
     const message = view([part], 'assistant')
 
@@ -365,7 +365,7 @@ describe('hydrateDeferredImageOutputs', () => {
 
   it('does not fetch deferred outputs of other tools', async () => {
     const part = {
-      type: 'tool-mcp__cherry-tools__web_search',
+      type: 'tool-mcp__tianshu-tools__web_search',
       toolCallId: 'call-2',
       state: 'output-available',
       input: {},

@@ -1563,9 +1563,9 @@ describe('edit dialogs', () => {
     expect(updateAgentMock).not.toHaveBeenCalled()
   })
 
-  it('explains Cherry Support headless shell restrictions without showing the warning for ordinary agents', () => {
+  it('explains Tianshu Support headless shell restrictions without showing the warning for ordinary agents', () => {
     const warning =
-      'Shell commands are unavailable to Cherry Support in scheduled tasks and headless channels, regardless of permission mode. Use another agent for headless shell execution.'
+      'Shell commands are unavailable to Tianshu Support in scheduled tasks and headless channels, regardless of permission mode. Use another agent for headless shell execution.'
     const supportAgent = {
       ...AGENT,
       configuration: {

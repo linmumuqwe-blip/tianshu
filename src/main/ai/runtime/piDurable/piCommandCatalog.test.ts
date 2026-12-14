@@ -146,12 +146,12 @@ describe('expandPiSkillPrompt', () => {
 
   it('uses bundled before managed, managed before workspace, and .claude before .agents while retaining excluded spans', async () => {
     session('pi-durable', { builtin_role: 'assistant' })
-    const pluginDir = await setupBuiltinPlugin('cherry-assistant', ['cherry-studio-feedback'])
-    const bundled = await writeSkill(path.join(pluginDir, 'skills'), 'cherry-studio-feedback')
-    await managedSkill('cherry-studio-feedback')
+    const pluginDir = await setupBuiltinPlugin('cherry-assistant', ['tianshu-feedback'])
+    const bundled = await writeSkill(path.join(pluginDir, 'skills'), 'tianshu-feedback')
+    await managedSkill('tianshu-feedback')
     const claude = path.join(workspace, '.claude', 'skills')
     const agents = path.join(workspace, '.agents', 'skills')
-    await writeSkill(claude, 'cherry-studio-feedback')
+    await writeSkill(claude, 'tianshu-feedback')
     const installed = await managedSkill('managed-first')
     await writeSkill(claude, 'managed-first')
     const local = await writeSkill(claude, 'workspace-first')
@@ -161,16 +161,16 @@ describe('expandPiSkillPrompt', () => {
     const browserEnabled = MockMainPreferenceServiceUtils.getPreferenceValue(browserSetting)
     MockMainPreferenceServiceUtils.setPreferenceValue(browserSetting, false)
     onTestFinished(() => MockMainPreferenceServiceUtils.setPreferenceValue(browserSetting, browserEnabled))
-    await managedSkill('cherry-browser', true, 'builtin')
+    await managedSkill('tianshu-browser', true, 'builtin')
     const missing = await managedSkill('no-descriptor')
     await unlink(missing)
     await writeSkill(root, 'outside')
     const names = [
-      'cherry-studio-feedback',
+      'tianshu-feedback',
       'managed-first',
       'disabled',
       'workspace-first',
-      'cherry-browser',
+      'tianshu-browser',
       'no-descriptor',
       'unknown',
       '../outside'

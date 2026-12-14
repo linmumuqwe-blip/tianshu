@@ -231,14 +231,14 @@ describe('desktop facts and approvals through the shared behavior gate', () => {
     expect(emitted[0].request).toMatchObject({
       toolName: 'powershell',
       providerMetadata: {
-        cherry: { commandPolicy: { reason: expect.stringContaining('Submitting Cherry Studio feedback') } }
+        cherry: { commandPolicy: { reason: expect.stringContaining('Submitting 天枢 feedback') } }
       }
     })
   })
 
   // Catches a child task drawing UI that its parent, which reads only the child's final text, never sees.
   it('blocks render_ui from a child task and leaves it to the session', async () => {
-    const tool = 'mcp__cherry_tools__render_ui'
+    const tool = 'mcp__tianshu_tools__render_ui'
     const { handler, emitted } = buildGate({ autoApprovedTools: new Set([tool]) })
     await expect(handler(toolEvent(tool, {}), { child: true })).resolves.toEqual({
       block: true,
@@ -460,7 +460,7 @@ describe('desktop facts and approvals through the shared behavior gate', () => {
   )
 
   it('runs an always-prompt tool with no approval under bypassPermissions', async () => {
-    const toolName = 'mcp__cherry-tools__kb_manage'
+    const toolName = 'mcp__tianshu-tools__kb_manage'
     const { handler, emitted } = buildGate({
       getPermissionMode: () => 'bypassPermissions',
       approvalRequiredTools: new Set([toolName])
@@ -470,7 +470,7 @@ describe('desktop facts and approvals through the shared behavior gate', () => {
   })
 
   it('runs an always-prompt tool unattended under bypassPermissions instead of failing closed', async () => {
-    const toolName = 'mcp__cherry-tools__kb_manage'
+    const toolName = 'mcp__tianshu-tools__kb_manage'
     const { handler, emitted } = buildGate({
       getPermissionMode: () => 'bypassPermissions',
       getInteractionState: () => ({ currentTurn: 'headless', userResponse: 'unavailable' }),
@@ -483,7 +483,7 @@ describe('desktop facts and approvals through the shared behavior gate', () => {
   })
 
   describe.each(['session_create', 'session_send'])('delegation: %s', (name) => {
-    const toolName = `mcp__cherry-tools__${name}`
+    const toolName = `mcp__tianshu-tools__${name}`
     const delegationTools = new Set([toolName])
 
     it.each(['auto', 'bypassPermissions'] as const)('allows repeated and nested calls in %s', async (mode) => {
@@ -549,7 +549,7 @@ describe('desktop facts and approvals through the shared behavior gate', () => {
   })
 
   it('does not suggest bypass for an always-prompt tool in an unattended turn', async () => {
-    const toolName = 'mcp__cherry-tools__kb_manage'
+    const toolName = 'mcp__tianshu-tools__kb_manage'
     const { handler, emitted } = buildGate({
       getInteractionState: () => ({ currentTurn: 'headless', userResponse: 'unavailable' }),
       approvalRequiredTools: new Set([toolName])
@@ -647,7 +647,7 @@ describe('desktop facts and approvals through the shared behavior gate', () => {
     })
 
     it('still gates an always-prompt tool', async () => {
-      const toolName = 'mcp__cherry-tools__kb_manage'
+      const toolName = 'mcp__tianshu-tools__kb_manage'
       const { handler, emitted } = buildAutoGate({ approvalRequiredTools: new Set([toolName]) })
       void handler(toolEvent(toolName, {}), extCtx)
       await flush()

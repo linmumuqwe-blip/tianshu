@@ -26,6 +26,7 @@ import type { McpToolResponse, NormalToolResponse } from '@renderer/types/mcpToo
 import type { McpTool } from '@renderer/types/tool'
 import { SESSION_CREATE_TOOL_NAME } from '@shared/ai/agentSessionDelivery'
 import { PROVIDER_WEB_SEARCH_TOOL_NAME } from '@shared/ai/builtinTools'
+import { builtinToolWireName, normalizeBuiltinToolName } from '@shared/ai/mcpServerIds'
 
 import { PlaceholderShimmerText } from '../blocks/PlaceholderShimmerText'
 import { useOptionalMessageListUi } from '../MessageListProvider'
@@ -33,7 +34,7 @@ import { AgentToolsType, TO_MARKDOWN_RUNTIME_TOOL_NAME } from './shared/agentToo
 import { type ToolStatus, ToolStatusIndicator, useIsStreaming } from './shared/GenericTools'
 
 type Translate = (key: string, options?: Record<string, string>) => string
-const SESSION_CREATE_RUNTIME_TOOL_NAME = `mcp__cherry-tools__${SESSION_CREATE_TOOL_NAME}`
+const SESSION_CREATE_RUNTIME_TOOL_NAME = builtinToolWireName(SESSION_CREATE_TOOL_NAME)
 export interface ToolActivity {
   label: string
   description?: string
@@ -93,10 +94,11 @@ export const TOOL_HEADER_UI: Record<string, { icon: ReactNode; labelKey?: string
   [TO_MARKDOWN_RUNTIME_TOOL_NAME]: { icon: <FileType size={14} />, labelKey: 'message.tools.labels.toMarkdown' }
 }
 
-const getAgentToolIcon = (toolName: string): ReactNode => TOOL_HEADER_UI[toolName]?.icon ?? <Wrench size={14} />
+const getAgentToolIcon = (toolName: string): ReactNode =>
+  TOOL_HEADER_UI[normalizeBuiltinToolName(toolName)]?.icon ?? <Wrench size={14} />
 
 const getAgentToolLabel = (toolName: string, t: Translate): string => {
-  const labelKey = TOOL_HEADER_UI[toolName]?.labelKey
+  const labelKey = TOOL_HEADER_UI[normalizeBuiltinToolName(toolName)]?.labelKey
   return labelKey ? t(labelKey) : toolName
 }
 
@@ -390,7 +392,7 @@ export function getReadableToolActivity(
   const labels = getActivityLabels(active, t)
   const searchText = getStringInput(args) ?? getStringArg(args, 'pattern') ?? getStringArg(args, 'query')
 
-  switch (toolName) {
+  switch (normalizeBuiltinToolName(toolName)) {
     case AgentToolsType.Agent:
     case AgentToolsType.Task:
       return {
@@ -563,7 +565,7 @@ const CommandPreview = ({ fullText, text }: { fullText: string; text: string }) 
     <code
       data-testid="tool-command-preview"
       title={fullText}
-      className="hidden min-w-0 max-w-[clamp(6rem,42vw,32rem)] shrink-[2] truncate rounded bg-background-subtle px-1.5 py-0.5 font-['Menlo','Monaco','Courier_New',monospace] text-[12px] text-muted-foreground leading-4 sm:block">
+      className="hidden max-w-[clamp(6rem,42vw,32rem)] min-w-0 shrink-[2] truncate rounded bg-background-subtle px-1.5 py-0.5 font-['Menlo','Monaco','Courier_New',monospace] text-[12px] leading-4 text-muted-foreground sm:block">
       {text}
     </code>
   )
@@ -625,11 +627,11 @@ const McpToolHeader: FC<McpToolHeaderProps> = ({
           <Wrench size={14} />
         </span>
         {shimmer ? (
-          <PlaceholderShimmerText className="name min-w-0 max-w-full truncate">
+          <PlaceholderShimmerText className="name max-w-full min-w-0 truncate">
             {tool.serverName} : {tool.name}
           </PlaceholderShimmerText>
         ) : (
-          <span className="name min-w-0 max-w-full truncate">
+          <span className="name max-w-full min-w-0 truncate">
             {tool.serverName} : {tool.name}
           </span>
         )}
@@ -707,9 +709,9 @@ const ToolHeader: FC<ToolHeaderProps> = ({
           <span className={getToolIconClassName(isIconBreathing)}>{propIcon || getAgentToolIcon(toolName)}</span>
         )}
         {shimmer ? (
-          <PlaceholderShimmerText className="name min-w-0 max-w-full truncate">{displayLabel}</PlaceholderShimmerText>
+          <PlaceholderShimmerText className="name max-w-full min-w-0 truncate">{displayLabel}</PlaceholderShimmerText>
         ) : (
-          <span className="name min-w-0 max-w-full truncate">{displayLabel}</span>
+          <span className="name max-w-full min-w-0 truncate">{displayLabel}</span>
         )}
       </ToolName>
       {description && <Description>{description}</Description>}

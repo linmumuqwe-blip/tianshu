@@ -29,7 +29,7 @@ import { isAgentOnlyProvider } from '@shared/utils/provider'
 
 const GATEWAY_PATHS = ['/v1/chat/completions', '/v1/responses', '/v1/messages']
 const GROK_SUMMARY_PATH = `/v1${GROK_SESSION_SUMMARY_PATH}/chat/completions`
-const CODEX_PROVIDER = 'cherry-studio'
+const CODEX_PROVIDER = 'tianshu'
 const CODEX_KEY_VARIABLE = 'CHERRY_STUDIO_API_KEY'
 // Blanked so the user's own settings cannot route a bound launch to another provider or add its headers.
 const CLAUDE_PROVIDER_RESETS = [
@@ -137,7 +137,7 @@ async function renderDrafts(
     // An unreadable user file contributes no preferences; the draft build reports it precisely.
   }
   const context = {
-    provider: createCliGatewayProvider(credential.baseUrl, 'Cherry Studio'),
+    provider: createCliGatewayProvider(credential.baseUrl, 'Tianshu'),
     apiKey: credential.apiKey,
     model: address,
     modelLabel: model.name ?? address,
@@ -228,7 +228,7 @@ async function applyBinding(
     const provider = `model_providers.${CODEX_PROVIDER}`
     const overrides = [
       `model_provider=${tomlLiteral(CODEX_PROVIDER)}`,
-      `${provider}.name=${tomlLiteral('Cherry Studio')}`,
+      `${provider}.name=${tomlLiteral('Tianshu')}`,
       `${provider}.base_url=${tomlLiteral(`${credential.baseUrl}/v1`)}`,
       `${provider}.wire_api=${tomlLiteral('responses')}`,
       `${provider}.env_key=${tomlLiteral(CODEX_KEY_VARIABLE)}`,

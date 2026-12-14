@@ -49,7 +49,7 @@ describe('Pi message display metadata', () => {
     const details = { result: { total: 1 }, logs: ['searched'] }
     expect(output('tool_exec', { content: [{ type: 'text', text: '{"total":1}' }], details }).output).toEqual(details)
     const input = { artifacts: [{ path: 'dist/report.md', description: 'Final report' }], summary: 'Created report' }
-    expect(output('mcp__cherry-tools__report_artifacts', 'Recorded 1 artifact(s).', input).input).toEqual(input)
+    expect(output('mcp__tianshu-tools__report_artifacts', 'Recorded 1 artifact(s).', input).input).toEqual(input)
     const mcp = {
       content: [
         { type: 'text', text: '649' },
@@ -115,12 +115,12 @@ it.each([false, true])('recovers successful nested declarations even if the oute
     nestedCalls: {
       complete: false,
       calls: [
-        { id: 'script/1', name: 'mcp__cherry_tools__report_artifacts', status: 'ok', arguments: input },
-        { id: 'script/2', name: 'mcp__cherry_tools__report_artifacts', status: 'error', arguments: input },
-        { id: 'script/3', name: 'mcp__cherry_tools__report_artifacts', status: 'unfinished', arguments: input },
-        { id: 'script/4', name: 'mcp__cherry_tools__report_artifacts', status: 'ok', argumentsBytes: 90000 },
+        { id: 'script/1', name: 'mcp__tianshu_tools__report_artifacts', status: 'ok', arguments: input },
+        { id: 'script/2', name: 'mcp__tianshu_tools__report_artifacts', status: 'error', arguments: input },
+        { id: 'script/3', name: 'mcp__tianshu_tools__report_artifacts', status: 'unfinished', arguments: input },
+        { id: 'script/4', name: 'mcp__tianshu_tools__report_artifacts', status: 'ok', argumentsBytes: 90000 },
         { id: 'script/5', name: 'mcp__other__report_artifacts', status: 'ok', arguments: input },
-        { id: 'script/6', name: 'mcp__cherry_tools__report_artifacts', status: 'ok', arguments: { artifacts: [] } }
+        { id: 'script/6', name: 'mcp__tianshu_tools__report_artifacts', status: 'ok', arguments: { artifacts: [] } }
       ]
     }
   }
@@ -144,11 +144,11 @@ it.each([false, true])('recovers successful nested declarations even if the oute
   expect(decorated.parts).toHaveLength(2)
   expect(decorated.parts[1]).toMatchObject({
     type: 'dynamic-tool',
-    toolName: 'mcp__cherry_tools__report_artifacts',
+    toolName: 'mcp__tianshu_tools__report_artifacts',
     toolCallId: 'script/1',
     state: 'output-available',
     input,
-    callProviderMetadata: { cherry: { tool: { type: 'mcp', name: 'report_artifacts', serverName: 'cherry-tools' } } }
+    callProviderMetadata: { cherry: { tool: { type: 'mcp', name: 'report_artifacts', serverName: 'tianshu-tools' } } }
   })
   expect(metadata.decorate(decorated).parts).toHaveLength(2)
 })
@@ -168,13 +168,13 @@ it('preserves native nested metadata without duplicating an already projected ar
         output: {
           content: [],
           nestedCalls: {
-            calls: [{ id: 'script/1', name: 'mcp__cherry_tools__report_artifacts', status: 'ok', arguments: input }]
+            calls: [{ id: 'script/1', name: 'mcp__tianshu_tools__report_artifacts', status: 'ok', arguments: input }]
           }
         }
       },
       {
         type: 'dynamic-tool',
-        toolName: 'mcp__cherry_tools__report_artifacts',
+        toolName: 'mcp__tianshu_tools__report_artifacts',
         toolCallId: 'script/1',
         state: 'output-available',
         input,
@@ -190,7 +190,7 @@ it('preserves native nested metadata without duplicating an already projected ar
     input,
     callProviderMetadata: {
       pi: { parentToolCallId: 'script', nested: true, resultOmitted: false },
-      cherry: { tool: { type: 'mcp', serverName: 'cherry-tools', name: 'report_artifacts' } }
+      cherry: { tool: { type: 'mcp', serverName: 'tianshu-tools', name: 'report_artifacts' } }
     }
   })
 })

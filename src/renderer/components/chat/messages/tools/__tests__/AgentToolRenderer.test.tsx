@@ -824,7 +824,7 @@ describe('AgentExecutionTimeline', () => {
     it('shows a new Assistant as an Assistant', () => {
       render(
         <MessageTools
-          toolResponse={configToolResponse('cherry-tools', 'assistant_create', structured(createdAssistant))}
+          toolResponse={configToolResponse('tianshu-tools', 'assistant_create', structured(createdAssistant))}
         />
       )
 
@@ -862,7 +862,7 @@ describe('AgentExecutionTimeline', () => {
         avatarSrc: 'file:///avatars/reviewer.webp'
       } as never)
       const updated = { ...createdAgent, emoji: '✨', summary: ['Reply language: English → Chinese'] }
-      render(<MessageTools toolResponse={configToolResponse('cherry-tools', 'config_update', structured(updated))} />)
+      render(<MessageTools toolResponse={configToolResponse('tianshu-tools', 'config_update', structured(updated))} />)
 
       const card = screen.getByTestId('resource-identity-card')
       expect(card.querySelector('img')).toHaveAttribute('src', 'file:///avatars/reviewer.webp')
@@ -935,7 +935,7 @@ describe('AgentExecutionTimeline', () => {
       })
       render(
         <MessageTools
-          toolResponse={configToolResponse('cherry-tools', 'assistant_create', structured(createdAssistant))}
+          toolResponse={configToolResponse('tianshu-tools', 'assistant_create', structured(createdAssistant))}
         />
       )
 

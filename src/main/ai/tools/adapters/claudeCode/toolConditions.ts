@@ -11,6 +11,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 
 import { CLAUDE_TOOL_DEFS } from '@shared/ai/claudecode/toolRegistry'
+import { normalizeBuiltinToolName } from '@shared/ai/mcpServerIds'
 
 /** Raw session context the enable-predicates compute from (not pre-digested per-condition flags). */
 export interface ClaudeToolContext {
@@ -51,7 +52,9 @@ export function resolveDisallowedTools(
   agent: { disabledTools?: readonly string[] | null },
   ctx?: ClaudeToolContext
 ): string[] {
-  const userDisabled = new Set(agent.disabledTools ?? [])
+  // Older builds persisted the builtin tool server under its pre-rename id; canonicalize so an
+  // existing opt-out still matches the tool this session actually mounts.
+  const userDisabled = new Set((agent.disabledTools ?? []).map(normalizeBuiltinToolName))
   const registeredToolNames = new Set(CLAUDE_TOOL_DEFS.map((def) => def.name))
   const blocked = new Set<string>()
 

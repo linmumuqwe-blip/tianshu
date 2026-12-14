@@ -2,11 +2,13 @@
 
 import { describe, expect, it } from 'vitest'
 
-import { CHERRY_RUNTIME_ONLY_BUILTIN_SKILLS, isSkillExternallyExportable } from '../skillExportPolicy'
+import { RETIRED_BUNDLED_SKILL_FOLDERS } from '../builtinSkillRenames'
+import { RUNTIME_ONLY_BUILTIN_SKILLS, isSkillExternallyExportable } from '../skillExportPolicy'
 
 describe('skill export policy', () => {
-  it.each(CHERRY_RUNTIME_ONLY_BUILTIN_SKILLS)('withholds only the builtin %s, regardless of casing', (folderName) => {
-    for (const name of [folderName, folderName.toUpperCase(), folderName.replace('cherry', 'Cherry')]) {
+  it.each(RUNTIME_ONLY_BUILTIN_SKILLS)('withholds only the builtin %s, regardless of casing', (folderName) => {
+    const capitalized = folderName.charAt(0).toUpperCase() + folderName.slice(1)
+    for (const name of [folderName, folderName.toUpperCase(), capitalized]) {
       expect(isSkillExternallyExportable({ source: 'builtin', folderName: name })).toBe(false)
       expect(isSkillExternallyExportable({ source: 'local', folderName: name })).toBe(true)
     }
@@ -18,6 +20,15 @@ describe('skill export policy', () => {
       expect(isSkillExternallyExportable({ source: 'builtin', folderName })).toBe(true)
     }
   )
+
+  it.each(RETIRED_BUNDLED_SKILL_FOLDERS)('still withholds the retired builtin %s until it is removed', (folderName) => {
+    expect(isSkillExternallyExportable({ source: 'builtin', folderName })).toBe(false)
+    expect(isSkillExternallyExportable({ source: 'local', folderName })).toBe(true)
+  })
+
+  it('does not treat a renamed builtin as an exact prefix match', () => {
+    expect(isSkillExternallyExportable({ source: 'builtin', folderName: 'tianshu-browser-extra' })).toBe(true)
+  })
 
   it('explicitly classifies every bundled skill exactly once', async () => {
     const exportable = [
@@ -37,9 +48,7 @@ describe('skill export policy', () => {
       await fs.readFile(new URL(`${entry.name}/SKILL.md`, resources), 'utf8')
       folders.push(entry.name)
     }
-    expect(
-      exportable.filter((name) => (CHERRY_RUNTIME_ONLY_BUILTIN_SKILLS as readonly string[]).includes(name))
-    ).toEqual([])
-    expect(folders.sort()).toEqual([...exportable, ...CHERRY_RUNTIME_ONLY_BUILTIN_SKILLS].sort())
+    expect(exportable.filter((name) => (RUNTIME_ONLY_BUILTIN_SKILLS as readonly string[]).includes(name))).toEqual([])
+    expect(folders.sort()).toEqual([...exportable, ...RUNTIME_ONLY_BUILTIN_SKILLS].sort())
   })
 })

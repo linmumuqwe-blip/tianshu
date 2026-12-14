@@ -2,20 +2,16 @@ import { CallToolResultSchema } from '@modelcontextprotocol/core'
 import { getToolName, isToolUIPart } from 'ai'
 
 import { GENERATE_IMAGE_TOOL_NAME, generateImageOutputSchema } from '@shared/ai/builtinTools'
+import { builtinToolWireNames } from '@shared/ai/mcpServerIds'
 import { isDeferredToolOutput } from '@shared/ai/transport'
 import type { CherryMessagePart } from '@shared/data/types/message'
 
 import { buildToolResponseFromPart } from '../toolResponse'
 
-const CHERRY_MCP_GENERATE_IMAGE_TOOL_NAME = `mcp__cherry-tools__${GENERATE_IMAGE_TOOL_NAME}`
-const PI_MCP_GENERATE_IMAGE_TOOL_NAME = `mcp__cherry_tools__${GENERATE_IMAGE_TOOL_NAME}`
+const BUILTIN_GENERATE_IMAGE_TOOL_NAMES = builtinToolWireNames(GENERATE_IMAGE_TOOL_NAME)
 
 export function isGenerateImageToolName(toolName: string): boolean {
-  return (
-    toolName === GENERATE_IMAGE_TOOL_NAME ||
-    toolName === CHERRY_MCP_GENERATE_IMAGE_TOOL_NAME ||
-    toolName === PI_MCP_GENERATE_IMAGE_TOOL_NAME
-  )
+  return toolName === GENERATE_IMAGE_TOOL_NAME || BUILTIN_GENERATE_IMAGE_TOOL_NAMES.includes(toolName)
 }
 
 export function parseGeneratedImageOutput(response: unknown) {

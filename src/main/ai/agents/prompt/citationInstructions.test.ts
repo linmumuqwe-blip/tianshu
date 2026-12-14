@@ -9,9 +9,9 @@ describe('buildCitationInstructions', () => {
   it('names the lookup tools in the runtime call form', () => {
     const prompt = buildCitationInstructions(ref, true)
 
-    expect(prompt).toContain('<cherry-tools/web_search> / <cherry-tools/web_fetch>')
-    expect(prompt).toContain('<cherry-tools/kb_search> / <cherry-tools/kb_read>')
-    expect(prompt).not.toContain('mcp__cherry-tools__')
+    expect(prompt).toContain('<tianshu-tools/web_search> / <tianshu-tools/web_fetch>')
+    expect(prompt).toContain('<tianshu-tools/kb_search> / <tianshu-tools/kb_read>')
+    expect(prompt).not.toContain('mcp__tianshu-tools__')
   })
 
   it('names only the lookups the Agent can call, and nothing when it can call none', () => {
@@ -19,7 +19,7 @@ describe('buildCitationInstructions', () => {
       (server, tool) => (tool === 'web_search' ? ref(server, tool) : undefined),
       false
     )
-    expect(prompt).toContain('<cherry-tools/web_search>')
+    expect(prompt).toContain('<tianshu-tools/web_search>')
     expect(prompt).not.toContain('web_fetch')
     expect(buildCitationInstructions(() => undefined, false)).toBeUndefined()
   })

@@ -1,10 +1,10 @@
 ---
-name: cherry-browser
+name: tianshu-browser
 description: 'Control the user''s visible Agent browser: navigate, click, type, screenshot, debug. Needs the Browser setting.'
-version: 2.0.0
+version: 2.1.0
 ---
 
-# Cherry Browser
+# 天枢 Browser
 
 Use the live Automation REPL (`automation_repl` in chat, `automation` server's `js`
 in Agent sessions; runtime names may differ). It works without Code Mode and controls

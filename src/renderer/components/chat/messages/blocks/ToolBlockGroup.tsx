@@ -27,6 +27,7 @@ import type { MessagePartRows } from '@renderer/utils/message/messagePartRows'
 import { SESSION_CREATE_TOOL_NAME } from '@shared/ai/agentSessionDelivery'
 import { PROVIDER_WEB_SEARCH_TOOL_NAME } from '@shared/ai/builtinTools'
 import { getExternalToolDisplayTitle } from '@shared/ai/externalTool'
+import { builtinToolWireName, normalizeBuiltinToolName } from '@shared/ai/mcpServerIds'
 import type { CherryMessagePart } from '@shared/data/types/message'
 
 import { useMessageDisclosureState } from '../hooks/useMessageDisclosureState'
@@ -88,7 +89,7 @@ function getToolHeaderCandidateKey(candidate: ToolHeaderCandidate): string {
 
 const TOOL_GROUP_ICON_BY_NAME: Record<string, LucideIcon> = {
   [SESSION_CREATE_TOOL_NAME]: GitBranchPlus,
-  [`mcp__cherry-tools__${SESSION_CREATE_TOOL_NAME}`]: GitBranchPlus,
+  [builtinToolWireName(SESSION_CREATE_TOOL_NAME)]: GitBranchPlus,
   [AgentToolsType.Agent]: Sparkles,
   [AgentToolsType.Bash]: SquareTerminal,
   [AgentToolsType.BashOutput]: SquareTerminal,
@@ -258,7 +259,9 @@ function getMcpToolGroupPresentation(
 
 export function getToolGroupIcon(tool: ToolGroupTool | undefined, toolArguments?: unknown): LucideIcon {
   return (
-    (tool && TOOL_GROUP_ICON_BY_NAME[tool.name]) || getMcpToolGroupPresentation(tool, toolArguments)?.icon || Wrench
+    (tool && TOOL_GROUP_ICON_BY_NAME[normalizeBuiltinToolName(tool.name)]) ||
+    getMcpToolGroupPresentation(tool, toolArguments)?.icon ||
+    Wrench
   )
 }
 

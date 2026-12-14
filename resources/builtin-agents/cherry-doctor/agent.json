@@ -23,8 +23,8 @@
     "AskUserQuestion",
     "subagent",
     "create_goal",
-    "mcp__cherry-tools__web_search",
-    "mcp__cherry-tools__web_fetch"
+    "mcp__tianshu-tools__web_search",
+    "mcp__tianshu-tools__web_fetch"
   ],
   "configuration": {
     "avatar": "🩺",
@@ -34,6 +34,6 @@
     "env_vars": {}
   },
   "skills": [
-    "cherry-assistant-guide"
+    "tianshu-guide"
   ]
 }

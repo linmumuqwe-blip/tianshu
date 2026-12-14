@@ -2282,7 +2282,7 @@ describe('MessagePartsRenderer', () => {
       renderParts([
         {
           type: 'dynamic-tool',
-          toolName: 'mcp__cherry-tools__web_search',
+          toolName: 'mcp__tianshu-tools__web_search',
           toolCallId: 'search-1',
           state: 'output-available',
           input: { query: 'q' },
@@ -2299,8 +2299,8 @@ describe('MessagePartsRenderer', () => {
               ],
               metadata: {
                 type: 'mcp',
-                serverName: 'cherry-tools',
-                serverId: 'cherry-tools'
+                serverName: 'tianshu-tools',
+                serverId: 'tianshu-tools'
               }
             }
           }
@@ -2488,7 +2488,7 @@ describe('MessagePartsRenderer', () => {
           {
             type: 'dynamic-tool',
             toolCallId: 'report',
-            toolName: 'mcp__cherry-tools__report_artifacts',
+            toolName: 'mcp__tianshu-tools__report_artifacts',
             state: 'output-available',
             input: {
               summary: 'Created final outputs',
@@ -2560,7 +2560,7 @@ describe('MessagePartsRenderer', () => {
           {
             type: 'dynamic-tool',
             toolCallId: 'report-1',
-            toolName: 'mcp__cherry-tools__report_artifacts',
+            toolName: 'mcp__tianshu-tools__report_artifacts',
             state: 'output-available',
             input: { artifacts: [{ path: 'dist/final.html' }] },
             output: { ok: true }
@@ -2928,7 +2928,7 @@ describe('MessagePartsRenderer', () => {
             input: { title: 'Research session' },
             output: {
               content: JSON.stringify({ ok: true, sessionId: 'session-research' }),
-              metadata: { type: 'mcp', serverId: 'cherry-tools', serverName: 'cherry-tools' }
+              metadata: { type: 'mcp', serverId: 'tianshu-tools', serverName: 'tianshu-tools' }
             }
           },
           { type: 'text', text: 'The new session is ready.' }
@@ -2958,7 +2958,7 @@ describe('MessagePartsRenderer', () => {
           ...toolPart('read-session', 'output-available', 'session_read'),
           callProviderMetadata: {
             cherry: {
-              tool: { name: 'session_read', type: 'mcp', serverId: 'cherry-tools', serverName: 'cherry-tools' }
+              tool: { name: 'session_read', type: 'mcp', serverId: 'tianshu-tools', serverName: 'tianshu-tools' }
             }
           },
           output: {

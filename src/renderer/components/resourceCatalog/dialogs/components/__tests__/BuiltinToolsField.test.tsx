@@ -17,7 +17,9 @@ vi.mock('@renderer/services/mainWindowNavigation', () => ({ openSettingsTab: vi.
 const INACTIVE = 'library.config.tools.inactive_badge'
 const SEARCH = 'agent.tools.builtin.CherryKbSearch.label'
 const MANAGE = 'agent.tools.builtin.CherryKbManage.label'
-const SEARCH_ID = 'mcp__cherry-tools__kb_search'
+const SEARCH_ID = 'mcp__tianshu-tools__kb_search'
+// Saved by builds that predate the server rename; still recognized so the switch stays off.
+const LEGACY_SEARCH_ID = 'mcp__cherry-tools__kb_search'
 
 function Harness({ initial = [], hasKnowledgeScope = false }: { initial?: string[]; hasKnowledgeScope?: boolean }) {
   const [disabledTools, setDisabledTools] = useState(initial)
@@ -75,15 +77,18 @@ describe('BuiltinToolsField', () => {
     expect(search).toBeChecked()
   })
 
-  it('shows a saved Search restriction only while a knowledge base is bound', () => {
-    const { rerender } = render(<Harness hasKnowledgeScope initial={[SEARCH_ID]} />)
-    expect(screen.getByRole('switch', { name: SEARCH })).not.toBeChecked()
-    expect(screen.getByRole('switch', { name: MANAGE })).toBeChecked()
+  it.each([SEARCH_ID, LEGACY_SEARCH_ID])(
+    'shows a saved Search restriction %s while a knowledge base is bound',
+    (savedId) => {
+      const { rerender } = render(<Harness hasKnowledgeScope initial={[savedId]} />)
+      expect(screen.getByRole('switch', { name: SEARCH })).not.toBeChecked()
+      expect(screen.getByRole('switch', { name: MANAGE })).toBeChecked()
 
-    rerender(<Harness initial={[SEARCH_ID]} />)
-    expect(screen.queryByRole('switch', { name: SEARCH })).not.toBeInTheDocument()
-    expect(screen.queryByRole('switch', { name: MANAGE })).not.toBeInTheDocument()
-  })
+      rerender(<Harness initial={[savedId]} />)
+      expect(screen.queryByRole('switch', { name: SEARCH })).not.toBeInTheDocument()
+      expect(screen.queryByRole('switch', { name: MANAGE })).not.toBeInTheDocument()
+    }
+  )
 
   it('opts browser control out of an Agent through disabledTools while the feature is on globally', async () => {
     const user = userEvent.setup()

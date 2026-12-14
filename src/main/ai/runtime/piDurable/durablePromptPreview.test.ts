@@ -180,14 +180,14 @@ describe('previewAgentSystemPrompt', () => {
 
   it('uses the deferred call form in a draft preview and omits disabled tools', async () => {
     const preview = await previewAgentSystemPrompt(
-      draft({ disabledTools: ['codemode', 'mcp__cherry-tools__agent_create'] })
+      draft({ disabledTools: ['codemode', 'mcp__tianshu-tools__agent_create'] })
     )
 
     const config = block(preview, 'config_tools')?.text
-    expect(config).toContain('`mcp__cherry_tools__assistant_create`')
+    expect(config).toContain('`mcp__tianshu_tools__assistant_create`')
     expect(config).toContain('`tool_search`')
     expect(config).not.toContain('agent_create')
-    expect(block(preview, 'report_artifacts')?.text).toContain('`mcp__cherry_tools__report_artifacts`')
+    expect(block(preview, 'report_artifacts')?.text).toContain('`mcp__tianshu_tools__report_artifacts`')
   })
 
   it('reproduces what the runtime sends for a saved Agent, with its instructions in the editable slot', async () => {
@@ -307,7 +307,7 @@ describe('previewAgentSystemPrompt', () => {
           agentDataPath,
           effectiveLanguage: 'English',
           channelLinked: false,
-          disabledTools: new Set(['mcp__cherry_tools__web_search', 'mcp__cherry_tools__web_fetch']),
+          disabledTools: new Set(['mcp__tianshu_tools__web_search', 'mcp__tianshu_tools__web_fetch']),
           knowledgeBaseScope: [],
           skillPaths: []
         })
@@ -394,15 +394,15 @@ describe('previewAgentSystemPrompt', () => {
       ).instructions
 
     const withCodemode = await instructions([])
-    const withoutCodemode = await instructions(['codemode', 'mcp__cherry_tools__config_update'])
+    const withoutCodemode = await instructions(['codemode', 'mcp__tianshu_tools__config_update'])
     const unreachable = await instructions(['codemode', 'tool_search'])
 
-    expect(withCodemode).toContain('`await tools.mcp__cherry_tools__agent_create({ ... })`')
+    expect(withCodemode).toContain('`await tools.mcp__tianshu_tools__agent_create({ ... })`')
     expect(withoutCodemode).toContain('load them with `tool_search` first')
-    expect(withoutCodemode).toContain('`mcp__cherry_tools__agent_create`')
+    expect(withoutCodemode).toContain('`mcp__tianshu_tools__agent_create`')
     expect(withoutCodemode).not.toContain('codemode')
     expect(withoutCodemode).not.toContain('config_update')
-    expect(unreachable).not.toContain('mcp__cherry_tools__')
+    expect(unreachable).not.toContain('mcp__tianshu_tools__')
   })
 
   // Catches Context Usage listing a skill's file as loaded while the Agent's own text was sent instead.

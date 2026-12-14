@@ -25,12 +25,13 @@ vi.mock('../asar', () => ({
   toAsarUnpackedPath: vi.fn((filePath: string) => filePath)
 }))
 
-const { mockSyncBuiltinSkill } = vi.hoisted(() => ({
-  mockSyncBuiltinSkill: vi.fn()
+const { mockSyncBuiltinSkill, mockUninstallBuiltinSkill } = vi.hoisted(() => ({
+  mockSyncBuiltinSkill: vi.fn(),
+  mockUninstallBuiltinSkill: vi.fn()
 }))
 
 vi.mock('@main/ai/skills/SkillService', () => ({
-  skillService: { syncBuiltinSkill: mockSyncBuiltinSkill }
+  skillService: { syncBuiltinSkill: mockSyncBuiltinSkill, uninstallBuiltinSkill: mockUninstallBuiltinSkill }
 }))
 
 // Matches the stub in tests/main.setup.ts → mockApplicationFactory().getPath
@@ -38,6 +39,7 @@ const resourceSkillsPath = path.resolve('/mock/feature.agents.skills.builtin')
 beforeEach(() => {
   vi.clearAllMocks()
   mockSyncBuiltinSkill.mockResolvedValue(false)
+  mockUninstallBuiltinSkill.mockResolvedValue(false)
 })
 
 afterEach(() => {
@@ -64,6 +66,29 @@ describe('installBuiltinSkills', () => {
     await installBuiltinSkills()
 
     expect(mockSyncBuiltinSkill).not.toHaveBeenCalled()
+  })
+
+  it('retires the builtin rows a skill rename left behind', async () => {
+    vi.mocked(fs.access).mockResolvedValueOnce(undefined)
+    vi.mocked(fs.readdir).mockResolvedValueOnce([{ name: 'tianshu-browser', isDirectory: () => true }] as any)
+
+    await installBuiltinSkills()
+
+    expect(mockUninstallBuiltinSkill.mock.calls).toEqual([
+      ['cherry-browser', null],
+      ['cherry-computer', null],
+      ['cherry-tool-guide', null]
+    ])
+  })
+
+  it('keeps retiring after one removal fails', async () => {
+    vi.mocked(fs.access).mockResolvedValueOnce(undefined)
+    vi.mocked(fs.readdir).mockResolvedValueOnce([])
+    mockUninstallBuiltinSkill.mockRejectedValueOnce(new Error('locked'))
+
+    await installBuiltinSkills()
+
+    expect(mockUninstallBuiltinSkill).toHaveBeenCalledTimes(3)
   })
 
   it('should skip non-directory entries', async () => {

@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 
 import { Button, Tooltip } from '@cherrystudio/ui'
 import { AGENT_DELEGATE_TOOL_NAME } from '@shared/ai/agentSessionDelivery'
+import { isBuiltinToolWireName } from '@shared/ai/mcpServerIds'
 import { CONVERSATION_ROUTES } from '@shared/utils/conversationRoute'
 
 import { useOptionalMessageListActions } from '../MessageListProvider'
@@ -40,9 +41,8 @@ function SessionToolResultCards({ toolResponse }: { toolResponse: ToolResponseLi
   const actions = useOptionalMessageListActions()
 
   if (
-    [AGENT_DELEGATE_TOOL_NAME, `mcp__cherry-tools__${AGENT_DELEGATE_TOOL_NAME}`].includes(
-      resolvedToolResponse.tool.name
-    )
+    resolvedToolResponse.tool.name === AGENT_DELEGATE_TOOL_NAME ||
+    isBuiltinToolWireName(resolvedToolResponse.tool.name, AGENT_DELEGATE_TOOL_NAME)
   )
     return <AgentDelegationCard output={resolvedToolResponse.response} />
 
@@ -65,9 +65,9 @@ function SessionToolResultCards({ toolResponse }: { toolResponse: ToolResponseLi
               <MousePointerClick aria-hidden="true" size={16} strokeWidth={1.8} />
             </span>
             <div className="flex min-w-0 flex-1 items-baseline gap-2">
-              <span className="shrink-0 text-muted-foreground text-sm">{label}</span>
+              <span className="shrink-0 text-sm text-muted-foreground">{label}</span>
               <Tooltip content={targetLabel} classNames={{ placeholder: 'min-w-0' }}>
-                <span className="block truncate font-medium text-foreground text-sm">{targetLabel}</span>
+                <span className="block truncate text-sm font-medium text-foreground">{targetLabel}</span>
               </Tooltip>
             </div>
             {actions?.navigateToRoute ? (

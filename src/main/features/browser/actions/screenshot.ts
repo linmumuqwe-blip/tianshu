@@ -98,7 +98,7 @@ export async function captureScreenshot(
   // An isolated world reads native DPR without trusting overrides made by page scripts.
   const world = await session.send(
     'Page.createIsolatedWorld',
-    { frameId: session.mainFrameId, worldName: 'cherry-browser-screenshot' },
+    { frameId: session.mainFrameId, worldName: 'tianshu-browser-screenshot' },
     commands
   )
   const { result } = await session.send(

@@ -10,6 +10,7 @@
  * and the renderer's tool metadata, which still coexist until those call sites are ported.
  */
 
+import { BUILTIN_TOOLS_SERVER_ID, builtinToolWireName } from '../mcpServerIds'
 import type { ClaudeToolDescriptor } from './toolRules'
 
 export type ClaudeToolCategory = 'shell' | 'file' | 'search' | 'orchestration' | 'media' | 'context'
@@ -36,7 +37,7 @@ export interface ClaudeToolDescriptorDef {
   /** Other tools this one requires — if any is disabled, this tool is disabled too (transitively). */
   dependsOn?: readonly string[]
   /** Set for in-process MCP tools — the server hosting this tool (drives injection). */
-  mcpServer?: 'cherry-tools' | 'agent-memory' | 'skills'
+  mcpServer?: typeof BUILTIN_TOOLS_SERVER_ID | 'agent-memory' | 'skills'
   /** Tool is unavailable unless the agent has at least one bound knowledge base. */
   requiresKnowledgeScope?: true
   /** The tool cannot complete meaningfully without a live user's response. */
@@ -251,7 +252,7 @@ const CLAUDE_TOOL_REGISTRY = {
   },
 
   // ── context (external / persistent context) ──────────────────────
-  // Native Web* are replaced by the cherry-tools equivalents below.
+  // Native Web* are replaced by the builtin tool server equivalents below.
   WebSearch: {
     name: 'WebSearch',
     category: 'context',
@@ -266,106 +267,106 @@ const CLAUDE_TOOL_REGISTRY = {
   },
 
   // ── in-process MCP tools ─────────────────────────────────────────
-  // cherry-tools (always injected today)
+  // builtin tools server (always injected today)
   CherryWebSearch: {
-    name: 'mcp__cherry-tools__web_search',
+    name: builtinToolWireName('web_search'),
     category: 'context',
     exposure: 'user',
     description: 'Searches the web via your configured provider',
-    mcpServer: 'cherry-tools'
+    mcpServer: BUILTIN_TOOLS_SERVER_ID
   },
   CherryWebFetch: {
-    name: 'mcp__cherry-tools__web_fetch',
+    name: builtinToolWireName('web_fetch'),
     category: 'context',
     exposure: 'user',
     description: 'Fetches and reads a web page',
-    mcpServer: 'cherry-tools'
+    mcpServer: BUILTIN_TOOLS_SERVER_ID
   },
   CherryKbSearch: {
-    name: 'mcp__cherry-tools__kb_search',
+    name: builtinToolWireName('kb_search'),
     category: 'context',
     exposure: 'user',
     description: 'Searches your knowledge bases',
-    mcpServer: 'cherry-tools',
+    mcpServer: BUILTIN_TOOLS_SERVER_ID,
     requiresKnowledgeScope: true
   },
   // Lists the bases, or outlines one base's structure when given a baseId. No separate toggle, but it
   // follows the visible "Knowledge Search" toggle (dependsOn kb_search): disabling search also revokes
   // browsing, so the user-facing toggle honestly covers all knowledge-base read access.
   CherryKbList: {
-    name: 'mcp__cherry-tools__kb_list',
+    name: builtinToolWireName('kb_list'),
     category: 'context',
     exposure: 'internal',
     description: 'Lists your knowledge bases, or outlines one base’s structure',
-    dependsOn: ['mcp__cherry-tools__kb_search'],
-    mcpServer: 'cherry-tools',
+    dependsOn: [builtinToolWireName('kb_search')],
+    mcpServer: BUILTIN_TOOLS_SERVER_ID,
     requiresKnowledgeScope: true
   },
   // Deep-read tool (infrastructure the agent reaches for after a search) — internal, no separate
   // toggle. It returns whole documents (more than kb_search's chunks), so it follows the visible
   // "Knowledge Search" toggle (dependsOn kb_search): disabling search also revokes document reads.
   CherryKbRead: {
-    name: 'mcp__cherry-tools__kb_read',
+    name: builtinToolWireName('kb_read'),
     category: 'context',
     exposure: 'internal',
     description: 'Reads a knowledge base document, or greps within it',
-    dependsOn: ['mcp__cherry-tools__kb_search'],
-    mcpServer: 'cherry-tools',
+    dependsOn: [builtinToolWireName('kb_search')],
+    mcpServer: BUILTIN_TOOLS_SERVER_ID,
     requiresKnowledgeScope: true
   },
   // The one mutating KB tool (add/delete/refresh sources) — exposed as its own toggle so the user
   // can see and disable write access; it still requires per-call approval at runtime.
   CherryKbManage: {
-    name: 'mcp__cherry-tools__kb_manage',
+    name: builtinToolWireName('kb_manage'),
     category: 'context',
     exposure: 'user',
     description: 'Adds, deletes, or refreshes knowledge base documents',
-    mcpServer: 'cherry-tools',
+    mcpServer: BUILTIN_TOOLS_SERVER_ID,
     requiresKnowledgeScope: true
   },
   // Converts a local document (pdf/office/epub/csv/…) the ordinary text tools cannot read. Its own
   // toggle because it reads local files outside the workspace, so disabling Read must not leave a
   // second, unrelated door open.
   CherryToMarkdown: {
-    name: 'mcp__cherry-tools__to_markdown',
+    name: builtinToolWireName('to_markdown'),
     category: 'file',
     exposure: 'user',
     description: 'Markdown is easier for the agent to read',
-    mcpServer: 'cherry-tools'
+    mcpServer: BUILTIN_TOOLS_SERVER_ID
   },
-  // agent autonomy / channels (hosted by cherry-tools). notify needs a connected channel to do anything.
+  // agent autonomy / channels (hosted by the builtin tools server). notify needs a connected channel to do anything.
   CherryCron: {
-    name: 'mcp__cherry-tools__cron',
+    name: builtinToolWireName('cron'),
     category: 'orchestration',
     exposure: 'user',
     description: 'Manages the in-app scheduler',
-    mcpServer: 'cherry-tools'
+    mcpServer: BUILTIN_TOOLS_SERVER_ID
   },
   // notify is user-exposed and NOT channel-gated: it self-degrades at call time (reports "no connected
   // channels") when the agent has none — see cherryAutonomyTools.ts sendNotification. Do not re-add a
   // channel enable-predicate, or an agent can't notify in the same run it uses config to add its first channel.
   CherryNotify: {
-    name: 'mcp__cherry-tools__notify',
+    name: builtinToolWireName('notify'),
     category: 'orchestration',
     exposure: 'user',
     description: 'Sends a notification through a connected channel',
-    mcpServer: 'cherry-tools'
+    mcpServer: BUILTIN_TOOLS_SERVER_ID
   },
   CherryConfig: {
-    name: 'mcp__cherry-tools__config',
+    name: builtinToolWireName('config'),
     category: 'orchestration',
     exposure: 'user',
     description: 'Inspects and manages this agent configuration and channels',
-    mcpServer: 'cherry-tools'
+    mcpServer: BUILTIN_TOOLS_SERVER_ID
   },
-  // media (image generation). Hosted by cherry-tools; requires per-call approval and returns a
+  // media (image generation). Hosted by the builtin tools server; requires per-call approval and returns a
   // "configure a painting model" note at runtime when none is set (see builtinToolPolicy.ts).
   CherryGenerateImage: {
-    name: 'mcp__cherry-tools__generate_image',
+    name: builtinToolWireName('generate_image'),
     category: 'media',
     exposure: 'user',
     description: 'Generates an image from a text prompt using your configured painting model',
-    mcpServer: 'cherry-tools'
+    mcpServer: BUILTIN_TOOLS_SERVER_ID
   },
   // agent-memory (cross-session memory)
   AgentMemory: {
@@ -450,16 +451,16 @@ export interface ClaudeUserFacingTool {
 
 /** Friendly labels for MCP wire tools whose `name` is an opaque `mcp__server__wire` id. */
 const MCP_TOOL_LABELS: Record<string, string> = {
-  'mcp__cherry-tools__web_search': 'Web Search',
-  'mcp__cherry-tools__web_fetch': 'Web Fetch',
-  'mcp__cherry-tools__kb_search': 'Knowledge Search',
-  'mcp__cherry-tools__kb_manage': 'Manage Knowledge',
-  'mcp__cherry-tools__to_markdown': 'File to Markdown',
+  [builtinToolWireName('web_search')]: 'Web Search',
+  [builtinToolWireName('web_fetch')]: 'Web Fetch',
+  [builtinToolWireName('kb_search')]: 'Knowledge Search',
+  [builtinToolWireName('kb_manage')]: 'Manage Knowledge',
+  [builtinToolWireName('to_markdown')]: 'File to Markdown',
   'mcp__agent-memory__memory': 'Memory',
-  'mcp__cherry-tools__cron': 'Scheduler',
-  'mcp__cherry-tools__notify': 'Notify',
-  'mcp__cherry-tools__config': 'Configuration',
-  'mcp__cherry-tools__generate_image': 'Generate Image'
+  [builtinToolWireName('cron')]: 'Scheduler',
+  [builtinToolWireName('notify')]: 'Notify',
+  [builtinToolWireName('config')]: 'Configuration',
+  [builtinToolWireName('generate_image')]: 'Generate Image'
 }
 
 /**

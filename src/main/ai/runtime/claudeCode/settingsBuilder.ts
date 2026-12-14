@@ -65,6 +65,7 @@ import { isLinux } from '@main/core/platform'
 import { t } from '@main/i18n'
 import { AGENT_RUNTIME_CAPABILITIES } from '@shared/ai/agentRuntimeCapabilities'
 import { claudeToolRequiresUserInteraction } from '@shared/ai/claudecode/toolRegistry'
+import { builtinToolsServerIds, isBuiltinToolsServerId } from '@shared/ai/mcpServerIds'
 import type { AgentEntity } from '@shared/data/api/schemas/agents'
 import type { AgentSessionEntity } from '@shared/data/api/schemas/agentSessions'
 import type { InstalledSkill } from '@shared/data/api/schemas/skills'
@@ -1055,7 +1056,14 @@ function isToolDisallowed(toolName: string, disallowedTools: readonly string[]):
   if (serverSeparator === -1) return false
 
   const serverRule = toolName.slice(0, serverSeparator)
-  return disallowedTools.some((rule) => rule === 'mcp__*' || rule === serverRule || rule === `${serverRule}__*`)
+  // A rule written against the builtin server's old id (`mcp__cherry-tools`) still means the
+  // server we mount today, so match every id it has been known by.
+  const serverRules = isBuiltinToolsServerId(serverRule.slice('mcp__'.length))
+    ? builtinToolsServerIds().map((id) => `mcp__${id}`)
+    : [serverRule]
+  return disallowedTools.some(
+    (rule) => rule === 'mcp__*' || serverRules.some((server) => rule === server || rule === `${server}__*`)
+  )
 }
 
 export function adjustAllowedToolsForMcp(

@@ -230,8 +230,8 @@ describe('launch model binding', () => {
     const binding = (await bindLaunchModel(config('codex'), {}, { terminal: false }))!
     const overrides = binding.args.filter((_, index) => binding.args[index - 1] === '-c')
     expect(overrides).toContain(`model='${ADDRESS}'`)
-    expect(overrides).toContain(`model_providers.cherry-studio.base_url='${credential.baseUrl}/v1'`)
-    expect(overrides).toContain("model_providers.cherry-studio.env_key='CHERRY_STUDIO_API_KEY'")
+    expect(overrides).toContain(`model_providers.tianshu.base_url='${credential.baseUrl}/v1'`)
+    expect(overrides).toContain("model_providers.tianshu.env_key='CHERRY_STUDIO_API_KEY'")
     expect(binding.args.join(' ')).not.toContain(credential.apiKey)
     expect(binding.env).toEqual({ CHERRY_STUDIO_API_KEY: credential.apiKey })
     expect(binding.contextWindow).toBe(32000)

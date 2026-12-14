@@ -5,6 +5,7 @@ import { Button, Tooltip } from '@cherrystudio/ui'
 import { cn } from '@renderer/utils/style'
 import { SESSION_CREATE_TOOL_NAME, SESSION_SEND_TOOL_NAME } from '@shared/ai/agentSessionDelivery'
 import { type ExternalToolPresentation, readExternalTool } from '@shared/ai/externalTool'
+import { isBuiltinToolWireName } from '@shared/ai/mcpServerIds'
 import { isDeferredToolOutput, isPersistedToolOutput } from '@shared/ai/transport'
 
 import { useOptionalMessageListActions } from '../../MessageListProvider'
@@ -94,10 +95,10 @@ function AgentToolCallCardContent({
   const renderedItem = externalTool
     ? getExternalToolDisclosure({ tool: externalTool, output: output ?? externalTool.rawOutput, toolCallId })
     : isCherrySessionTool &&
-        (toolName === SESSION_CREATE_TOOL_NAME || toolName === `mcp__cherry-tools__${SESSION_CREATE_TOOL_NAME}`)
+        (toolName === SESSION_CREATE_TOOL_NAME || isBuiltinToolWireName(toolName, SESSION_CREATE_TOOL_NAME))
       ? SessionCreateTool({ input, output, hasError, isStreaming, status })
       : isCherrySessionTool &&
-          (toolName === SESSION_SEND_TOOL_NAME || toolName === `mcp__cherry-tools__${SESSION_SEND_TOOL_NAME}`)
+          (toolName === SESSION_SEND_TOOL_NAME || isBuiltinToolWireName(toolName, SESSION_SEND_TOOL_NAME))
         ? SessionSendTool({ input, output, hasError, isStreaming, status })
         : isValidAgentToolsType(toolName)
           ? renderTool(toolName, input ?? {}, output, hasError)
@@ -188,7 +189,7 @@ function AgentToolCallCardContent({
           <div className="flex min-w-0 items-center gap-1.5">
             <div className="min-w-0">{renderedItem.label}</div>
             {externalTool?.turnEnded ? (
-              <span className="text-muted-foreground text-xs">{t('local_agents.tool_result_unknown')}</span>
+              <span className="text-xs text-muted-foreground">{t('local_agents.tool_result_unknown')}</span>
             ) : (
               status &&
               (status !== 'done' || hasError || openFlowOnClick) && (

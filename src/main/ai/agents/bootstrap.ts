@@ -1,3 +1,6 @@
+import { CONFIG_TOOL_NAME } from '@shared/ai/builtinTools'
+import { builtinToolWireName } from '@shared/ai/mcpServerIds'
+
 /**
  * Bootstrap instructions are embedded rather than written to disk. Agents with
  * a configured System Prompt only personalize its presentation; legacy Agents
@@ -10,8 +13,8 @@
 export function buildBootstrapInstructions(
   hasAgentInstructions: boolean,
   agentName?: string | null,
-  /** How the runtime calls the Cherry `config` tool, already formatted (backticks included). */
-  configTool = '`mcp__cherry-tools__config`'
+  /** How the runtime calls the builtin `config` tool, already formatted (backticks included). */
+  configTool = `\`${builtinToolWireName(CONFIG_TOOL_NAME)}\``
 ): string {
   const configuredName = agentName?.trim() ? agentName.trim() : null
   const configuredNameGuard = configuredName

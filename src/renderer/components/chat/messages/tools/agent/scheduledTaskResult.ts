@@ -2,11 +2,11 @@ import { isToolUIPart } from 'ai'
 
 import type { McpToolResponse, NormalToolResponse } from '@renderer/types/mcpTool'
 import { CRON_TOOL_NAME } from '@shared/ai/builtinTools'
+import { isBuiltinToolsServerId } from '@shared/ai/mcpServerIds'
 import type { CherryMessagePart } from '@shared/data/types/message'
 
 import { buildToolResponseFromPart } from '../toolResponse'
 
-const CHERRY_TOOLS_SERVER_ID = 'cherry-tools'
 const TASK_WRITE_ACTIONS = new Set(['add', 'update'])
 // saveJob in cherryAutonomyTools reports `Job created:` / `Job updated:` followed by the task JSON.
 const TASK_WRITE_OUTPUT_PATTERN = /^Job (?:created|updated):\s*/
@@ -44,7 +44,7 @@ export function parseScheduledTaskResult(value: unknown): ScheduledTaskResult | 
 
 export function isTaskWriteToolResponse(toolResponse: McpToolResponse | NormalToolResponse): boolean {
   const { tool } = toolResponse
-  if (tool.type !== 'mcp' || !('serverId' in tool) || tool.serverId !== CHERRY_TOOLS_SERVER_ID) return false
+  if (tool.type !== 'mcp' || !('serverId' in tool) || !isBuiltinToolsServerId(tool.serverId)) return false
   if (tool.name !== CRON_TOOL_NAME) return false
   const action = isRecord(toolResponse.arguments) ? toolResponse.arguments.action : undefined
   return typeof action === 'string' && TASK_WRITE_ACTIONS.has(action)

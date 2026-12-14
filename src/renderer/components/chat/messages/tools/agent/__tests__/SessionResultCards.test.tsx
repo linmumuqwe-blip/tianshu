@@ -138,7 +138,7 @@ describe('SessionResultCards', () => {
       status: 'ready',
       purpose: 'preview',
       output: {
-        metadata: { type: 'mcp', serverId: 'cherry-tools' },
+        metadata: { type: 'mcp', serverId: 'tianshu-tools' },
         content: [
           {
             type: 'text',

@@ -18,6 +18,7 @@ import {
   WEB_SEARCH_TOOL_NAME,
   webSearchOutputSchema
 } from '@shared/ai/builtinTools'
+import { isBuiltinToolsServerId } from '@shared/ai/mcpServerIds'
 import type { LivePartPatch, NonTextPartWrite, PartPlacement } from '@shared/ai/messageProjection'
 import {
   type DeferredToolOutput,
@@ -46,7 +47,6 @@ export type PublishedPartPatch<P extends PartPlacement = PartPlacement> =
         | { readonly part: ToolResult; readonly [rendererToolResult]: true }
       ))
 
-const CHERRY_TOOLS_MCP_SERVER = 'cherry-tools'
 const CITABLE_TOOL_NAMES: ReadonlySet<string> = new Set([
   WEB_SEARCH_TOOL_NAME,
   WEB_FETCH_TOOL_NAME,
@@ -134,8 +134,7 @@ function toCitationSkeleton(output: unknown): unknown | undefined {
 
   const metadata = output.metadata
   const toolName = typeof metadata.name === 'string' ? metadata.name : undefined
-  const belongsToCherryTools =
-    metadata.serverId === CHERRY_TOOLS_MCP_SERVER || metadata.serverName === CHERRY_TOOLS_MCP_SERVER
+  const belongsToCherryTools = isBuiltinToolsServerId(metadata.serverId) || isBuiltinToolsServerId(metadata.serverName)
   // Older agent messages predate MCP output names. Their Cherry Tools server id or name plus
   // a citable payload schema is sufficient; the renderer still gates on the part's tool name.
   if (metadata.type !== 'mcp' || !belongsToCherryTools || (toolName && !CITABLE_TOOL_NAMES.has(toolName))) {

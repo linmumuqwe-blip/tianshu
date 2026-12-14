@@ -74,12 +74,13 @@ describe('createClaudeAgentToolPolicySnapshot — live disabledTools', () => {
   })
 
   it('honors disabledTools for notify and config autonomy tools', async () => {
+    // The agent stores the id it saw when the user switched the tool off; that id predates the rename.
     const snapshot = await createClaudeAgentToolPolicySnapshot(
       makeAgent(['mcp__cherry-tools__notify', 'mcp__cherry-tools__config'])
     )
-    expect(snapshot.isDisabled('mcp__cherry-tools__notify')).toBe(true)
-    expect(snapshot.isDisabled('mcp__cherry-tools__config')).toBe(true)
-    expect(snapshot.isDisabled('mcp__cherry-tools__cron')).toBe(false)
+    expect(snapshot.isDisabled('mcp__tianshu-tools__notify')).toBe(true)
+    expect(snapshot.isDisabled('mcp__tianshu-tools__config')).toBe(true)
+    expect(snapshot.isDisabled('mcp__tianshu-tools__cron')).toBe(false)
   })
 
   it('keeps prior MCP descriptors when a later server listing fails', async () => {

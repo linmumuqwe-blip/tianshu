@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto'
 import { CHERRY_MCP_SERVER, toCherryBuiltinRuntimeName } from '@main/ai/toolApproval/builtinToolPolicy'
 import { t } from '@main/i18n'
 import { KB_LIST_TOOL_NAME, KB_READ_TOOL_NAME, KB_SEARCH_TOOL_NAME } from '@shared/ai/builtinTools'
+import { builtinToolWireNames, isBuiltinToolsServerId } from '@shared/ai/mcpServerIds'
 import { normalizePiDisabledToolId } from '@shared/ai/piBuiltinTools'
 import { LEGACY_DSH_TOOL_PREFIX } from '@shared/ai/retiredAgentRuntime'
 import { buildFunctionCallToolName } from '@shared/ai/tools/mcpToolName'
@@ -38,14 +39,20 @@ export function isPiToolDisabled(
   if (!tool) return false
   const serverId = tool.serverId ?? tool.serverName
   const functionCallName = buildFunctionCallToolName(tool.serverName, tool.name)
-  const serverToolName = `mcp__${serverId}__${tool.name}`
-  const serverNamedTool = `mcp__${tool.serverName}__${tool.name}`
+  // Stored policies name the server the session was mounted with; after the builtin server was
+  // renamed, an old policy still says `cherry-tools`, so every historical wire name counts too.
+  const serverToolNames = new Set([
+    `mcp__${serverId}__${tool.name}`,
+    `mcp__${tool.serverName}__${tool.name}`,
+    ...(isBuiltinToolsServerId(serverId) || isBuiltinToolsServerId(tool.serverName)
+      ? builtinToolWireNames(tool.name)
+      : [])
+  ])
+  const isDisabledName = (name: string): boolean =>
+    disabledTools.has(name) || disabledTools.has(`${LEGACY_DSH_TOOL_PREFIX}${name}`)
   return (
-    disabledTools.has(functionCallName) ||
-    disabledTools.has(serverToolName) ||
-    disabledTools.has(`${LEGACY_DSH_TOOL_PREFIX}${functionCallName}`) ||
-    disabledTools.has(`${LEGACY_DSH_TOOL_PREFIX}${serverToolName}`) ||
-    disabledTools.has(`${LEGACY_DSH_TOOL_PREFIX}${serverNamedTool}`) ||
+    isDisabledName(functionCallName) ||
+    [...serverToolNames].some(isDisabledName) ||
     (serverId === CHERRY_MCP_SERVER.CHERRY_TOOLS &&
       (tool.name === KB_LIST_TOOL_NAME || tool.name === KB_READ_TOOL_NAME) &&
       disabledTools.has(toCherryBuiltinRuntimeName(KB_SEARCH_TOOL_NAME)))

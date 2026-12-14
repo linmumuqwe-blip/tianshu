@@ -1,20 +1,23 @@
 import { CallToolResultSchema } from '@modelcontextprotocol/core'
 
 import type { McpToolResponse, NormalToolResponse } from '@renderer/types/mcpTool'
+import { CONFIG_TOOL_NAME } from '@shared/ai/builtinTools'
+import { isBuiltinToolsServerId } from '@shared/ai/mcpServerIds'
+import { builtinToolWireNames } from '@shared/ai/mcpServerIds'
 import { isDeferredToolOutput } from '@shared/ai/transport'
 import type { CherryMessagePart } from '@shared/data/types/message'
 
 import { buildToolResponseFromPart } from './toolResponse'
 
-const CONFIG_TOOL_NAMES = new Set(['config', 'mcp__cherry-tools__config'])
+const CONFIG_TOOL_NAMES = new Set(['config', ...builtinToolWireNames(CONFIG_TOOL_NAME)])
 
 type ChannelConfigToolResponse = McpToolResponse | NormalToolResponse
 
 function isChannelConfigTool(toolResponse: ChannelConfigToolResponse): boolean {
   const { tool } = toolResponse
-  const isCherryTools =
-    ('serverId' in tool && tool.serverId === 'cherry-tools') || tool.name === 'mcp__cherry-tools__config'
-  return tool.type === 'mcp' && isCherryTools && CONFIG_TOOL_NAMES.has(tool.name)
+  const isBuiltinTools =
+    ('serverId' in tool && isBuiltinToolsServerId(tool.serverId)) || CONFIG_TOOL_NAMES.has(tool.name)
+  return tool.type === 'mcp' && isBuiltinTools && CONFIG_TOOL_NAMES.has(tool.name)
 }
 
 export function isChannelAuthQrRequest(toolResponse: ChannelConfigToolResponse): toolResponse is NormalToolResponse {

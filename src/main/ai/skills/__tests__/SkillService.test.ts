@@ -237,7 +237,7 @@ describe('SkillService', () => {
       return agentGlobalSkillService.insert({ name: folderName, folderName, source, contentHash, mirrorEnabled })
     }
 
-    it.each(skillExportPolicy.CHERRY_RUNTIME_ONLY_BUILTIN_SKILLS)(
+    it.each(skillExportPolicy.RUNTIME_ONLY_BUILTIN_SKILLS)(
       'keeps trusted %s internally and saves enabled without an external export',
       async (name) => {
         MockMainPreferenceServiceUtils.setPreferenceValue('agent.skills.external_export.enabled', true)
@@ -252,11 +252,11 @@ describe('SkillService', () => {
       }
     )
 
-    it.each(['find-skills', 'office-transform', 'skill-creator', 'user-skill', 'cherry-browser'])(
+    it.each(['find-skills', 'office-transform', 'skill-creator', 'user-skill', 'tianshu-browser'])(
       'exports and toggles shareable %s',
       async (name) => {
         MockMainPreferenceServiceUtils.setPreferenceValue('agent.skills.external_export.enabled', true)
-        const source = ['user-skill', 'cherry-browser'].includes(name) ? 'local' : 'builtin'
+        const source = ['user-skill', 'tianshu-browser'].includes(name) ? 'local' : 'builtin'
         const skill = await seedExportSkill(name, source)
         await service.linkMirror(name)
         expect(await fs.promises.readFile(path.join(external, name, 'SKILL.md'), 'utf8')).toBe('# Trusted skill')
@@ -270,7 +270,7 @@ describe('SkillService', () => {
     it('removes legacy runtime-only exports idempotently while keeping internal mirrors', async () => {
       MockMainPreferenceServiceUtils.setPreferenceValue('agent.skills.external_export.enabled', true)
       await fs.promises.mkdir(external, { recursive: true })
-      for (const name of skillExportPolicy.CHERRY_RUNTIME_ONLY_BUILTIN_SKILLS) {
+      for (const name of skillExportPolicy.RUNTIME_ONLY_BUILTIN_SKILLS) {
         await seedExportSkill(name)
         await service.linkMirror(name)
         await fs.promises.symlink(path.join(mirror, name), path.join(external, name), isWin ? 'junction' : 'dir')
@@ -292,7 +292,7 @@ describe('SkillService', () => {
         }
         expect((await fs.promises.lstat(path.join(external, 'skill-one'))).isSymbolicLink()).toBe(true)
         await expect(fs.promises.lstat(path.join(external, 'skill-two'))).rejects.toMatchObject({ code: 'ENOENT' })
-        for (const name of skillExportPolicy.CHERRY_RUNTIME_ONLY_BUILTIN_SKILLS) {
+        for (const name of skillExportPolicy.RUNTIME_ONLY_BUILTIN_SKILLS) {
           await expect(fs.promises.lstat(path.join(external, name))).rejects.toMatchObject({ code: 'ENOENT' })
           expect(await fs.promises.readFile(path.join(mirror, name, 'SKILL.md'), 'utf8')).toBe('# Trusted skill')
         }
@@ -303,9 +303,9 @@ describe('SkillService', () => {
       'preserves a user %s at a runtime-only export without conflicts',
       async (kind) => {
         MockMainPreferenceServiceUtils.setPreferenceValue('agent.skills.external_export.enabled', true)
-        const skill = await seedExportSkill('cherry-browser')
+        const skill = await seedExportSkill('tianshu-browser')
         await fs.promises.mkdir(external, { recursive: true })
-        const target = path.join(external, 'cherry-browser')
+        const target = path.join(external, 'tianshu-browser')
         if (kind === 'file') await fs.promises.writeFile(target, 'user file')
         if (kind === 'directory') {
           await fs.promises.mkdir(target)
@@ -323,18 +323,18 @@ describe('SkillService', () => {
 
     it('cleans legacy and broken exports on app disable and restores only shareable skills', async () => {
       MockMainPreferenceServiceUtils.setPreferenceValue('agent.skills.external_export.enabled', true)
-      const builtin = await seedExportSkill('cherry-browser')
+      const builtin = await seedExportSkill('tianshu-browser')
       await service.syncExternalExports()
       await fs.promises.symlink(
-        path.join(mirror, 'cherry-browser'),
-        path.join(external, 'cherry-browser'),
+        path.join(mirror, 'tianshu-browser'),
+        path.join(external, 'tianshu-browser'),
         isWin ? 'junction' : 'dir'
       )
       await fs.promises.symlink(path.join(mirror, 'orphan'), path.join(external, 'orphan'), isWin ? 'junction' : 'dir')
       await fs.promises.writeFile(path.join(external, 'user-file'), 'keep')
       MockMainPreferenceServiceUtils.setPreferenceValue('agent.skills.external_export.enabled', false)
       await service.syncExternalExports()
-      for (const name of ['skill-one', 'cherry-browser', 'orphan']) {
+      for (const name of ['skill-one', 'tianshu-browser', 'orphan']) {
         await expect(fs.promises.lstat(path.join(external, name))).rejects.toMatchObject({ code: 'ENOENT' })
       }
       expect(agentGlobalSkillService.getById(SKILL_ID_1)?.mirrorEnabled).toBe(true)
@@ -343,7 +343,7 @@ describe('SkillService', () => {
       MockMainPreferenceServiceUtils.setPreferenceValue('agent.skills.external_export.enabled', true)
       await service.syncExternalExports()
       expect((await fs.promises.lstat(path.join(external, 'skill-one'))).isSymbolicLink()).toBe(true)
-      await expect(fs.promises.lstat(path.join(external, 'cherry-browser'))).rejects.toMatchObject({ code: 'ENOENT' })
+      await expect(fs.promises.lstat(path.join(external, 'tianshu-browser'))).rejects.toMatchObject({ code: 'ENOENT' })
       expect(await fs.promises.readFile(path.join(external, 'user-file'), 'utf8')).toBe('keep')
     })
 
@@ -390,7 +390,7 @@ describe('SkillService', () => {
       'keeps runtime-only exports absent after a database failure (previous: %s)',
       async (previous) => {
         MockMainPreferenceServiceUtils.setPreferenceValue('agent.skills.external_export.enabled', true)
-        const skill = await seedExportSkill('cherry-browser', 'builtin', previous)
+        const skill = await seedExportSkill('tianshu-browser', 'builtin', previous)
         await service.linkMirror(skill.folderName)
         const competingConnection = new Database(dbh.sqlite.name)
         dbh.sqlite.pragma('busy_timeout = 0')

@@ -231,12 +231,12 @@ describe('buildSystemPrompt — report_artifacts prompt', () => {
   it('appends the report_artifacts prompt to the Claude Code preset with user instructions', async () => {
     const result = await buildSystemPrompt(makeAgent({ instructions: 'Do the task.' }), '/tmp/cwd')
     const text = expectClaudeCodePreset(result)
-    expect(text).toContain('`mcp__cherry-tools__report_artifacts`')
+    expect(text).toContain('`mcp__tianshu-tools__report_artifacts`')
     expect(text).toContain('SOUL_PROMPT')
     expect(text).toContain('Do the task.')
   })
 
-  it.each(['mcp__cherry-tools__report_artifacts', 'mcp__cherry-tools__*', 'mcp__*'])(
+  it.each(['mcp__tianshu-tools__report_artifacts', 'mcp__tianshu-tools__*', 'mcp__*'])(
     'omits reporting instructions when %s disables the tool',
     async (disabled) => {
       const agent = makeAgent({ disabledTools: [disabled] })
@@ -246,10 +246,10 @@ describe('buildSystemPrompt — report_artifacts prompt', () => {
   )
 
   it('keeps an available configuration operation when another is disabled', async () => {
-    const agent = makeAgent({ disabledTools: ['mcp__cherry-tools__agent_create'] })
+    const agent = makeAgent({ disabledTools: ['mcp__tianshu-tools__agent_create'] })
     const text = promptText(await buildSystemPrompt(agent, '/tmp/cwd'))
-    expect(text).toContain('mcp__cherry-tools__assistant_create')
-    expect(text).not.toContain('mcp__cherry-tools__agent_create')
+    expect(text).toContain('mcp__tianshu-tools__assistant_create')
+    expect(text).not.toContain('mcp__tianshu-tools__agent_create')
     expect(text).not.toContain('cherryApprovalExecution')
   })
 
@@ -261,7 +261,7 @@ describe('buildSystemPrompt — report_artifacts prompt', () => {
 
     const text = promptText(await buildSystemPrompt(agent, '/tmp/cwd'))
 
-    expect(text).not.toContain('`mcp__cherry-tools__report_artifacts`')
+    expect(text).not.toContain('`mcp__tianshu-tools__report_artifacts`')
     expect(text).toContain('OVERRIDDEN')
   })
   it('disables the SDK preset while preserving Cherry instructions and the cwd', async () => {

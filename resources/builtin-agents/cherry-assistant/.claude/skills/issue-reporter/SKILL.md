@@ -1,13 +1,13 @@
 ---
 name: issue-reporter
-description: '仅在用户点名 GitHub Issue、Bug Report 或 Feature Request 时使用；未点名 GitHub 的反馈改用 cherry-studio-feedback。'
+description: '仅在用户点名 GitHub Issue、Bug Report 或 Feature Request 时使用；未点名 GitHub 的反馈改用 tianshu-feedback。'
 ---
 
 # Issue Reporter
 
 ## 触发边界
 
-只有用户明确要求提交到 GitHub，才能继续本流程。不得从“提交问题”“反馈”“bug”或“功能建议”推断 GitHub；未明确点名 GitHub 时立即转交 `cherry-studio-feedback`，不得运行 `gh auth status`、搜索仓库或发起任何 GitHub 操作。
+只有用户明确要求提交到 GitHub，才能继续本流程。不得从“提交问题”“反馈”“bug”或“功能建议”推断 GitHub；未明确点名 GitHub 时立即转交 `tianshu-feedback`，不得运行 `gh auth status`、搜索仓库或发起任何 GitHub 操作。
 
 ## 检测 GitHub 登录
 

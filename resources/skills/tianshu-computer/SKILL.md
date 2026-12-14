@@ -1,10 +1,10 @@
 ---
-name: cherry-computer
+name: tianshu-computer
 description: 'Drive native apps via Computer Use: open, inspect, type, click, screenshot. Needs OS permissions; respect user stop.'
-version: 1.0.1
+version: 1.1.0
 ---
 
-# Cherry Computer
+# 天枢 Computer
 
 Use the live Automation REPL (`automation_repl` in chat, `automation` server's `js`
 in Agent sessions; runtime names may differ). Code Mode is not required. The REPL

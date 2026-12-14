@@ -51,9 +51,9 @@ import { listBrowserToolPolicies } from './browserToolPolicy'
 export type BuiltinToolApproval = 'auto' | 'required' | 'delegation'
 export type BuiltinToolBypassApproval = 'lift' | 'enforce'
 
-/** The Cherry-owned MCP servers. Which of them a session mounts is the runtime's call. */
+/** The built-in MCP servers. Which of them a session mounts is the runtime's call. */
 export const CHERRY_MCP_SERVER = {
-  CHERRY_TOOLS: 'cherry-tools',
+  CHERRY_TOOLS: 'tianshu-tools',
   BROWSER: 'browser',
   COMPUTER: 'computer',
   AUTOMATION: 'automation',

@@ -74,7 +74,7 @@ describe('skill export ownership after userData relocation', () => {
     await application.get('PreferenceService').set('agent.skills.external_export.enabled', true)
     const service = new SkillService()
     const libraryRoot = application.getPath('feature.agents.skills')
-    for (const name of ['cherry-browser', 'find-skills']) {
+    for (const name of ['tianshu-browser', 'find-skills']) {
       const library = path.join(libraryRoot, name)
       await fs.mkdir(library, { recursive: true })
       await fs.writeFile(path.join(library, 'SKILL.md'), '# trusted builtin')
@@ -88,8 +88,8 @@ describe('skill export ownership after userData relocation', () => {
       await service.linkMirror(name)
     }
     await fs.symlink(
-      path.join(application.getPath('feature.agents.claude.skills'), 'cherry-browser'),
-      path.join(exports, 'cherry-browser'),
+      path.join(application.getPath('feature.agents.claude.skills'), 'tianshu-browser'),
+      path.join(exports, 'tianshu-browser'),
       isWin ? 'junction' : 'dir'
     )
     await fs.writeFile(path.join(exports, 'user-file'), 'keep file')
@@ -101,14 +101,14 @@ describe('skill export ownership after userData relocation', () => {
     await fs.cp(original, copied, { recursive: true, dereference: true })
     await retargetSkillExports(original, copied)
     profile = copied
-    expect(path.resolve(await fs.readlink(path.join(exports, 'cherry-browser')))).toBe(
-      path.resolve(application.getPath('feature.agents.claude.skills'), 'cherry-browser')
+    expect(path.resolve(await fs.readlink(path.join(exports, 'tianshu-browser')))).toBe(
+      path.resolve(application.getPath('feature.agents.claude.skills'), 'tianshu-browser')
     )
     await service.reconcileSkills()
-    await expect(fs.lstat(path.join(exports, 'cherry-browser'))).rejects.toMatchObject({ code: 'ENOENT' })
+    await expect(fs.lstat(path.join(exports, 'tianshu-browser'))).rejects.toMatchObject({ code: 'ENOENT' })
     expect(
       await fs.readFile(
-        path.join(application.getPath('feature.agents.claude.skills'), 'cherry-browser', 'SKILL.md'),
+        path.join(application.getPath('feature.agents.claude.skills'), 'tianshu-browser', 'SKILL.md'),
         'utf8'
       )
     ).toBe('# trusted builtin')
@@ -117,7 +117,7 @@ describe('skill export ownership after userData relocation', () => {
     await expect(fs.lstat(path.join(exports, 'find-skills'))).rejects.toMatchObject({ code: 'ENOENT' })
     await service.setMirrorEnabled(general.id, true)
     expect(await fs.readFile(path.join(exports, 'find-skills', 'SKILL.md'), 'utf8')).toBe('# trusted builtin')
-    expect(await fs.readFile(path.join(libraryRoot, 'cherry-browser', 'SKILL.md'), 'utf8')).toBe('# trusted builtin')
+    expect(await fs.readFile(path.join(libraryRoot, 'tianshu-browser', 'SKILL.md'), 'utf8')).toBe('# trusted builtin')
     expect(await fs.readFile(path.join(exports, 'user-file'), 'utf8')).toBe('keep file')
     expect(await fs.readFile(path.join(exports, 'user-directory', 'keep'), 'utf8')).toBe('keep directory')
     expect(path.resolve(await fs.readlink(path.join(exports, 'user-link')))).toBe(path.resolve(root))

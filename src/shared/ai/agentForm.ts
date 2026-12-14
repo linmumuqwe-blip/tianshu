@@ -9,6 +9,7 @@ import {
   type AgentPromptOverridesPatch,
   EDITABLE_PROMPT_SECTIONS
 } from '@shared/ai/agentPromptSections'
+import { normalizeBuiltinToolName } from '@shared/ai/mcpServerIds'
 import { normalizePiDisabledToolId } from '@shared/ai/piBuiltinTools'
 import {
   type AgentEntity,
@@ -123,8 +124,10 @@ export function buildInitialAgentFormState(agent?: AgentEntity | null, skillIds:
     mcps: [...(agent?.mcps ?? [])],
     knowledgeBaseIds: [...(agent?.knowledgeBaseIds ?? [])],
     skillIds: [...skillIds],
+    // Canonicalize ids a rename made stale so the next save migrates the stored value instead of
+    // silently re-enabling a tool the user had turned off.
     disabledTools: (agent?.disabledTools ?? []).map((name) =>
-      agent?.type === 'pi-durable' ? normalizePiDisabledToolId(name) : name
+      normalizeBuiltinToolName(agent?.type === 'pi-durable' ? normalizePiDisabledToolId(name) : name)
     ),
     avatar: asString(cfg.avatar),
     permissionMode: asString(cfg.permission_mode),

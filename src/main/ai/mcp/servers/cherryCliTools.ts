@@ -70,7 +70,7 @@ export function registerCliTools(server: McpServer): void {
     CLI_INSTALL_TOOL_NAME,
     {
       description:
-        "Install a CLI using its supported installation method. Code CLI presets install globally; other tools use Cherry's mise environment. Requires user approval.",
+        "Install a CLI using its supported installation method. Code CLI presets install globally; other tools use 天枢's mise environment. Requires user approval.",
       inputSchema: cliInstallInputSchema
     },
     async (definition, ctx) => {

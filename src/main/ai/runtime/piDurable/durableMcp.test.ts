@@ -90,17 +90,17 @@ describe('Durable desktop MCP', () => {
         return serveStdio(() => server, { transport })
       }
     })
-    const bridge = await createDurableMcp({ 'cherry-tools': serve('cherry-tools'), other: serve('other', 'other') })
+    const bridge = await createDurableMcp({ 'tianshu-tools': serve('tianshu-tools'), other: serve('other', 'other') })
     try {
       const deferred = (name: string) => bridge.extension.tools?.find((tool) => tool.name === name)?.deferred
-      expect(deferred('mcp__cherry_tools__core')).toBeUndefined()
-      expect(deferred('mcp__cherry_tools__optional')).toBe(true)
+      expect(deferred('mcp__tianshu_tools__core')).toBeUndefined()
+      expect(deferred('mcp__tianshu_tools__optional')).toBe(true)
       expect(deferred('mcp__other__core')).toBe(true)
 
       // Catches render_ui callable from a script, whose call the message cannot draw.
       const callers = (name: string) => bridge.extension.tools?.find((tool) => tool.name === name)?.callers
-      expect(callers('mcp__cherry_tools__render_ui')).toEqual(['model'])
-      expect(callers('mcp__cherry_tools__core')).toEqual(['model', 'tools'])
+      expect(callers('mcp__tianshu_tools__render_ui')).toEqual(['model'])
+      expect(callers('mcp__tianshu_tools__core')).toEqual(['model', 'tools'])
       expect(callers('mcp__other__render_ui')).toEqual(['model', 'tools'])
     } finally {
       await bridge.close()

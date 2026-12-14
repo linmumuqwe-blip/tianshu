@@ -132,7 +132,7 @@ export function createSkillsServer(agentId: string, sessionId?: string): McpServ
 
   if (sessionId) {
     const identity = {
-      server_id: z.string().min(1).describe('The Cherry-assigned server ID returned by list_mcp_skills.'),
+      server_id: z.string().min(1).describe('The 天枢-assigned server ID returned by list_mcp_skills.'),
       skill_uri: z.string().min(1).describe('The exact SKILL.md URI, scoped to that server.')
     }
     const fileInput = z.object({ ...identity, resource_uri: z.string().min(1) })

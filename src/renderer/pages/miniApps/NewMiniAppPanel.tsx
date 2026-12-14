@@ -28,6 +28,7 @@ import { checkEntityImageSize, prepareEntityImageBytes } from '@renderer/utils/i
 import { uuid } from '@renderer/utils/uuid'
 import { MiniAppUrlSchema } from '@shared/data/api/schemas/miniApps'
 import type { MiniApp } from '@shared/data/types/miniApp'
+import { TIANSHU_REPO_URL } from '@shared/utils/productLinks'
 
 import { InstallMiniAppPicker } from './InstallMiniAppPanel'
 
@@ -40,7 +41,7 @@ interface Props {
 type AddTab = 'site' | 'app'
 
 const logger = loggerService.withContext('NewMiniAppPanel')
-const MINI_APP_DEVELOPER_DOCS_URL = 'https://github.com/CherryHQ/cherry-studio-miniapps'
+const MINI_APP_DEVELOPER_DOCS_URL = TIANSHU_REPO_URL
 
 /**
  * The one "add" dialog. Creating offers two tabs — a custom website, or an installed
@@ -196,7 +197,7 @@ const NewMiniAppPanel: FC<Props> = ({ open, app, onClose }) => {
           <div className="flex flex-col items-center gap-3">
             <button
               type="button"
-              className="rounded-md outline-none transition-opacity focus-visible:opacity-80"
+              className="rounded-md transition-opacity outline-none focus-visible:opacity-80"
               onClick={() => fileInputRef.current?.click()}
               aria-label={t('settings.miniApps.custom.logo_upload_label')}>
               <MiniAppLogoAvatar logo={logoValue} size={64} alt="" />

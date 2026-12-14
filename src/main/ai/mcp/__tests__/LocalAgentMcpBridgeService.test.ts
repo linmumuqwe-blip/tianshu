@@ -230,7 +230,7 @@ describe('LocalAgentMcpBridgeService', () => {
       const listed = await client.listTools()
       expect(listed.tools.map((tool) => tool.name)).toEqual(['js', 'reset'])
       const jsTool = listed.tools.find((tool) => tool.name === 'js')
-      expect(jsTool?.description).toContain('cherry-browser')
+      expect(jsTool?.description).toContain('tianshu-browser')
       expect(jsTool?.description).not.toContain('computer.getApp')
 
       const okResult = await client.callTool({ name: 'js', arguments: { code: '1+1' } })

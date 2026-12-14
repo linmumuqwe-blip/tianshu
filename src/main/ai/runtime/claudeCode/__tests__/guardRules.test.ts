@@ -26,7 +26,7 @@ vi.mock('../skillDependencies', () => ({
 }))
 
 vi.mock('@main/ai/toolApproval/userDataSqliteGuard', () => ({
-  USER_DATA_SQLITE_GUARD_REASON: 'Access to SQLite files inside Cherry Studio user data is blocked.',
+  USER_DATA_SQLITE_GUARD_REASON: 'Access to SQLite files inside 天枢 user data is blocked.',
   evaluateUserDataSqliteGuard: mocks.evaluateUserDataSqliteGuard
 }))
 
@@ -34,7 +34,7 @@ import { CLAUDE_TOOL_GUARD_RULES, GLOBAL_INSTALL_PLAN_DENIAL, GLOBAL_INSTALL_UNA
 
 const INTERACTIVE = { currentTurn: 'interactive', userResponse: 'stream' } as const
 const HEADLESS = { currentTurn: 'headless', userResponse: 'unavailable' } as const
-const WITHOUT_HOST_TOOLS: ReadonlySet<string> = new Set(['cherry-tools', 'agent-memory', 'skills', 'mcp-manager'])
+const WITHOUT_HOST_TOOLS: ReadonlySet<string> = new Set(['tianshu-tools', 'agent-memory', 'skills', 'mcp-manager'])
 const WITH_HOST_TOOLS: ReadonlySet<string> = new Set([...WITHOUT_HOST_TOOLS, 'assistant', 'assistant-files'])
 const ASSISTANT_APPROVAL_REQUIRED_RUNTIME_NAMES = listBuiltinToolPolicies({ approval: 'required' })
   .filter((entry) => !WITHOUT_HOST_TOOLS.has(entry.serverName))
@@ -175,7 +175,7 @@ describe('CLAUDE_TOOL_GUARD_RULES', () => {
 
   // Catches a subagent drawing UI that only the user's conversation shows and its parent never reads.
   describe('gen-ui-subagent', () => {
-    const toolName = 'mcp__cherry-tools__render_ui'
+    const toolName = 'mcp__tianshu-tools__render_ui'
 
     it.each(['default', 'bypassPermissions'] as const)('denies render_ui from a subagent under %s', async (mode) => {
       expect(await evaluate(makeCtx({ toolName, permissionMode: mode, fromSubagent: true }))).toMatchObject({
@@ -186,7 +186,7 @@ describe('CLAUDE_TOOL_GUARD_RULES', () => {
 
     it('leaves render_ui on the main thread and other subagent tools alone', async () => {
       expect(await evaluate(makeCtx({ toolName }))).toBeUndefined()
-      expect(await evaluate(makeCtx({ toolName: 'mcp__cherry-tools__kb_search', fromSubagent: true }))).toBeUndefined()
+      expect(await evaluate(makeCtx({ toolName: 'mcp__tianshu-tools__kb_search', fromSubagent: true }))).toBeUndefined()
     })
   })
 
@@ -795,7 +795,7 @@ describe('CLAUDE_TOOL_GUARD_RULES', () => {
         ).resolves.toEqual({
           effect: 'deny',
           ruleId: 'user-data-sqlite-write',
-          reason: 'Access to SQLite files inside Cherry Studio user data is blocked.'
+          reason: 'Access to SQLite files inside 天枢 user data is blocked.'
         })
         expect(mocks.evaluateUserDataSqliteGuard).toHaveBeenCalledWith(
           expect.objectContaining({ runtime: 'claude-code', toolName: 'Write' })

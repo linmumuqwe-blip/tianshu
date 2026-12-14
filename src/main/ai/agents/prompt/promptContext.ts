@@ -120,7 +120,7 @@ Rules:
  * separate stable Cherry-owned context. Runtime hooks load SOUL.md / USER.md /
  * FACT.md through {@link buildMemoriesSection}. Memory tool usage is supplied
  * by its MCP server instructions; other tool guidance ships lazily through
- * the default-enabled `cherry-tool-guide` builtin skill.
+ * the default-enabled `tianshu-tool-guide` builtin skill.
  *
  * Memory files layout:
  *   {agentData}/SOUL.md          — personality, tone, communication style; role fallback without a System Prompt

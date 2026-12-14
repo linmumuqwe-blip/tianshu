@@ -1,9 +1,9 @@
 # Agent Sessions
 
-Covers `mcp__cherry-tools__session_list`, `mcp__cherry-tools__session_search`,
-`mcp__cherry-tools__session_create`, `mcp__cherry-tools__session_send`,
-`mcp__cherry-tools__session_deliveries`, `mcp__cherry-tools__agent_delegate`,
-`mcp__cherry-tools__delegation_cancel`, and `mcp__cherry-tools__session_rename` —
+Covers `mcp__tianshu-tools__session_list`, `mcp__tianshu-tools__session_search`,
+`mcp__tianshu-tools__session_create`, `mcp__tianshu-tools__session_send`,
+`mcp__tianshu-tools__session_deliveries`, `mcp__tianshu-tools__agent_delegate`,
+`mcp__tianshu-tools__delegation_cancel`, and `mcp__tianshu-tools__session_rename` —
 finding prior Agent work, renaming Sessions, and coordinating a bounded task with
 another Session.
 
@@ -50,7 +50,7 @@ Use `delegation_cancel` with `request_id` to cancel owned work. Stopping the par
 or changing views leaves the delegated task running. Deleting the origin or disabling
 the target cancels outstanding work. Tasks have a ten-minute deadline; interruptions
 retain partial output and are not automatically replayed after restart. Local targets
-cannot initiate another delegation through Cherry tools.
+cannot initiate another delegation through 天枢 tools.
 
 ## Choose create vs. send
 
@@ -117,8 +117,8 @@ during external tool execution cannot make arbitrary side effects exactly-once.
 
 > "Have the implementation Session finish the auth fix and bring the result back here."
 
-`mcp__cherry-tools__session_search` for a focused auth identifier → select the intended
-`sessionId` from message or metadata evidence → `mcp__cherry-tools__session_send` with
+`mcp__tianshu-tools__session_search` for a focused auth identifier → select the intended
+`sessionId` from message or metadata evidence → `mcp__tianshu-tools__session_send` with
 `reply: completion` and accept the live approval → continue other work; the runtime
 delivers the terminal result asynchronously. Use `session_deliveries` only if the user
 asks for delivery state or recovery.

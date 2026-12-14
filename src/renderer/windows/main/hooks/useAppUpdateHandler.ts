@@ -7,12 +7,13 @@ import { ipcApi, useIpcOn } from '@renderer/ipc'
 import { popup } from '@renderer/services/popup'
 import { toast } from '@renderer/services/toast'
 import type { CacheAppUpdateState } from '@shared/data/cache/cacheValueTypes'
+import { TIANSHU_RELEASES_URL } from '@shared/utils/productLinks'
 
 const logger = loggerService.withContext('useAppUpdateHandler')
 
 // Canonical manual download offered when the managed feed withholds the
 // install's version. Mirrors the Releases link on the About settings page.
-const GITHUB_RELEASES_URL = 'https://github.com/CherryHQ/cherry-studio/releases'
+const GITHUB_RELEASES_URL = TIANSHU_RELEASES_URL
 
 /** Map updater failures to i18n keys. Never surface the raw HTTP body. */
 export function getManualUpdateErrorMessageKey(

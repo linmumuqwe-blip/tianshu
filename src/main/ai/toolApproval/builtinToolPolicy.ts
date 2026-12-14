@@ -116,5 +116,5 @@ export function toMcpRuntimeName(ref: Pick<BuiltinToolPolicyEntry, 'serverName' 
 
 /** Convenience for the non-policy citation call site. */
 export function toCherryBuiltinRuntimeName(toolName: string): string {
-  return toMcpRuntimeName({ serverName: 'cherry-tools', toolName })
+  return toMcpRuntimeName({ serverName: 'tianshu-tools', toolName })
 }

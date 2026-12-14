@@ -5,6 +5,7 @@ import { type LivePartInput } from '@cherrystudio/agent-runtime'
 import { CHERRY_MCP_SERVER } from '@main/ai/toolApproval/builtinToolPolicy'
 import { AGENT_RUNTIME_CAPABILITIES } from '@shared/ai/agentRuntimeCapabilities'
 import { REPORT_ARTIFACTS_TOOL_NAME, reportArtifactsInputSchema } from '@shared/ai/builtinTools'
+import { isBuiltinToolsServerId } from '@shared/ai/mcpServerIds'
 import { PI_TOOL_CALL_TOOL_NAME, PI_TOOL_EXEC_TOOL_NAME, PI_TOOL_SEARCH_TOOL_NAME } from '@shared/ai/piBuiltinTools'
 import { parseFunctionCallToolName } from '@shared/ai/tools/mcpToolName'
 import type { McpServer } from '@shared/data/types/mcpServer'
@@ -115,7 +116,7 @@ export class PiMessageMetadata {
         if (call.status !== 'ok' || existingCalls.has(call.id)) continue
         const metadata = toolProviderMetadata(call.name, this.resolveToolMetadata?.(call.name))
         const tool = metadata.cherry.tool
-        if (tool.type !== 'mcp' || tool.serverName !== 'cherry-tools' || tool.name !== REPORT_ARTIFACTS_TOOL_NAME)
+        if (tool.type !== 'mcp' || !isBuiltinToolsServerId(tool.serverName) || tool.name !== REPORT_ARTIFACTS_TOOL_NAME)
           continue
         const input = reportArtifactsInputSchema.safeParse(call.arguments)
         if (!input.success) continue

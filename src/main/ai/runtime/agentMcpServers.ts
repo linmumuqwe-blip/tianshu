@@ -118,7 +118,7 @@ export function buildAgentMcpServers(
   }
 
   const workspaceSource = toWorkspaceSource(session)
-  servers['cherry-tools'] = {
+  servers[CHERRY_MCP_SERVER.CHERRY_TOOLS] = {
     name: CHERRY_MCP_SERVER.CHERRY_TOOLS,
     connect: serveAgentMcpServer(() =>
       createCherryToolsServer({

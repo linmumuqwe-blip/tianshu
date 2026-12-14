@@ -1,11 +1,11 @@
 # Outputs: images and artifacts
 
-Covers `mcp__cherry-tools__generate_image` and `mcp__cherry-tools__report_artifacts`.
+Covers `mcp__tianshu-tools__generate_image` and `mcp__tianshu-tools__report_artifacts`.
 
 Get exact argument shapes from the live tool schema — this reference gives routing,
 prerequisites, and semantics only.
 
-## Image generation — `mcp__cherry-tools__generate_image`
+## Image generation — `mcp__tianshu-tools__generate_image`
 
 Renders an image from a prompt using the configured **painting model**.
 
@@ -14,19 +14,19 @@ Renders an image from a prompt using the configured **painting model**.
   user to configure a painting model. Do not claim an image was produced.
 - **Tool error result** → read the message and correct the call; don't silently retry.
 
-## Artifacts — `mcp__cherry-tools__report_artifacts`
+## Artifacts — `mcp__tianshu-tools__report_artifacts`
 
-Declares your final deliverable file(s) so Cherry can surface them to the user.
+Declares your final deliverable file(s) so 天枢 can surface them to the user.
 
 1. **Produce the file first** with your normal tools.
-2. Then call `mcp__cherry-tools__report_artifacts` to register it as a deliverable.
+2. Then call `mcp__tianshu-tools__report_artifacts` to register it as a deliverable.
 
-**It's a declaration, not a transfer.** `report_artifacts` makes Cherry aware of the
+**It's a declaration, not a transfer.** `report_artifacts` makes 天枢 aware of the
 deliverable in the UI; it does **not** push the file anywhere. To actually send a file to
-the user through an IM channel, use `mcp__cherry-tools__notify` instead (see
+the user through an IM channel, use `mcp__tianshu-tools__notify` instead (see
 [autonomy.md](autonomy.md)). Pick by intent:
 
-- Surface a finished file in the Cherry UI → `report_artifacts`.
+- Surface a finished file in the 天枢 UI → `report_artifacts`.
 - Deliver a file to the user over a connected channel → `notify`.
 
 They're not interchangeable, and you may legitimately do both for the same file.

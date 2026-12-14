@@ -5,6 +5,8 @@ import {
   SESSION_SEARCH_TOOL_NAME,
   SESSION_SEND_TOOL_NAME
 } from '@shared/ai/agentSessionDelivery'
+import { isBuiltinToolsServerId } from '@shared/ai/mcpServerIds'
+import { isBuiltinToolWireName } from '@shared/ai/mcpServerIds'
 
 import type { ToolResponseLike } from '../toolResponse'
 
@@ -38,22 +40,22 @@ export const MAX_SESSION_SEARCH_RESULT_CARDS = 3
 function isSessionCreateToolName(toolName: string | undefined): boolean {
   return (
     toolName === SESSION_CREATE_TOOL_NAME ||
-    toolName === `mcp__cherry-tools__${SESSION_CREATE_TOOL_NAME}` ||
+    isBuiltinToolWireName(toolName, SESSION_CREATE_TOOL_NAME) ||
     toolName === AGENT_DELEGATE_TOOL_NAME ||
-    toolName === `mcp__cherry-tools__${AGENT_DELEGATE_TOOL_NAME}`
+    isBuiltinToolWireName(toolName, AGENT_DELEGATE_TOOL_NAME)
   )
 }
 
 function isSessionSendToolName(toolName: string | undefined): boolean {
-  return toolName === SESSION_SEND_TOOL_NAME || toolName === `mcp__cherry-tools__${SESSION_SEND_TOOL_NAME}`
+  return toolName === SESSION_SEND_TOOL_NAME || isBuiltinToolWireName(toolName, SESSION_SEND_TOOL_NAME)
 }
 
 function isSessionSearchToolName(toolName: string | undefined): boolean {
-  return toolName === SESSION_SEARCH_TOOL_NAME || toolName === `mcp__cherry-tools__${SESSION_SEARCH_TOOL_NAME}`
+  return toolName === SESSION_SEARCH_TOOL_NAME || isBuiltinToolWireName(toolName, SESSION_SEARCH_TOOL_NAME)
 }
 
 function isSessionReadToolName(toolName: string | undefined): boolean {
-  return toolName === SESSION_READ_TOOL_NAME || toolName === `mcp__cherry-tools__${SESSION_READ_TOOL_NAME}`
+  return toolName === SESSION_READ_TOOL_NAME || isBuiltinToolWireName(toolName, SESSION_READ_TOOL_NAME)
 }
 
 export function isCherrySessionToolResponse(toolResponse: ToolResponseLike): boolean {
@@ -64,7 +66,7 @@ export function isCherrySessionToolResponse(toolResponse: ToolResponseLike): boo
     isSessionSearchToolName(tool.name) ||
     isSessionReadToolName(tool.name)
   if (!isSessionTool) return false
-  return tool.type !== 'mcp' || ('serverId' in tool && tool.serverId === 'cherry-tools')
+  return tool.type !== 'mcp' || ('serverId' in tool && isBuiltinToolsServerId(tool.serverId))
 }
 
 export interface SessionSendResult {

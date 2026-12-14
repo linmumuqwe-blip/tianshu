@@ -5,6 +5,7 @@ import { app } from 'electron'
 
 import { application } from '@application'
 import { loggerService } from '@logger'
+import { RETIRED_BUNDLED_SKILL_FOLDERS } from '@main/ai/skills/builtinSkillRenames'
 import { skillService } from '@main/ai/skills/SkillService'
 
 import { toAsarUnpackedPath } from './asar'
@@ -65,5 +66,29 @@ export async function installBuiltinSkills(): Promise<void> {
 
   if (installed > 0) {
     logger.info('Built-in skills installed', { installed, version: appVersion })
+  }
+
+  await retireRenamedBuiltinSkills()
+}
+
+/**
+ * Remove builtin rows that a rename left behind.
+ *
+ * `syncBuiltinSkill` only inserts and refreshes, so a renamed bundle would otherwise leave the old
+ * folder in the user's skill library (and in the model's skill list) forever. Removal is limited to
+ * app-owned builtin rows under a retired name: a user-authored skill that happens to share the name
+ * is left untouched.
+ */
+async function retireRenamedBuiltinSkills(): Promise<void> {
+  for (const folderName of RETIRED_BUNDLED_SKILL_FOLDERS) {
+    try {
+      const removed = await skillService.uninstallBuiltinSkill(folderName, null)
+      if (removed) logger.info('Retired renamed built-in skill', { folderName })
+    } catch (error) {
+      logger.warn('Failed to retire renamed built-in skill', {
+        folderName,
+        error: error instanceof Error ? error.message : String(error)
+      })
+    }
   }
 }

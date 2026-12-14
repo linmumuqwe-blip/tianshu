@@ -1,12 +1,12 @@
 ---
-name: cherry-tool-guide
+name: tianshu-tool-guide
 description: '天枢 tool routing: bun, uv, rg, knowledge, memory, schedules, skills, MCP, web. Read before shell workarounds.'
-version: 1.8.0
+version: 1.9.0
 ---
 
 # 天枢 Tool Guide
 
-天枢 provides first-party tools through four MCP servers: `cherry-tools`,
+天枢 provides first-party tools through four MCP servers: `tianshu-tools`,
 `agent-memory`, `skills`, and `mcp-manager`. Which tools mount depends on the session.
 Shell-capable general agents also get bundled runtimes for local execution. The MCP
 tools act on the running app — the user's knowledge bases, IM channels, schedules,
@@ -47,8 +47,8 @@ parameter names, enums, and required fields. Read it before every call.
   knowledge or MCP settings files to accomplish these — the tool does bookkeeping (registration, scoping, approval, sync)
   that a raw shell command skips. Shell is fine for *inspection* (e.g. `command -v` to
   probe PATH) — just not to perform the owned mutation.
-- **Honor approval.** `mcp__cherry-tools__kb_manage`, `mcp__cherry-tools__cli_install`,
-  `mcp__cherry-tools__session_create`, `mcp__cherry-tools__session_send`,
+- **Honor approval.** `mcp__tianshu-tools__kb_manage`, `mcp__tianshu-tools__cli_install`,
+  `mcp__tianshu-tools__session_create`, `mcp__tianshu-tools__session_send`,
   `mcp__skills__install_skill`, and `mcp__mcp-manager__install_mcp_server` are gated by
   the session's approval mode. Call them only once the user's intent is clear; if approval is
   declined, stop and report — do not retry the same effect through another route.
@@ -61,23 +61,23 @@ parameter names, enums, and required fields. Read it before every call.
 
 | User intent | Route to | Reference |
 | --- | --- | --- |
-| Look up current/online facts, news, docs | `mcp__cherry-tools__web_search` → `mcp__cherry-tools__web_fetch` | [web.md](references/web.md) |
-| Browser interaction (click, forms, screenshots) | Automation REPL when Browser is enabled; load `cherry-browser` | [web.md](references/web.md) |
-| Native desktop applications (open, type, click, screenshots) | Automation REPL when Computer Use is enabled; load `cherry-computer` | [automation.md](references/automation.md) |
-| Answer from the user's own documents | `mcp__cherry-tools__kb_list` → `mcp__cherry-tools__kb_search` → `mcp__cherry-tools__kb_read` | [knowledge.md](references/knowledge.md) |
-| Add / delete / re-index knowledge | `mcp__cherry-tools__kb_manage` (resolve IDs first; needs approval) | [knowledge.md](references/knowledge.md) |
-| Read or convert a local document | `mcp__cherry-tools__to_markdown` → read the returned temporary Markdown path as needed | [documents.md](references/documents.md) |
+| Look up current/online facts, news, docs | `mcp__tianshu-tools__web_search` → `mcp__tianshu-tools__web_fetch` | [web.md](references/web.md) |
+| Browser interaction (click, forms, screenshots) | Automation REPL when Browser is enabled; load `tianshu-browser` | [web.md](references/web.md) |
+| Native desktop applications (open, type, click, screenshots) | Automation REPL when Computer Use is enabled; load `tianshu-computer` | [automation.md](references/automation.md) |
+| Answer from the user's own documents | `mcp__tianshu-tools__kb_list` → `mcp__tianshu-tools__kb_search` → `mcp__tianshu-tools__kb_read` | [knowledge.md](references/knowledge.md) |
+| Add / delete / re-index knowledge | `mcp__tianshu-tools__kb_manage` (resolve IDs first; needs approval) | [knowledge.md](references/knowledge.md) |
+| Read or convert a local document | `mcp__tianshu-tools__to_markdown` → read the returned temporary Markdown path as needed | [documents.md](references/documents.md) |
 | Recall a past fact, correction, or preference | Server `agent-memory`, tool `memory` (`search`) before re-asking; resolve callable name above | [memory.md](references/memory.md) |
 | Save durable knowledge vs. a one-off event | Server `agent-memory`, tool `memory` (`update` vs. `append`); resolve callable name above | [memory.md](references/memory.md) |
-| Schedule a recurring / future task | `mcp__cherry-tools__cron` (天枢 scheduling only) | [autonomy.md](references/autonomy.md) |
-| Proactively message the user or send a file | `mcp__cherry-tools__notify` (needs configured recipients) | [autonomy.md](references/autonomy.md) |
-| Inspect / connect / repair IM channels, rename agent | `mcp__cherry-tools__config` | [autonomy.md](references/autonomy.md) |
-| Rename the current or another Agent Session | `mcp__cherry-tools__session_rename` | [sessions.md](references/sessions.md) |
-| Find, create, message, or inspect work across Agent Sessions | `mcp__cherry-tools__session_list` / `session_search` / `session_create` / `session_send` / `session_deliveries` | [sessions.md](references/sessions.md) |
-| Generate an image | `mcp__cherry-tools__generate_image` (needs a painting model) | [outputs.md](references/outputs.md) |
-| Declare final deliverable file(s) | `mcp__cherry-tools__report_artifacts` | [outputs.md](references/outputs.md) |
+| Schedule a recurring / future task | `mcp__tianshu-tools__cron` (天枢 scheduling only) | [autonomy.md](references/autonomy.md) |
+| Proactively message the user or send a file | `mcp__tianshu-tools__notify` (needs configured recipients) | [autonomy.md](references/autonomy.md) |
+| Inspect / connect / repair IM channels, rename agent | `mcp__tianshu-tools__config` | [autonomy.md](references/autonomy.md) |
+| Rename the current or another Agent Session | `mcp__tianshu-tools__session_rename` | [sessions.md](references/sessions.md) |
+| Find, create, message, or inspect work across Agent Sessions | `mcp__tianshu-tools__session_list` / `session_search` / `session_create` / `session_send` / `session_deliveries` | [sessions.md](references/sessions.md) |
+| Generate an image | `mcp__tianshu-tools__generate_image` (needs a painting model) | [outputs.md](references/outputs.md) |
+| Declare final deliverable file(s) | `mcp__tianshu-tools__report_artifacts` | [outputs.md](references/outputs.md) |
 | Run JS/TS or Python, invoke a one-off package, search local code/files | bundled `bun`, `uv` / `uvx`, or `rg` according to task lifetime | [cli.md](references/cli.md) |
-| Find / install a command-line tool | `command -v` check → `mcp__cherry-tools__cli_list` → `mcp__cherry-tools__cli_search` → `mcp__cherry-tools__cli_install` (approval) | [cli.md](references/cli.md) |
+| Find / install a command-line tool | `command -v` check → `mcp__tianshu-tools__cli_list` → `mcp__tianshu-tools__cli_search` → `mcp__tianshu-tools__cli_install` (approval) | [cli.md](references/cli.md) |
 | Find / install a new capability skill | `mcp__skills__search_skills` → `mcp__skills__install_skill` (approval) | [skills.md](references/skills.md) |
 | Register a new MCP server the user supplied | `mcp__mcp-manager__install_mcp_server` (approval; never invent the config) | [mcp.md](references/mcp.md) |
 
@@ -96,7 +96,7 @@ Distinguish these cases after checking availability as above:
   missing and what the user can configure; don't work around it with shell/file tools.
   Use the domain reference's availability conditions under the shared procedure above.
 - **The tool is listed but reports a missing dependency** → e.g.
-  `mcp__cherry-tools__generate_image` with no painting model. It stays listed and
+  `mcp__tianshu-tools__generate_image` with no painting model. It stays listed and
   returns a note; relay the note and point the user at configuration — don't retry
   blindly or fake success.
 

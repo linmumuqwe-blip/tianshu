@@ -8,6 +8,7 @@ import { openSettingsTab } from '@renderer/services/mainWindowNavigation'
 import { BROWSER_TOOL_GROUP } from '@shared/ai/browserTools'
 import { CLAUDE_TOOL_CATEGORIES, type ClaudeToolCategory } from '@shared/ai/claudecode/toolRegistry'
 import { COMPUTER_USE_TOOL_GROUP } from '@shared/ai/computerUseTools'
+import { normalizeBuiltinToolName } from '@shared/ai/mcpServerIds'
 import type { AgentType } from '@shared/data/types/agent'
 
 import { getAgentBuiltinTools } from './builtinTools'
@@ -52,7 +53,9 @@ export function BuiltinToolsField({
   const { t } = useTranslation()
   const [browserEnabled] = usePreference('app.browser.agent_control.enabled')
   const [computerUseEnabled] = usePreference('app.computer_use.agent_control.enabled')
-  const disabled = useMemo(() => new Set(disabledTools), [disabledTools])
+  // A disabled set written before the builtin server rename carries the legacy wire name, so normalize
+  // before comparing: otherwise an opt-out made in an older build silently re-enables the tool.
+  const disabled = useMemo(() => new Set(disabledTools.map(normalizeBuiltinToolName)), [disabledTools])
   const setEnabled = (id: string, enabled: boolean) =>
     onDisabledToolsChange(enabled ? disabledTools.filter((name) => name !== id) : [...disabledTools, id])
 
@@ -96,12 +99,12 @@ export function BuiltinToolsField({
       {groups.map((group) => (
         <div key={group.id} className="flex min-w-0 flex-col gap-2">
           <div className="flex items-center justify-between">
-            <span className="font-medium text-muted-foreground text-xs">{group.title}</span>
+            <span className="text-xs font-medium text-muted-foreground">{group.title}</span>
             <Button
               type="button"
               variant="ghost"
               size="sm"
-              className="h-6 min-h-0 px-2 font-normal text-muted-foreground text-xs hover:text-foreground"
+              className="h-6 min-h-0 px-2 text-xs font-normal text-muted-foreground hover:text-foreground"
               onClick={() => openSettingsTab(group.settingsPath)}>
               {t('settings.title')}
             </Button>
@@ -121,7 +124,7 @@ export function BuiltinToolsField({
       ))}
       {sections.map((section) => (
         <div key={section.category} className="flex min-w-0 flex-col gap-2">
-          <span className="font-medium text-muted-foreground text-xs">{section.label}</span>
+          <span className="text-xs font-medium text-muted-foreground">{section.label}</span>
           <div className="flex min-w-0 flex-col gap-1.5">
             {section.items.map((item) => (
               <CapabilityRow

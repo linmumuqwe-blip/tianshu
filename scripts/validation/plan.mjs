@@ -104,7 +104,8 @@ export const checkTasks = {
   'types-file-preview': { group: 'types', args: ['--filter', '@cherrystudio/file-preview', 'typecheck'] },
   'i18n-catalog': { group: 'i18n', args: ['i18n:check'] },
   'i18n-unused': { group: 'i18n', args: ['i18n:unused:check'] },
-  'i18n-hardcoded': { group: 'i18n', args: ['i18n:hardcoded:strict'] }
+  'i18n-hardcoded': { group: 'i18n', args: ['i18n:hardcoded:strict'] },
+  brand: { group: 'i18n', args: ['brand:check'] }
 }
 
 const consumers = {
@@ -255,6 +256,14 @@ export function createPlan(files, fullReason) {
     // Renderer unused-key analysis still reads tests, including those under src/main.
     add('i18n-unused', file)
     if (!inTestDirectory && !/\.test\.tsx?$/.test(file)) add('i18n-hardcoded', file)
+    // Brand guard reads whole catalogs and window titles, so any touch under these roots re-runs it.
+    if (
+      file.startsWith('src/main/i18n/') ||
+      file.startsWith('src/renderer/i18n/') ||
+      file.startsWith('src/renderer/windows/') ||
+      file.startsWith('resources/cherry-studio/')
+    )
+      add('brand', file)
   }
   return {
     tasks: Object.keys(checkTasks).filter((task) => reasons[task]),

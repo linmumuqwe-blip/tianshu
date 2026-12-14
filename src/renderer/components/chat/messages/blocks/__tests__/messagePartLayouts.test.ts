@@ -54,7 +54,7 @@ function entriesWithSpecialParts(): PartEntry[] {
     {
       type: 'dynamic-tool',
       toolCallId: 'channel-auth',
-      toolName: 'mcp__cherry-tools__config',
+      toolName: 'mcp__tianshu-tools__config',
       state: 'output-available',
       input: { action: 'add_channel', type: 'wechat', auth_mode: 'qr' },
       output: {
@@ -62,7 +62,7 @@ function entriesWithSpecialParts(): PartEntry[] {
           { type: 'text', text: 'Scan this QR code' },
           { type: 'image', data: 'BASE64', mimeType: 'image/png' }
         ],
-        metadata: { type: 'mcp', serverId: 'cherry-tools', serverName: 'cherry-tools' }
+        metadata: { type: 'mcp', serverId: 'tianshu-tools', serverName: 'tianshu-tools' }
       }
     },
     { type: 'file', mediaType: 'image/png', url: 'file:///result.png' },
@@ -353,7 +353,7 @@ describe('render_ui parts', () => {
     ])
 
   // Catches the UI folded into the collapsed tool history, where the user never sees it.
-  it.each(['render_ui', 'mcp__cherry-tools__render_ui', 'mcp__cherry_tools__render_ui'])(
+  it.each(['render_ui', 'mcp__tianshu-tools__render_ui', 'mcp__tianshu_tools__render_ui'])(
     'keeps %s in the answer while it streams and after it completes',
     (toolName) => {
       expect(indexes(inlineEntries(projectLiveMessageParts(genUiParts(toolName, 'input-streaming'))))).toContain(2)

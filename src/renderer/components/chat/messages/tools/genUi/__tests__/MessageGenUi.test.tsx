@@ -119,8 +119,8 @@ describe('render_ui in a message', () => {
   // Catches a runtime's wire name drawing the generic tool card, or a third-party render_ui drawing UI.
   it.each([
     ['the Assistant', true, { type: 'tool-render_ui' }],
-    ['Claude Code', true, { type: 'dynamic-tool', toolName: 'mcp__cherry-tools__render_ui' }],
-    ['Pi', true, { type: 'dynamic-tool', toolName: 'mcp__cherry_tools__render_ui' }],
+    ['Claude Code', true, { type: 'dynamic-tool', toolName: 'mcp__tianshu-tools__render_ui' }],
+    ['Pi', true, { type: 'dynamic-tool', toolName: 'mcp__tianshu_tools__render_ui' }],
     ['another MCP server', false, { type: 'dynamic-tool', toolName: 'mcp__weather__render_ui' }]
   ])('draws a render_ui call from %s inline: %s', (_source, drawn, wire) => {
     const part = { ...wire, toolCallId: 'call-wire', state: 'output-available', input: { elements }, output: 'ok' }
@@ -141,11 +141,11 @@ describe('render_ui in a message', () => {
     const failed: McpToolResponse = {
       ...genUiCall(),
       tool: {
-        id: 'cherry-tools__render_ui',
+        id: 'tianshu-tools__render_ui',
         name: 'render_ui',
         type: 'mcp',
-        serverId: 'cherry-tools',
-        serverName: 'cherry-tools',
+        serverId: 'tianshu-tools',
+        serverName: 'tianshu-tools',
         inputSchema: { type: 'object' }
       },
       status: 'error',
@@ -154,6 +154,6 @@ describe('render_ui in a message', () => {
     render(<MessageTools toolResponse={failed} />)
 
     expect(screen.queryByRole('textbox', { name: 'City' })).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /cherry-tools : render_ui/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /tianshu-tools : render_ui/ })).toBeInTheDocument()
   })
 })

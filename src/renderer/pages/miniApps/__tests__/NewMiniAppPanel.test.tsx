@@ -208,7 +208,7 @@ describe('NewMiniAppPanel', () => {
     fireEvent.click(screen.getByRole('button', { name: 'miniApp.add.developer_docs' }))
     expect(mocks.ipcRequest).toHaveBeenCalledWith(
       'system.shell.open_website',
-      'https://github.com/CherryHQ/cherry-studio-miniapps'
+      'https://github.com/linmumuqwe-blip/tianshu'
     )
   })
 

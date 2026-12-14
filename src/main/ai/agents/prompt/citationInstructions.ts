@@ -22,7 +22,7 @@ export function buildCitationInstructions(
   includeKnowledge: boolean
 ): string | undefined {
   const toolNames = [WEB_SEARCH_TOOL_NAME, WEB_FETCH_TOOL_NAME]
-  const reference = (name: string) => referenceTool('cherry-tools', name)
+  const reference = (name: string) => referenceTool('tianshu-tools', name)
   const lookups = [
     toolNames.map(reference).filter(Boolean).join(' / '),
     includeKnowledge && [KB_SEARCH_TOOL_NAME, KB_READ_TOOL_NAME].map(reference).filter(Boolean).join(' / ')

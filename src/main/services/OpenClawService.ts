@@ -1385,9 +1385,7 @@ export class OpenClawService extends BaseService {
         owned.stopping = true
         await terminateProcessTree(owned.child, true, 'OpenClaw gateway')
       } else if (await this.checkPortOpen(this.gatewayPort)) {
-        return requirePortFree
-          ? { success: false, message: 'Gateway is running outside Cherry Studio' }
-          : { success: true }
+        return requirePortFree ? { success: false, message: 'Gateway is running outside 天枢' } : { success: true }
       }
 
       const stillRunning = await this.waitForGatewayStop()
@@ -1542,7 +1540,7 @@ export class OpenClawService extends BaseService {
   }
 
   /**
-   * Sync Cherry Studio Provider configuration to OpenClaw
+   * Sync 天枢 Provider configuration to OpenClaw
    */
   public async syncConfig(uniqueModelId: UniqueModelId, port?: number, viaGateway = false): Promise<OperationResult> {
     return this.gatewayLifecycleMutex.runExclusive(async () => {
@@ -1614,7 +1612,7 @@ export class OpenClawService extends BaseService {
       provider: {
         id: openClawCli.gatewayProviderId,
         type: 'openai',
-        name: 'Cherry Studio',
+        name: '天枢',
         apiHost: credential.baseUrl,
         apiKey: credential.apiKey,
         models: [model]
