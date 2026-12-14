@@ -110,3 +110,23 @@ YOUR_MEMORY_FILE_PATH
 .omo/
 
 /native/external-app/build/
+
+# Internal development notes and scratch reports (kept locally, never published)
+/交接文档*.md
+/P0测试报告.md
+/全量测试结果.md
+/打包结果.md
+/待办与未完成事项.md
+/代码审查优化建议.md
+/启动验证结果.md
+/构建与首屏基线.md
+/首屏优化尝试记录.md
+/macOS验证交接单.md
+/2.2.2核对报告.md
+/GitHub插件与技能推荐.md
+/更新日志.md
+/brandscan.py
+/full.sh
+/indiv.sh
+/mainstate.sh
+/rerun.sh
