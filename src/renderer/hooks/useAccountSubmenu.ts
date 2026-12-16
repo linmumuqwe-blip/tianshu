@@ -1,9 +1,9 @@
 import type { KeyboardEvent, MouseEvent, PointerEvent } from 'react'
 import { useEffect, useRef, useState } from 'react'
 
-export function useAccountSubmenu() {
+export function useAccountSubmenu<Focusable extends HTMLElement = HTMLButtonElement>() {
   const [open, setOpen] = useState(false)
-  const initialFocusRef = useRef<HTMLButtonElement>(null)
+  const initialFocusRef = useRef<Focusable>(null)
   const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const keepCurrentFocusRef = useRef(false)
 
